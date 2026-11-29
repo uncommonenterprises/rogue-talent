@@ -39,13 +39,19 @@
    :actions [{:name :action/stripe-confirm-payment-intent}],
    :from :state/pending-payment,
    :to :state/preauthorized}
+  ;; Fable review 29/11/2026, finding 3: privileged so it can only be performed through our
+  ;; server (server/api/transition-privileged.js), which refuses a model with an open safety
+  ;; concern. Only WHO may call it changes: same actions, sent with no params, so the capture is
+  ;; exactly the payment intent created at request time. Pushed to ndstealth1-test as
+  ;; default-booking version 6 (team-decision-log 29/11/2026).
   {:name :transition/accept,
    :actor :actor.role/provider,
    :actions
    [{:name :action/accept-booking}
     {:name :action/stripe-capture-payment-intent}],
    :from :state/preauthorized,
-   :to :state/accepted}
+   :to :state/accepted,
+   :privileged? true}
   {:name :transition/operator-accept,
    :actor :actor.role/operator,
    :actions

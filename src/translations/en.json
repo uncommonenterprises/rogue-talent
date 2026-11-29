@@ -1925,7 +1925,7 @@
   "ReviewPanel.openTxDates": "{first} to {last}",
   "ReviewPanel.openTxMore": "There are more than these; see Sharetribe Console > Transactions.",
   "ReviewPanel.openTxNone": "None.",
-  "ReviewPanel.openTxNotStopped": "A flag doesn't stop these. Messages can still be sent, and an accepted booking goes ahead unless an operator cancels it in Console.",
+  "ReviewPanel.openTxNotStopped": "A flag doesn't stop these. Messages can still be sent, and an accepted booking goes ahead unless an operator cancels it in Console. A flagged model can't accept a waiting request; it stays open until it expires or an operator declines it.",
   "ReviewPanel.openTxTitle": "Bookings and enquiries in progress",
   "ReviewPanel.openTxUnknown": "Couldn't be checked. Look them up in Sharetribe Console > Transactions.",
   "ReviewPanel.txState.accepted": "Accepted booking",

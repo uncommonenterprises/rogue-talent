@@ -1,7 +1,7 @@
 import { createTransaction, createTxTransition } from '../util/testData';
 
 import { TX_TRANSITION_ACTOR_CUSTOMER, getProcess } from './transaction';
-import { isRefunded, isRelevantPastTransition } from './transactionProcessBooking';
+import { isPrivileged, isRefunded, isRelevantPastTransition } from './transactionProcessBooking';
 
 describe('booking-v2 client graph: Q9 withdraw request', () => {
   const process = getProcess('default-booking');
@@ -49,5 +49,17 @@ describe('booking-v2 client graph: Q9 withdraw request', () => {
       .filter(([, s]) => s.on && s.on[transitions.CUSTOMER_WITHDRAW])
       .map(([name]) => name);
     expect(fromStates).toEqual([states.PREAUTHORIZED]);
+  });
+});
+
+describe('privileged transitions (go through our server)', () => {
+  const { transitions } = getProcess('default-booking');
+
+  it("the model's Accept goes through the server, so a flagged model can be refused", () => {
+    expect(isPrivileged(transitions.ACCEPT)).toBe(true);
+    expect(isPrivileged(transitions.REQUEST_PAYMENT)).toBe(true);
+    expect(isPrivileged(transitions.REQUEST_PAYMENT_AFTER_INQUIRY)).toBe(true);
+    expect(isPrivileged(transitions.DECLINE)).toBe(false);
+    expect(isPrivileged(transitions.CUSTOMER_WITHDRAW)).toBe(false);
   });
 });

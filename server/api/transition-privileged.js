@@ -11,6 +11,10 @@ const {
 } = require('../api-util/negotiation');
 const { enforceBookingGates, isBookingRequestTransition } = require('../api-util/bookingGates');
 const {
+  isProviderAcceptTransition,
+  enforceProviderMayAccept,
+} = require('../api-util/providerAcceptGate');
+const {
   getSdk,
   getTrustedSdk,
   handleError,
@@ -119,11 +123,49 @@ const getUpdatedMetadata = (orderData, transition, existingMetadata) => {
     : addOfferToMetadata(existingMetadata, null);
 };
 
+const sendTransitResponse = (res, apiResponse) => {
+  const { status, statusText, data } = apiResponse;
+  res
+    .status(status)
+    .set('Content-Type', 'application/transit+json')
+    .send(
+      serialize({
+        status,
+        statusText,
+        data,
+      })
+    )
+    .end();
+};
+
+// SAFETY (Fable review 29/11/2026, finding 3): the model's Accept. transition/accept is
+// privileged in the booking process, so it only works through here. The gate refuses a model with
+// an open safety concern (api-util/providerAcceptGate.js). MONEY: the transition is sent with NO
+// params (no line items, no metadata), so it captures exactly the payment intent created when the
+// request was made; nothing about fees, capture amount, refunds or payouts changes.
+const providerAccept = ({ req, res, sdk, bodyParams, queryParams, isSpeculative }) =>
+  enforceProviderMayAccept({ sdk })
+    .then(() => getTrustedSdk(req))
+    .then(trustedSdk => {
+      const body = { id: bodyParams.id, transition: bodyParams.transition, params: {} };
+      return isSpeculative
+        ? trustedSdk.transactions.transitionSpeculative(body, queryParams)
+        : trustedSdk.transactions.transition(body, queryParams);
+    })
+    .then(apiResponse => sendTransitResponse(res, apiResponse))
+    .catch(e => {
+      handleError(res, e);
+    });
+
 module.exports = (req, res) => {
   const { isSpeculative, orderData, bodyParams, queryParams } = req.body || {};
 
   const sdk = getSdk(req, res);
   const transitionName = bodyParams.transition;
+
+  if (isProviderAcceptTransition(transitionName)) {
+    return providerAccept({ req, res, sdk, bodyParams, queryParams, isSpeculative });
+  }
   let lineItems = null;
   let metadataMaybe = {};
 
@@ -204,20 +246,7 @@ module.exports = (req, res) => {
       }
       return trustedSdk.transactions.transition(body, queryParams);
     })
-    .then(apiResponse => {
-      const { status, statusText, data } = apiResponse;
-      res
-        .status(status)
-        .set('Content-Type', 'application/transit+json')
-        .send(
-          serialize({
-            status,
-            statusText,
-            data,
-          })
-        )
-        .end();
-    })
+    .then(apiResponse => sendTransitResponse(res, apiResponse))
     .catch(e => {
       handleError(res, e);
     });

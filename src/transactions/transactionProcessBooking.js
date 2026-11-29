@@ -268,10 +268,16 @@ export const isProviderReview = transition => {
 };
 
 // Privileged transitions must go through the trusted backend (line items set there).
+// ACCEPT is privileged from default-booking version 6 (Fable review 29/11/2026, finding 3) so the
+// server can refuse a model with an open safety concern; the server sends it with no params, so
+// no line items or money change. Booking requests made on an earlier version are still accepted
+// through the server too (a trusted call can perform a non-privileged transition).
 export const isPrivileged = transition => {
-  return [transitions.REQUEST_PAYMENT, transitions.REQUEST_PAYMENT_AFTER_INQUIRY].includes(
-    transition
-  );
+  return [
+    transitions.REQUEST_PAYMENT,
+    transitions.REQUEST_PAYMENT_AFTER_INQUIRY,
+    transitions.ACCEPT,
+  ].includes(transition);
 };
 
 // Booking is "over" (service delivered / paid out / reviewed).

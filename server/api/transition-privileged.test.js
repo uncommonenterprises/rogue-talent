@@ -360,7 +360,7 @@ describe('non-booking privileged transitions are unaffected', () => {
     });
     const result = await run(
       bookingBody({
-        transition: 'transition/accept',
+        transition: 'transition/decline',
         protectedData: { location_type: 'private-residence' },
       })
     );
@@ -381,5 +381,52 @@ describe('non-booking privileged transitions are unaffected', () => {
     expect(result).toMatchObject({ ok: true, statusCode: 200 });
     expect(mockState.sdk.currentUser.show).not.toHaveBeenCalled();
     expect(mockIntegrationSdk.users.show).not.toHaveBeenCalled();
+  });
+});
+
+// ---- the model's Accept (Fable review 29/11/2026, finding 3) ---------------------------------
+
+describe('transition/accept goes through the held-provider gate, and never touches money', () => {
+  const ACCEPT = 'transition/accept';
+  const modelSession = (metadata = { reviewDecision: 'approved' }) =>
+    customerUser({ userType: 'model', metadata });
+  const acceptBody = () => ({
+    isSpeculative: false,
+    orderData: { offerInSubunits: 1 },
+    // Whatever the browser sends in params is NOT passed on.
+    bodyParams: { id: 'tx-1', transition: ACCEPT, params: { lineItems: ['forged'] } },
+    queryParams: { expand: true },
+  });
+
+  it('a model with no open concern accepts: sent with NO params (no line items, no metadata)', async () => {
+    setup({ customer: modelSession() });
+    const result = await run(acceptBody());
+    expect(result).toMatchObject({ ok: true, statusCode: 200 });
+    expect(mockState.trustedSdk.transactions.transition).toHaveBeenCalledWith(
+      { id: 'tx-1', transition: ACCEPT, params: {} },
+      { expand: true }
+    );
+    // No booking gates, no transaction re-read, no commission or line-item work.
+    expect(mockIntegrationSdk.users.show).not.toHaveBeenCalled();
+    expect(mockState.sdk.transactions.show).not.toHaveBeenCalled();
+  });
+
+  it('a held (flagged) model cannot accept: neutral 409, nothing sent', async () => {
+    setup({ customer: modelSession({ reviewDecision: 'approved', reviewHold: true }) });
+    expectRefused(await run(acceptBody()), 'booking-accept-unavailable', 409);
+  });
+
+  it('a case record alone (hold removed by hand) also refuses', async () => {
+    setup({ customer: modelSession({ reviewDecision: 'approved', reviewCase: 'rtc1.k.a.b.c' }) });
+    expectRefused(await run(acceptBody()), 'booking-accept-unavailable', 409);
+  });
+
+  it('if the model cannot be read, the accept is refused (503, try again)', async () => {
+    setup({ customer: modelSession() });
+    mockState.sdk.currentUser.show.mockRejectedValue({ status: 500 });
+    const result = await run(acceptBody());
+    expect(result.ok).toBe(false);
+    expect(result.error.status).toBe(503);
+    expect(mockState.trustedSdk.transactions.transition).not.toHaveBeenCalled();
   });
 });
