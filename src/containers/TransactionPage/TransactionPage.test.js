@@ -257,6 +257,8 @@ describe('TransactionPage', () => {
       expect(sendMsg).toBeInTheDocument();
       const sendMsgButton = screen.queryByRole('button', { name: 'SendMessageForm.sendMessage' });
       expect(sendMsgButton).toBeInTheDocument();
+      // PC-14: the "keep it on Rogue Talent" reminder sits above the message box.
+      expect(screen.getByText('SendMessageForm.keepOnPlatform')).toBeInTheDocument();
     });
   });
 

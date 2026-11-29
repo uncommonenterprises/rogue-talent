@@ -19,6 +19,17 @@
   }
 }
 
+/* PC-14: one-line "keep it on Rogue Talent" reminder above the message box. */
+.keepOnPlatform {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-snug);
+  color: var(--text-secondary);
+}
+
 .spinner {
   stroke: var(--colorWhite);
   width: 18px;

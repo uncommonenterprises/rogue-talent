@@ -161,6 +161,10 @@ class SendMessageFormComponent extends Component {
 
           return (
             <Form className={classes} onSubmit={values => handleSubmit(values, formApi)}>
+              {/* PC-14: fixed reminder above the message box (fraud, off-platform pressure). */}
+              <p className={css.keepOnPlatform}>
+                <FormattedMessage id="SendMessageForm.keepOnPlatform" />
+              </p>
               <FieldTextInput
                 inputRootClass={css.textarea}
                 type="textarea"

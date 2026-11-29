@@ -2166,6 +2166,7 @@
   "SectionListings.noListingsFoundInfo": "We couldn't find any models for this section.",
   "SelectMultipleFilter.labelSelected": "{labelText} • {count}",
   "SelectMultipleFilterPlainForm.labelSelected": "• {count}",
+  "SendMessageForm.keepOnPlatform": "Keep bookings and payments on Rogue Talent. It's how we protect you if something goes wrong.",
   "SendMessageForm.sendFailed": "Failed to send. Please try again.",
   "SendMessageForm.sendMessage": "Send message",
   "ShippingDetails.addressLine1Label": "Street address",
