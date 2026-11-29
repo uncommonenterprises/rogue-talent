@@ -61,10 +61,22 @@ Revised 29/11/2026 night, after the board's answers. In force:
 
 Target launch: invite-only London, early 2027. The date depends on how much legal work Fable can settle.
 
-1. **Fable-first legal and accounting pass** (advisor, started 29/11 night).
-   - Put every question in docs/legal/solicitor-list.md (L1 to L15) and docs/ceo/packs/accountant-brief.md to the advisor, and record its answers.
-   - Keep in the briefs only what needs a professional, each with a one-line reason.
-   - Act on the answers that change the product or copy.
+1. **Legal and accounting drafting from Fable's answers** (`docs/ceo/advisor-2026-11-29-legal-accounting.md`). The Fable pass is done. Now draft, then get Fable to review:
+   - licence v4;
+   - Terms and privacy redrafts with the entity wording;
+   - OSA illegal content and children's access assessments;
+   - DPIA;
+   - appropriate policy document;
+   - reviewer undertaking (for Felix);
+   - safeguarding and reporting guidance (L10/L15);
+   - new minimum-scope solicitor (L12 plus a wording review) and accountant briefs.
+   Then the product changes:
+   - correct the trust lines (L7);
+   - agreement version storage (L3);
+   - a model tick box at acceptance;
+   - an ethnicity consent tick (L6);
+   - the in-app contract set to v4;
+   - "escrow" and "not an agency" removed.
 2. **Review tool stage 2: Fable code review** (advisor, running), then fix what it finds.
    - Stage 2 itself is built and verified live on test (29/11).
    - Known bug: the `reviewQueuedAt` sweep stamps "now" for people who were already waiting. Felix shows "Just now" instead of 24 days.
@@ -142,6 +154,13 @@ Target launch: invite-only London, early 2027. The date depends on how much lega
 | B13 | Safety policy for flagged cases (R08): (1) no email on decline for suspected under-18 or coercion, standard email only for stolen photos; (2) after a no-email decline the person sees a neutral message, no reason, no resubmit, a contact route; (3) safety leads = Neil plus one deputy, alert if a case is open more than 24 hours; (5) clear a suspected under-18 only if Stripe identity is Verified or the lead records what they checked; (6) a flag after approval with live bookings: handled by hand, no automatic cancel or refund | Approve all five as the designer recommends | 29/11/2026 |
 | B14 | Contracting company (who contracts with users and takes the fee) | DECIDED 29/11/2026, Neil: "Uncommon Enterprises". Uncommon Enterprises Ltd is the operator. Follow-ups (next work session): update the solicitor brief section 1 item 2 and every "Rogue Talent Ltd" in the draft terms, privacy policy and licence text on test; the solicitor still reviews the final wording. | 29/11/2026 |
 | B14 | Review tool safety policy (from Fable's review): (a) give clients messaging/enquiry rights only once approved AND identity-verified (today: on approval); (b) accept for invite-only that a flagged person could see a neutral 'held' marker and an unreadable case code in their own account data, with a small server-side store built before public launch (cost); (c) re-review a model automatically when they change photos after approval | (a) yes (b) yes (c) yes | 29/11/2026 |
+| B15 | **Employment agency status (L12).** Fable thinks we are probably an "employment agency" (criminal-offence regime, personal to the director). Consequences: models can never be charged (already true), and the Stripe timing may breach the 10-day rule on holding a model's money (reg. 25). Recommend 2-3 hours of a recruitment-regulation specialist (spend) and building as if we are an agency | Yes, a specialist for L12 only | 29/11/2026 |
+| B16 | **Stripe Identity (document + selfie) for models too**, not only clients (safety policy, small per-check cost). Closes the "16-17 year old using an adult's identity" gap | Yes | 29/11/2026 |
+| B17 | **Online Safety Act children's access:** gate browsing of other users' content and messaging behind the ID-verified 18+ check (safety policy; affects discovery for logged-in but unverified users) | Yes for messaging; profiles still public to logged-out visitors as today, with the OSA assessment documenting why | 29/11/2026 |
+| B18 | **VAT:** confirm whether Uncommon Enterprises is VAT-registered or in a VAT group with LGDG (fact). Price as "15% booking fee + VAT" from day one with voluntary registration (CFO) | Confirm the fact; yes to "+ VAT" | 29/11/2026 |
+| B19 | **Chargebacks:** they debit our Stripe balance. Approve a policy: Terms recovery rights, payout held until the shoot date passes for new clients, and a small reserve (CFO) | Yes | 29/11/2026 |
+| B20 | **Trade mark:** search and register "Rogue Talent" (UK, then the first expansion markets) before any public push (spend) | Yes, UK now | 29/11/2026 |
+| B21 | **Separate company:** Fable dissents on Uncommon Enterprises contracting directly (one balance sheet with every venture; costly to migrate Stripe accounts later). Revisit before public launch | Keep Uncommon Enterprises for invite-only; decide before public launch | 29/11/2026 |
 | B12 | Rotate the leaked Sharetribe secret and take the repo private this week (Neil, about 15 minutes, with a script) | Yes, this week | 29/11/2026 |
 
 ## Approvals queue (actions needing Neil's yes)

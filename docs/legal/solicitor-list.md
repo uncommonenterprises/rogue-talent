@@ -24,6 +24,8 @@ Status key: **OPEN** = not yet with the solicitor. **SENT** = with the solicitor
 | L14 | **Usage licence tiers** (added 29/11/2026, advisor recommendation) | The current licence gives clients a perpetual worldwide buyout inside the day rate. Draft a tiered option too (standard term, paid extended buyout) so the board can choose; check unfair-terms risk of the current buyout | Advisor review 29/11/2026; L1 | OPEN |
 | L15 | **Flagged safety cases: reporting duty and record keeping** (added 29/11/2026, from the R08 design) | When are we required to report a suspected child or coercion case externally (police, NSPCC, others), and who makes the report? How long may we keep case notes, including for people who were cleared, and what must the privacy notice say? Pairs with L10 | docs/design/review-tool/R08-flagged-case.html notes | OPEN |
 
+**Fable-first pass done 29/11/2026** (`docs/ceo/advisor-2026-11-29-legal-accounting.md`): only L12 (in full) and a light-touch wording review of the licence v4 and Terms remain for a solicitor. Every other item is answered in-house; the Status column is updated as each answer is acted on.
+
 Accountant items (VAT agent-vs-principal, DAC7) are tracked separately in `docs/compliance-open-items.md`.
 
 **Proposed tranches (advisor, 29/11/2026):** A, the launch gate: L1, L2, L4, L5, L11, L12, L13 (and L14 drafting). B, can follow: L3, L6, L7, L8, L9, L10.
