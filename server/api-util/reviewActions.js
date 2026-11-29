@@ -1,0 +1,776 @@
+/**
+ * server/api-util/reviewActions.js
+ * ---------------------------------------------------------------------------
+ * Review tool STAGE 2: the decision actions (SAFETY-CRITICAL). See
+ * docs/specs/review-tool-spike.md §2 and §5, and Neil's decisions of 04-07/11/2026.
+ *
+ *   approve  every checklist item ticked (decision 4); write the decision, THEN grant booking
+ *            rights (clients) or reconcile visibility (models: goes live only if Stripe is done).
+ *   decline  one of the approved reasons (decision 7) + optional note, stored as the text the
+ *            person is told in privateData.rejectionReason. Revoke booking rights FIRST, then
+ *            write the decision, then hide a model's profile. The email comes from the existing
+ *            decision-email job (decisionEmails.js), unchanged.
+ *   flag     "Flag a safety concern" (decision 1): revoke rights, set the neutral hold + the
+ *            sealed case record (reviewCaseStore.js), hide the profile, alert safety@. No email to
+ *            the person. Not offered on declined people.
+ *   reopen   admins only (decision 5): revoke rights, clear the decision (back to the queue, no
+ *            email), hide the profile.
+ *
+ * WRITE ORDER (why): every step that REMOVES access (revoke rights) runs before the main write,
+ * and the main write fails closed: if revoking fails, nothing is decided. A step that GRANTS
+ * access (rights, going live) runs only after the decision is written. Hiding a model runs after
+ * the write because, once the decision is no longer 'approved', every other reconcile trigger
+ * (the model's own page load, the Stripe webhook) also hides the profile, so a failed hide heals
+ * itself as well as being retryable. If a follow-on step fails after the main write, the response
+ * is 200 with complete: false and the failed steps in `pending`; re-sending the same action is
+ * IDEMPOTENT (it skips the write and re-runs the follow-on steps), which is the retry.
+ *
+ * WHAT IS TRUSTED FROM THE BROWSER: only the target id, the action, the checklist ticks, the
+ * reason (decline reason or flag category) and the note. Everything else (who the reviewer is,
+ * whether they are an admin, the person's type, decision, hold, permissions, listing) is read
+ * server-side immediately before writing.
+ *
+ * PUBLIC DATA: metadata is readable by anyone, so it only ever gets the decision, reviewer ids,
+ * times, the neutral `reviewHold` boolean and the sealed (unreadable) case record. A flag adds
+ * NOTHING else to public data (no log entry, no reviewedBy/At change). Decline notes go to
+ * privateData (the person's own) only.
+ *
+ * ⚠️ TEST MARKETPLACE ONLY (ndstealth1-test).
+ */
+
+const {
+  getReviewDecision,
+  isReviewHeld,
+  REVIEW_DECISION_METADATA_KEY,
+  REVIEW_DECISION_APPROVED,
+  REVIEW_DECISION_DECLINED,
+  REVIEW_DECISION_EMAILED_METADATA_KEY,
+  REJECTION_REASON_PRIVATE_DATA_KEY,
+  REVIEW_HOLD_METADATA_KEY,
+} = require('./reviewDecision');
+const { isStaffUser } = require('./reviewerRoles');
+const {
+  isBlockedUser,
+  hasSubmittedBusinessDetails,
+  indexIncluded,
+  getStripeAccountIdFor,
+} = require('./reviewQueue');
+const { isValidUserId, pickSubmittedModelListing } = require('./reviewProfile');
+const {
+  CASE_METADATA_KEY,
+  isCaseStoreConfigured,
+  sealCase,
+  buildOpenCaseRecord,
+} = require('./reviewCaseStore');
+const { reconcileModelListingVisibility, computeModelVerified } = require('./modelVisibility');
+const { getStripeAccountFlags } = require('./stripeConnectStatus');
+const { sendSafeguardingAlert } = require('./safeguardingAlert');
+const log = require('../log');
+
+const ACTION_APPROVE = 'approve';
+const ACTION_DECLINE = 'decline';
+const ACTION_FLAG = 'flag';
+const ACTION_REOPEN = 'reopen';
+const ACTIONS = [ACTION_APPROVE, ACTION_DECLINE, ACTION_FLAG, ACTION_REOPEN];
+
+const REVIEWED_AT_METADATA_KEY = 'reviewedAt';
+const REVIEWED_BY_METADATA_KEY = 'reviewedBy';
+const REVIEW_LOG_METADATA_KEY = 'reviewLog';
+const REVIEW_QUEUED_AT_METADATA_KEY = 'reviewQueuedAt';
+const REVIEW_LOG_MAX = 20;
+
+const LOG_APPROVED = 'approved';
+const LOG_DECLINED = 'declined';
+const LOG_REOPENED = 'reopened';
+const LOG_ACTIONS = [LOG_APPROVED, LOG_DECLINED, LOG_REOPENED];
+
+const KIND_MODEL = 'model';
+const KIND_CLIENT = 'client';
+const BUSINESS_TYPE_SOLE_TRADER = 'sole_trader';
+
+const PERMISSION_ALLOW = 'permission/allow';
+const PERMISSION_DENY = 'permission/deny';
+
+const STEP_TRANSACTION_RIGHTS = 'transaction-rights';
+const STEP_PROFILE_VISIBILITY = 'profile-visibility';
+
+// Pinned to src/util/reviewTool.contract.json by the tests.
+const CHECKLISTS = {
+  model: ['samePerson', 'over18', 'noNudity', 'realName', 'ratesPlausible'],
+  company: [
+    'companyFound',
+    'companyNameMatches',
+    'companyActive',
+    'companyBooksModels',
+    'contactRealPerson',
+  ],
+  soleTrader: [
+    'linkShowsBusiness',
+    'tradingNameMatches',
+    'addressGenuine',
+    'soleTraderBooksModels',
+    'contactRealPerson',
+  ],
+};
+
+// Decline wording approved by Neil 07/11/2026 (decision 7; "Contact details or social handles"
+// removed). The server builds the stored text from the reason CODE, so a browser can never put
+// arbitrary words in front of the note. The same sentences are in en.json
+// (ReviewDecline.sentence.<kind>.<code>) for the preview; the test checks they match.
+const DECLINE_SENTENCES = {
+  model: {
+    'photo-quality':
+      'Some of your photos are too small, dark or blurry for us to review properly. Please add clear, well-lit photos that show your face and your full look.',
+    'photos-mismatch':
+      "We couldn't confirm that the photos in your portfolio are all of the same person. Please remove any that aren't you, and add a clear, recent photo of your face.",
+    'missing-info':
+      'Some details on your profile are missing or incomplete. Please fill in the gaps and resubmit.',
+    'display-name':
+      "Your display name looks like a business name or contact detail. Please use your own name, as you'd like clients to see it.",
+    'not-suitable': "Your profile isn't a fit for Rogue Talent at the moment.",
+  },
+  client: {
+    'company-not-found':
+      "We couldn't match the company registration number to an active company on Companies House. Please check the number and resubmit.",
+    'company-name-mismatch':
+      "The company name you entered doesn't match the company registered under that number. Please check both and resubmit.",
+    'missing-info':
+      'Some of your business details are missing or incomplete. Please fill in the gaps and resubmit.',
+    'cannot-confirm-business':
+      "We couldn't confirm your business from the website or social link you gave. Please add a link that shows your work and resubmit.",
+    'not-suitable': "Your business isn't a fit for Rogue Talent at the moment.",
+  },
+};
+const DECLINE_REASONS_NEEDING_NOTE = ['not-suitable'];
+const FLAG_CATEGORIES = ['under-18', 'stolen-photos', 'coercion', 'other'];
+const DECLINE_NOTE_MAX = 300;
+const FLAG_NOTE_MAX = 500;
+
+// ================ Request validation (pure) ================ //
+
+const fail = (status, error, extra = {}) => ({
+  ok: false,
+  status,
+  body: { error, status, ...extra },
+});
+
+const cleanText = value =>
+  typeof value === 'string'
+    ? value
+        .replace(/\r\n?/g, '\n')
+        // Control characters other than line breaks and tabs never belong in a note.
+        // eslint-disable-next-line no-control-regex
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+        .trim()
+    : '';
+
+/**
+ * Validate the request body. Only the five trusted fields are read; anything else is ignored.
+ *
+ * @param {Object} body
+ * @returns {{ok: true, request: Object}|{ok: false, status: number, body: Object}}
+ */
+const validateActionRequest = body => {
+  const b = body && typeof body === 'object' ? body : {};
+  const { userId, action } = b;
+  if (!isValidUserId(userId) || !ACTIONS.includes(action)) {
+    return fail(400, 'invalid-request');
+  }
+  if (b.checklist !== undefined && !Array.isArray(b.checklist)) {
+    return fail(400, 'invalid-request');
+  }
+  if (b.reason !== undefined && b.reason !== null && typeof b.reason !== 'string') {
+    return fail(400, 'invalid-request');
+  }
+  if (b.note !== undefined && b.note !== null && typeof b.note !== 'string') {
+    return fail(400, 'invalid-request');
+  }
+  const checklist = Array.from(
+    new Set((b.checklist || []).filter(v => typeof v === 'string' && v.length <= 64))
+  );
+  return {
+    ok: true,
+    request: {
+      userId: userId.toLowerCase(),
+      action,
+      checklist,
+      reason: typeof b.reason === 'string' ? b.reason : null,
+      note: cleanText(b.note),
+    },
+  };
+};
+
+/**
+ * The checklist a person must pass, by kind (company vs sole trader for clients).
+ * @param {string} kind
+ * @param {string|null} businessType
+ * @returns {Array<string>}
+ */
+const getRequiredChecklist = (kind, businessType) =>
+  kind === KIND_CLIENT
+    ? businessType === BUSINESS_TYPE_SOLE_TRADER
+      ? CHECKLISTS.soleTrader
+      : CHECKLISTS.company
+    : CHECKLISTS.model;
+
+/**
+ * Is every required item ticked?
+ * @param {Array<string>} ticked
+ * @param {Array<string>} required
+ * @returns {boolean}
+ */
+const isChecklistComplete = (ticked, required) =>
+  required.length > 0 && required.every(id => (ticked || []).includes(id));
+
+/**
+ * The exact text the declined person is told (email + account status page): the approved
+ * sentence for the reason, then the reviewer's note.
+ *
+ * @param {string} kind
+ * @param {string} reasonCode
+ * @param {string} [note]
+ * @returns {string|null} null for an unknown reason
+ */
+const buildRejectionReasonText = (kind, reasonCode, note) => {
+  const sentence = DECLINE_SENTENCES[kind]?.[reasonCode];
+  if (!sentence) {
+    return null;
+  }
+  return note ? `${sentence} ${note}` : sentence;
+};
+
+// ================ Reading the target (server-side, immediately before writing) ================ //
+
+const getEffectiveRights = (user, permissionSet) =>
+  permissionSet?.attributes?.initiateTransactions ||
+  user?.attributes?.permissions?.initiateTransactions ||
+  null;
+
+/**
+ * Re-read the person through the Integration API. Resolves null when they do not exist.
+ *
+ * @param {Object} integrationSdk
+ * @param {string} userId
+ * @returns {Promise<Object|null>} { user, kind, listing, businessType, rights, stripeAccountId }
+ */
+const loadTarget = (integrationSdk, userId) =>
+  integrationSdk.users
+    .show({ id: userId, include: ['effectivePermissionSet', 'stripeAccount'] })
+    .catch(e => {
+      if ((e?.status || e?.statusCode) === 404) {
+        return null;
+      }
+      throw e;
+    })
+    .then(userRes => {
+      const user = userRes?.data?.data;
+      if (!user) {
+        return null;
+      }
+      const included = indexIncluded(userRes?.data?.included);
+      const permissionSetId = user.relationships?.effectivePermissionSet?.data?.id?.uuid;
+      const permissionSet = permissionSetId
+        ? included.get(`permissionSet/${permissionSetId}`)
+        : null;
+      return integrationSdk.listings.query({ authorId: userId }).then(listingRes => {
+        const listing = pickSubmittedModelListing(listingRes?.data?.data);
+        const profile = user.attributes?.profile || {};
+        const isClient = profile.publicData?.userType === KIND_CLIENT;
+        const kind = listing
+          ? KIND_MODEL
+          : isClient && hasSubmittedBusinessDetails(user)
+          ? KIND_CLIENT
+          : null;
+        return {
+          user,
+          kind,
+          listing,
+          businessType: profile.protectedData?.business_type || null,
+          rights: getEffectiveRights(user, permissionSet),
+          stripeAccountId: listing ? getStripeAccountIdFor(user, included, listing) : null,
+        };
+      });
+    });
+
+// ================ The rules (pure) ================ //
+
+/**
+ * Decide what to do. Pure: no I/O.
+ *
+ * @param {Object} params
+ * @param {Object} params.request - from validateActionRequest
+ * @param {Object} params.access - { userId, isAdmin }
+ * @param {Object|null} params.target - from loadTarget
+ * @param {boolean} [params.caseStoreReady]
+ * @returns {{ok: true, already: boolean, rejectionReason?: string}|{ok: false, status, body}}
+ */
+const planAction = ({ request, access, target, caseStoreReady = true }) => {
+  const { action, checklist, reason, note } = request;
+  if (request.userId === String(access?.userId || '').toLowerCase()) {
+    return fail(403, 'own-account');
+  }
+  if (action === ACTION_REOPEN && access?.isAdmin !== true) {
+    return fail(403, 'admin-only');
+  }
+  const user = target?.user;
+  if (!user || !target.kind || isBlockedUser(user) || isStaffUser(user)) {
+    return fail(409, 'not-reviewable');
+  }
+  const held = isReviewHeld(user);
+  const decision = getReviewDecision(user); // null while held
+
+  if (action === ACTION_APPROVE) {
+    if (held) {
+      return fail(409, 'flag-open');
+    }
+    if (decision === REVIEW_DECISION_DECLINED) {
+      return fail(409, 'already-decided', { decision });
+    }
+    if (decision === REVIEW_DECISION_APPROVED) {
+      return { ok: true, already: true };
+    }
+    if (!isChecklistComplete(checklist, getRequiredChecklist(target.kind, target.businessType))) {
+      return fail(400, 'checklist-incomplete');
+    }
+    return { ok: true, already: false };
+  }
+
+  if (action === ACTION_DECLINE) {
+    if (held) {
+      return fail(409, 'flag-open');
+    }
+    if (decision === REVIEW_DECISION_APPROVED) {
+      return fail(409, 'already-decided', { decision });
+    }
+    if (decision === REVIEW_DECISION_DECLINED) {
+      return { ok: true, already: true };
+    }
+    if (!DECLINE_SENTENCES[target.kind]?.[reason]) {
+      return fail(400, 'invalid-reason');
+    }
+    if (note.length > DECLINE_NOTE_MAX) {
+      return fail(400, 'note-too-long');
+    }
+    if (DECLINE_REASONS_NEEDING_NOTE.includes(reason) && !note) {
+      return fail(400, 'note-required');
+    }
+    return {
+      ok: true,
+      already: false,
+      rejectionReason: buildRejectionReasonText(target.kind, reason, note),
+    };
+  }
+
+  if (action === ACTION_FLAG) {
+    if (decision === REVIEW_DECISION_DECLINED) {
+      return fail(409, 'declined');
+    }
+    if (held) {
+      return { ok: true, already: true };
+    }
+    if (!FLAG_CATEGORIES.includes(reason)) {
+      return fail(400, 'invalid-reason');
+    }
+    if (!note) {
+      return fail(400, 'note-required');
+    }
+    if (note.length > FLAG_NOTE_MAX) {
+      return fail(400, 'note-too-long');
+    }
+    if (!caseStoreReady) {
+      return fail(503, 'not-configured');
+    }
+    return { ok: true, already: false };
+  }
+
+  // Reopen (admins only, checked above).
+  if (held) {
+    return fail(409, 'flag-open');
+  }
+  return { ok: true, already: decision === null };
+};
+
+// ================ Payloads (pure; pinned by tests) ================ //
+
+const sanitiseLog = existing =>
+  (Array.isArray(existing) ? existing : []).filter(
+    e =>
+      e &&
+      typeof e === 'object' &&
+      typeof e.at === 'string' &&
+      (LOG_ACTIONS.includes(e.action) || LOG_ACTIONS.includes(e.decision))
+  );
+
+/**
+ * The public history with one more entry (ids and times only, never a note), newest last,
+ * capped at 20.
+ * @param {Array} existing
+ * @param {{action: string, at: string, by: string}} entry
+ * @returns {Array}
+ */
+const appendReviewLog = (existing, entry) =>
+  [...sanitiseLog(existing), entry].slice(-REVIEW_LOG_MAX);
+
+const existingLogOf = user => user?.attributes?.profile?.metadata?.[REVIEW_LOG_METADATA_KEY];
+
+const auditFields = ({ user, reviewerId, nowIso, logAction }) => ({
+  [REVIEWED_AT_METADATA_KEY]: nowIso,
+  [REVIEWED_BY_METADATA_KEY]: reviewerId,
+  [REVIEW_LOG_METADATA_KEY]: appendReviewLog(existingLogOf(user), {
+    action: logAction,
+    at: nowIso,
+    by: reviewerId,
+  }),
+});
+
+/**
+ * @param {Object} params - { user, reviewerId, nowIso }
+ * @returns {Object} users.updateProfile params
+ */
+const buildApproveUpdate = ({ user, reviewerId, nowIso }) => ({
+  id: user.id.uuid,
+  metadata: {
+    [REVIEW_DECISION_METADATA_KEY]: REVIEW_DECISION_APPROVED,
+    ...auditFields({ user, reviewerId, nowIso, logAction: LOG_APPROVED }),
+  },
+  privateData: { [REJECTION_REASON_PRIVATE_DATA_KEY]: null },
+});
+
+/**
+ * @param {Object} params - { user, reviewerId, nowIso, rejectionReason }
+ * @returns {Object} users.updateProfile params
+ */
+const buildDeclineUpdate = ({ user, reviewerId, nowIso, rejectionReason }) => ({
+  id: user.id.uuid,
+  metadata: {
+    [REVIEW_DECISION_METADATA_KEY]: REVIEW_DECISION_DECLINED,
+    ...auditFields({ user, reviewerId, nowIso, logAction: LOG_DECLINED }),
+  },
+  privateData: { [REJECTION_REASON_PRIVATE_DATA_KEY]: rejectionReason },
+});
+
+/**
+ * A flag writes only the neutral hold, the sealed case record, and clears the decision (the
+ * case record keeps what it was). No reviewer id, time or log entry goes into public data.
+ * @param {Object} params - { user, sealedCase }
+ * @returns {Object} users.updateProfile params
+ */
+const buildFlagUpdate = ({ user, sealedCase }) => ({
+  id: user.id.uuid,
+  metadata: {
+    [REVIEW_HOLD_METADATA_KEY]: true,
+    [CASE_METADATA_KEY]: sealedCase,
+    [REVIEW_DECISION_METADATA_KEY]: null,
+  },
+});
+
+/**
+ * Reopen: no decision (back to the queue), re-stamped as queued now, and the emailed stamp
+ * cleared so the next decision is emailed. No email is sent by the reopen itself.
+ * @param {Object} params - { user, reviewerId, nowIso }
+ * @returns {Object} users.updateProfile params
+ */
+const buildReopenUpdate = ({ user, reviewerId, nowIso }) => ({
+  id: user.id.uuid,
+  metadata: {
+    [REVIEW_DECISION_METADATA_KEY]: null,
+    [REVIEW_DECISION_EMAILED_METADATA_KEY]: null,
+    [REVIEW_QUEUED_AT_METADATA_KEY]: nowIso,
+    ...auditFields({ user, reviewerId, nowIso, logAction: LOG_REOPENED }),
+  },
+});
+
+// ================ Steps ================ //
+
+const setRights = (integrationSdk, target, value) => {
+  if (target.rights === value) {
+    return Promise.resolve({ changed: false });
+  }
+  return integrationSdk.users
+    .updatePermissions({ id: target.user.id.uuid, initiateTransactions: value })
+    .then(() => ({ changed: true }));
+};
+
+const reconcileOk = result => result && result.why !== 'error' && result.why !== 'not-configured';
+
+/**
+ * Apply one review action. Never throws; resolves { status, body } for the endpoint.
+ *
+ * @param {Object} params
+ * @param {Object} params.integrationSdk
+ * @param {Object} params.access - from resolveReviewer ({ userId, isAdmin })
+ * @param {Object} params.body - the request body
+ * @param {Object} [params.deps] - injectable: reconcile, getStripeFlags, computeVerified,
+ *   sendAlert, now (() => Date), env, newCaseId, onWritten
+ * @returns {Promise<{status: number, body: Object}>}
+ */
+const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
+  const {
+    reconcile = reconcileModelListingVisibility,
+    getStripeFlags = getStripeAccountFlags,
+    computeVerified = computeModelVerified,
+    sendAlert = sendSafeguardingAlert,
+    now = () => new Date(),
+    env = process.env,
+    newCaseId,
+    onWritten = () => {},
+  } = deps;
+
+  const validated = validateActionRequest(body);
+  if (!validated.ok) {
+    return Promise.resolve({ status: validated.status, body: validated.body });
+  }
+  const { request } = validated;
+  const reviewerId = access?.userId;
+  const ctx = { action: request.action, userId: request.userId, reviewerId };
+
+  // Refusals that need nothing about the target: never read it for them.
+  const early = planAction({ request, access, target: { user: null } });
+  if (early.status === 403) {
+    return Promise.resolve({ status: early.status, body: early.body });
+  }
+
+  const pending = [];
+  const done = extra => {
+    const complete = pending.length === 0;
+    log.error(new Error('Review action applied'), 'review-action-applied', {
+      ...ctx,
+      complete,
+      pending,
+    });
+    return {
+      status: 200,
+      body: { ok: true, action: request.action, complete, pending, ...extra },
+    };
+  };
+
+  return loadTarget(integrationSdk, request.userId)
+    .then(target => {
+      const plan = planAction({
+        request,
+        access,
+        target,
+        caseStoreReady: isCaseStoreConfigured(env),
+      });
+      if (!plan.ok) {
+        return { status: plan.status, body: plan.body };
+      }
+      const { user, kind } = target;
+      const userId = user.id.uuid;
+      const nowIso = now().toISOString();
+      const { already } = plan;
+
+      const writeProfile = params =>
+        integrationSdk.users.updateProfile(params).then(res => {
+          onWritten();
+          return res;
+        });
+
+      // Fail-closed first step for every action that removes access.
+      const revokeFirst = () =>
+        setRights(integrationSdk, target, PERMISSION_DENY).then(
+          r => {
+            if (r.changed) {
+              onWritten();
+            }
+            return true;
+          },
+          err => {
+            log.error(err, 'review-action-revoke-failed', ctx);
+            return false;
+          }
+        );
+
+      const hideModel = () =>
+        kind !== KIND_MODEL
+          ? Promise.resolve()
+          : reconcile({ userId, verified: false, reason: `review-${request.action}` }).then(r => {
+              if (!reconcileOk(r)) {
+                pending.push(STEP_PROFILE_VISIBILITY);
+              }
+            });
+
+      const mainWriteFailed = err => {
+        log.error(err, 'review-action-write-failed', ctx);
+        return {
+          status: (err?.status || err?.statusCode) === 429 ? 503 : 502,
+          body: { error: 'write-failed', status: 502, written: false },
+        };
+      };
+
+      if (request.action === ACTION_APPROVE) {
+        const write = already
+          ? Promise.resolve(true)
+          : writeProfile(buildApproveUpdate({ user, reviewerId, nowIso })).then(() => true);
+        return write.then(
+          () => {
+            if (kind === KIND_CLIENT) {
+              return setRights(integrationSdk, target, PERMISSION_ALLOW)
+                .then(r => {
+                  if (r.changed) {
+                    onWritten();
+                  }
+                })
+                .catch(err => {
+                  log.error(err, 'review-action-grant-failed', ctx);
+                  pending.push(STEP_TRANSACTION_RIGHTS);
+                })
+                .then(() => done({ already }));
+            }
+            // Model: goes live now only if Stripe is already complete (existing rules).
+            return getStripeFlags(target.stripeAccountId).then(flags => {
+              if (!flags) {
+                return done({ already, live: false });
+              }
+              const verified = computeVerified({
+                userState: user.attributes?.state,
+                reviewDecision: REVIEW_DECISION_APPROVED,
+                stripeAccountData: flags,
+              });
+              return reconcile({
+                userId,
+                verified,
+                reason: 'review-approve',
+                stripeAccountId: target.stripeAccountId,
+              }).then(r => {
+                if (!reconcileOk(r)) {
+                  pending.push(STEP_PROFILE_VISIBILITY);
+                }
+                return done({ already, live: verified && reconcileOk(r) });
+              });
+            });
+          },
+          err => mainWriteFailed(err)
+        );
+      }
+
+      return revokeFirst().then(revoked => {
+        if (!revoked) {
+          return {
+            status: 502,
+            body: {
+              error: 'step-failed',
+              status: 502,
+              step: STEP_TRANSACTION_RIGHTS,
+              written: false,
+            },
+          };
+        }
+
+        if (request.action === ACTION_DECLINE) {
+          const write = already
+            ? Promise.resolve()
+            : writeProfile(
+                buildDeclineUpdate({
+                  user,
+                  reviewerId,
+                  nowIso,
+                  rejectionReason: plan.rejectionReason,
+                })
+              );
+          return write.then(() => hideModel().then(() => done({ already })), mainWriteFailed);
+        }
+
+        if (request.action === ACTION_REOPEN) {
+          const write = already
+            ? Promise.resolve()
+            : writeProfile(buildReopenUpdate({ user, reviewerId, nowIso }));
+          return write.then(() => hideModel().then(() => done({ already })), mainWriteFailed);
+        }
+
+        // Flag.
+        if (already) {
+          return hideModel().then(() => done({ already }));
+        }
+        let record;
+        let sealedCase;
+        try {
+          record = buildOpenCaseRecord({
+            userId,
+            userType: kind,
+            category: request.reason,
+            note: request.note,
+            flaggedBy: reviewerId,
+            flaggedAt: nowIso,
+            decisionBefore: getReviewDecision(user),
+            ...(newCaseId ? { newId: newCaseId } : {}),
+          });
+          sealedCase = sealCase(record, userId, env);
+        } catch (e) {
+          log.error(e, 'review-action-seal-failed', ctx);
+          return { status: 503, body: { error: 'not-configured', status: 503 } };
+        }
+        return writeProfile(buildFlagUpdate({ user, sealedCase })).then(
+          () =>
+            hideModel()
+              .then(() =>
+                sendAlert({
+                  kind: 'review-flag',
+                  userId,
+                  userType: kind,
+                  category: record.category,
+                  note: record.note,
+                  flaggedBy: reviewerId,
+                  caseId: record.caseId,
+                })
+              )
+              .then(alertSent => {
+                if (!alertSent) {
+                  log.error(
+                    new Error('[SAFETY] Review flag recorded but the safety@ alert was not sent'),
+                    'review-flag-alert-not-sent',
+                    { ...ctx, caseId: record.caseId }
+                  );
+                }
+                return done({ already, alertSent: alertSent === true });
+              }),
+          mainWriteFailed
+        );
+      });
+    })
+    .catch(err => {
+      log.error(err, 'review-action-failed', ctx);
+      const rateLimited = (err?.status || err?.statusCode) === 429;
+      return {
+        status: rateLimited ? 503 : 500,
+        body: rateLimited
+          ? { error: 'busy', status: 503 }
+          : { error: 'review-action-failed', status: 500 },
+      };
+    });
+};
+
+module.exports = {
+  ACTION_APPROVE,
+  ACTION_DECLINE,
+  ACTION_FLAG,
+  ACTION_REOPEN,
+  ACTIONS,
+  CHECKLISTS,
+  DECLINE_SENTENCES,
+  DECLINE_REASONS_NEEDING_NOTE,
+  FLAG_CATEGORIES,
+  DECLINE_NOTE_MAX,
+  FLAG_NOTE_MAX,
+  REVIEWED_AT_METADATA_KEY,
+  REVIEWED_BY_METADATA_KEY,
+  REVIEW_LOG_METADATA_KEY,
+  REVIEW_QUEUED_AT_METADATA_KEY,
+  REVIEW_LOG_MAX,
+  STEP_TRANSACTION_RIGHTS,
+  STEP_PROFILE_VISIBILITY,
+  PERMISSION_ALLOW,
+  PERMISSION_DENY,
+  validateActionRequest,
+  getRequiredChecklist,
+  isChecklistComplete,
+  buildRejectionReasonText,
+  loadTarget,
+  planAction,
+  appendReviewLog,
+  buildApproveUpdate,
+  buildDeclineUpdate,
+  buildFlagUpdate,
+  buildReopenUpdate,
+  applyReviewAction,
+};

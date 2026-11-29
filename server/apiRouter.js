@@ -25,6 +25,7 @@ const reviewDecisionEmails = require('./api/review-decision-emails');
 const reviewAccess = require('./api/review-access');
 const reviewQueue = require('./api/review-queue');
 const reviewProfile = require('./api/review-profile');
+const reviewAction = require('./api/review-action');
 
 const createUserWithIdp = require('./api/auth/createUserWithIdp');
 
@@ -101,6 +102,10 @@ router.post('/cron/review-decision-emails', reviewDecisionEmails);
 router.get('/review/access', reviewAccess);
 router.get('/review/queue', reviewQueue);
 router.get('/review/user/:userId', reviewProfile);
+// Review tool stage 2 (SAFETY-CRITICAL): approve / decline / flag a safety concern / reopen
+// (admins). Same reviewer check, plus same-origin, own-account and admin checks; the write order
+// and idempotent retry are in server/api-util/reviewActions.js.
+router.post('/review/action', reviewAction);
 
 // Create user with identity provider (e.g. Facebook or Google)
 // This endpoint is called to create a new user after user has confirmed

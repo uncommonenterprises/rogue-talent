@@ -5,6 +5,10 @@ const mockSweep = jest.fn();
 jest.mock('../api-util/decisionEmails', () => ({
   runDecisionEmailSweep: (...args) => mockSweep(...args),
 }));
+const mockStampSweep = jest.fn();
+jest.mock('../api-util/reviewQueue', () => ({
+  runQueueStampSweep: (...args) => mockStampSweep(...args),
+}));
 jest.mock('../log', () => ({ error: jest.fn() }));
 
 const endpoint = require('./review-decision-emails');
@@ -40,6 +44,7 @@ const call = ({ headers = {}, query = {} } = {}) =>
 
 beforeEach(() => {
   mockSweep.mockReset().mockResolvedValue({ configured: true, sent: 0 });
+  mockStampSweep.mockReset().mockResolvedValue({ configured: true, stamped: 1 });
 });
 afterAll(() => {
   if (originalSecret === undefined) {
@@ -69,13 +74,30 @@ describe('POST /api/cron/review-decision-emails', () => {
   it('runs the sweep with the right secret', async () => {
     process.env.CRON_SECRET = 'right-secret';
     const result = await call({ headers: { 'x-cron-secret': 'right-secret' } });
-    expect(result).toEqual({ status: 200, body: { ok: true, configured: true, sent: 0 } });
+    expect(result).toEqual({
+      status: 200,
+      body: { ok: true, configured: true, sent: 0, queueStamps: { configured: true, stamped: 1 } },
+    });
     expect(mockSweep).toHaveBeenCalledWith({ dryRun: false });
+    // Stage 2: the queue stamp sweep runs after the email sweep, separately.
+    expect(mockStampSweep).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failing queue stamp sweep never changes the email sweep summary', async () => {
+    process.env.CRON_SECRET = 'right-secret';
+    mockStampSweep.mockRejectedValue(new Error('boom'));
+    const result = await call({ headers: { 'x-cron-secret': 'right-secret' } });
+    expect(result).toEqual({
+      status: 200,
+      body: { ok: true, configured: true, sent: 0, queueStamps: { reason: 'error' } },
+    });
   });
 
   it('passes ?dryRun=true through', async () => {
     process.env.CRON_SECRET = 'right-secret';
     await call({ headers: { authorization: 'Bearer right-secret' }, query: { dryRun: 'true' } });
     expect(mockSweep).toHaveBeenCalledWith({ dryRun: true });
+    // A dry run writes nothing, so no queue stamps either.
+    expect(mockStampSweep).not.toHaveBeenCalled();
   });
 });

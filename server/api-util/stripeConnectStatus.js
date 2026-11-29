@@ -153,6 +153,31 @@ const getStripeAccountStatus = (stripeAccountId, { fetchAccount = fetchStripeAcc
     });
 };
 
+/**
+ * Review tool stage 2 (approve-time visibility): the two flags the visibility reconcile needs,
+ * read fresh from Stripe. Resolves null when there is no account, Stripe is not configured or
+ * cannot be read, so the caller never publishes on a guess. Never returns other Stripe data.
+ *
+ * @param {string|null} stripeAccountId
+ * @param {Object} [options]
+ * @param {Function} [options.fetchAccount] - inject the Stripe read (tests)
+ * @returns {Promise<{charges_enabled: boolean, payouts_enabled: boolean}|null>}
+ */
+const getStripeAccountFlags = (stripeAccountId, { fetchAccount = fetchStripeAccount } = {}) => {
+  if (!stripeAccountId || !STRIPE_ACCOUNT_ID_PATTERN.test(stripeAccountId) || !isConfigured()) {
+    return Promise.resolve(null);
+  }
+  return fetchAccount(stripeAccountId)
+    .then(account => ({
+      charges_enabled: account?.charges_enabled === true,
+      payouts_enabled: account?.payouts_enabled === true,
+    }))
+    .catch(err => {
+      log.error(err, 'review-stripe-flags-failed', { stripeAccountId });
+      return null;
+    });
+};
+
 module.exports = {
   STATUS_VERIFIED,
   STATUS_IN_PROGRESS,
@@ -162,4 +187,5 @@ module.exports = {
   summariseStripeAccount,
   combineStripeStatus,
   getStripeAccountStatus,
+  getStripeAccountFlags,
 };

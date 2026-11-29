@@ -1,0 +1,33 @@
+{
+  "_comment": "Review tool stage 2: the ids the browser and the server must agree on. Pinned by src/util/reviewTool.test.js and server/api-util/reviewActions.test.js. Labels and sentences live in src/translations/en.json; the server keeps its own copy of the decline sentences (it builds the stored text) and its test checks them against en.json.",
+  "checklists": {
+    "model": ["samePerson", "over18", "noNudity", "realName", "ratesPlausible"],
+    "company": [
+      "companyFound",
+      "companyNameMatches",
+      "companyActive",
+      "companyBooksModels",
+      "contactRealPerson"
+    ],
+    "soleTrader": [
+      "linkShowsBusiness",
+      "tradingNameMatches",
+      "addressGenuine",
+      "soleTraderBooksModels",
+      "contactRealPerson"
+    ]
+  },
+  "declineReasons": {
+    "model": ["photo-quality", "photos-mismatch", "missing-info", "display-name", "not-suitable"],
+    "client": [
+      "company-not-found",
+      "company-name-mismatch",
+      "missing-info",
+      "cannot-confirm-business",
+      "not-suitable"
+    ]
+  },
+  "declineReasonsNeedingNote": ["not-suitable"],
+  "flagCategories": ["under-18", "stolen-photos", "coercion", "other"],
+  "limits": { "declineNote": 300, "flagNote": 500 }
+}

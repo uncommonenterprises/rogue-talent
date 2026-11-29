@@ -42,7 +42,13 @@
  */
 
 const flexIntegrationSdk = require('sharetribe-flex-integration-sdk');
-const { getReviewDecision } = require('./reviewDecision');
+const {
+  getReviewDecision,
+  isReviewHeld,
+  isAccountStatusFlowEnabled,
+  REVIEW_DECISION_EMAILED_METADATA_KEY,
+} = require('./reviewDecision');
+const { readCase } = require('./reviewCaseStore');
 const { isStaffUser } = require('./reviewerRoles');
 const { isOverdue } = require('./workingDays');
 const {
@@ -73,6 +79,10 @@ const LISTING_STATE_PRIORITY = {
 
 const REVIEW_QUEUED_AT_METADATA_KEY = 'reviewQueuedAt';
 const REVIEW_LOG_METADATA_KEY = 'reviewLog';
+const REVIEWED_AT_METADATA_KEY = 'reviewedAt';
+const RECENTLY_DECIDED_DAYS = 7;
+const RECENTLY_DECIDED_MAX = 50;
+const NAME_CACHE_TTL_MS = 10 * 60 * 1000;
 const BUSINESS_DETAILS_SUBMITTED_AT_KEY = 'businessDetailsSubmittedAt';
 const ACCURACY_CONFIRMED_AT_KEY = 'accuracyConfirmedAt';
 
@@ -158,8 +168,27 @@ const isQueueEligibleUser = user => !isBlockedUser(user) && !isStaffUser(user);
 const isResubmission = ({ user, listing } = {}) => {
   const reviewLog = getMetadata(user)[REVIEW_LOG_METADATA_KEY];
   const declinedBefore =
-    Array.isArray(reviewLog) && reviewLog.some(entry => entry && entry.decision === 'declined');
+    Array.isArray(reviewLog) &&
+    reviewLog.some(
+      entry => entry && (entry.action === 'declined' || entry.decision === 'declined')
+    );
   return declinedBefore || listing?.attributes?.state === LISTING_STATE_CLOSED;
+};
+
+/**
+ * The server's own "entered the queue" stamp, if it belongs to the CURRENT wait. A stamp older
+ * than the last review action (reviewedAt) is from an earlier round and is ignored.
+ * @param {Object} user
+ * @returns {string|null} ISO time
+ */
+const getValidQueuedAt = user => {
+  const metadata = getMetadata(user);
+  const queued = validDateIso(metadata[REVIEW_QUEUED_AT_METADATA_KEY]);
+  if (!queued) {
+    return null;
+  }
+  const reviewedAt = validDateIso(metadata[REVIEWED_AT_METADATA_KEY]);
+  return reviewedAt && Date.parse(queued) < Date.parse(reviewedAt) ? null : queued;
 };
 
 /**
@@ -169,7 +198,7 @@ const isResubmission = ({ user, listing } = {}) => {
  * @returns {{submittedAt: (string|null), submittedAtSource: (string|null)}}
  */
 const getModelSubmittedAt = (listing, user) => {
-  const queued = validDateIso(getMetadata(user)[REVIEW_QUEUED_AT_METADATA_KEY]);
+  const queued = getValidQueuedAt(user);
   if (queued) {
     return { submittedAt: queued, submittedAtSource: SUBMITTED_SOURCE_QUEUED };
   }
@@ -189,7 +218,7 @@ const getModelSubmittedAt = (listing, user) => {
  * @returns {{submittedAt: (string|null), submittedAtSource: (string|null)}}
  */
 const getClientSubmittedAt = user => {
-  const queued = validDateIso(getMetadata(user)[REVIEW_QUEUED_AT_METADATA_KEY]);
+  const queued = getValidQueuedAt(user);
   if (queued) {
     return { submittedAt: queued, submittedAtSource: SUBMITTED_SOURCE_QUEUED };
   }
@@ -375,6 +404,7 @@ const buildModelRow = ({ listing, user, stripeStatus, now }) => {
     overdue: submittedAt ? isOverdue(submittedAt, now) : false,
     verification: combineStripeStatus(stripeStatus),
     resubmission: isResubmission({ user, listing }),
+    flagged: isReviewHeld(user),
     anomaly:
       listing?.attributes?.state === LISTING_STATE_PUBLISHED
         ? ANOMALY_PUBLISHED_WITHOUT_DECISION
@@ -405,6 +435,7 @@ const buildClientRow = ({ user, now }) => {
     overdue: submittedAt ? isOverdue(submittedAt, now) : false,
     verification: getClientIdentityStatus(user),
     resubmission: isResubmission({ user }),
+    flagged: isReviewHeld(user),
     anomaly: null,
   };
 };
@@ -423,6 +454,175 @@ const sortQueue = rows =>
     }
     return String(a.userId).localeCompare(String(b.userId));
   });
+
+// ================ Recently decided (stage 2) ================ //
+
+const LOG_ACTIONS = ['approved', 'declined', 'reopened'];
+
+/**
+ * The latest public review-log entry ({ action, at, by }), or null.
+ * @param {Object} user
+ * @returns {{action: string, at: string, by: (string|null)}|null}
+ */
+const getLastLogEntry = user => {
+  const entries = getMetadata(user)[REVIEW_LOG_METADATA_KEY];
+  if (!Array.isArray(entries)) {
+    return null;
+  }
+  for (let i = entries.length - 1; i >= 0; i -= 1) {
+    const e = entries[i];
+    const action = e?.action || e?.decision;
+    const at = validDateIso(e?.at);
+    if (LOG_ACTIONS.includes(action) && at) {
+      return { action, at, by: typeof e.by === 'string' ? e.by : null };
+    }
+  }
+  return null;
+};
+
+/**
+ * Where the person's decision email is: 'sent' once the decision-email job has stamped it,
+ * 'due' until then, 'none' for actions that never email (flag, reopen), 'unknown' when the
+ * person has moved on since (e.g. resubmitted).
+ * @param {Object} user
+ * @param {string} action
+ * @returns {'sent'|'due'|'none'|'unknown'}
+ */
+const getEmailState = (user, action) => {
+  if (action !== 'approved' && action !== 'declined') {
+    return 'none';
+  }
+  if (getReviewDecision(user) !== action) {
+    return 'unknown';
+  }
+  return getMetadata(user)[REVIEW_DECISION_EMAILED_METADATA_KEY] === action ? 'sent' : 'due';
+};
+
+/**
+ * Rows for the "Recently decided" tab (R01): the last 7 days, newest first. Decisions and
+ * reopens come from the public review log; flags from the sealed case record (read here,
+ * server-side, for reviewers only; the category and note are never put in the queue).
+ *
+ * @param {Object} params
+ * @param {Array<{user: Object, type: string, name: string, place: (string|null)}>} params.people
+ * @param {Date} params.now
+ * @param {Object} [params.env]
+ * @returns {Array<Object>} rows with byId (names are added by the caller)
+ */
+const buildRecentlyDecided = ({ people, now, env = process.env }) => {
+  const since = now.getTime() - RECENTLY_DECIDED_DAYS * 24 * 60 * 60 * 1000;
+  const rows = [];
+  (people || []).forEach(({ user, type, name, place }) => {
+    const base = { userId: getId(user), type, name, initials: getInitials(name), place };
+    if (isReviewHeld(user)) {
+      const { record } = readCase(user, env);
+      const at = validDateIso(record?.flaggedAt);
+      if (at && Date.parse(at) >= since) {
+        rows.push({
+          ...base,
+          action: 'flagged',
+          at,
+          byId: record.flaggedBy || null,
+          email: 'none',
+          nowWaiting: false,
+        });
+      }
+      return;
+    }
+    const entry = getLastLogEntry(user);
+    if (!entry || Date.parse(entry.at) < since) {
+      return;
+    }
+    rows.push({
+      ...base,
+      action: entry.action,
+      at: entry.at,
+      byId: entry.by,
+      email: getEmailState(user, entry.action),
+      nowWaiting: entry.action !== 'reopened' && getReviewDecision(user) === null,
+    });
+  });
+  return rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, RECENTLY_DECIDED_MAX);
+};
+
+// Reviewer names for "decided by" (staff display only). Cached for 10 minutes.
+const nameCache = new Map(); // id -> { at, name }
+
+/**
+ * Names for user ids: from users already in hand, else one users.show at a time (cached).
+ * Failures resolve to null for that id; never rejects.
+ *
+ * @param {Object} params
+ * @param {Object} params.integrationSdk
+ * @param {Array<string>} params.ids
+ * @param {Map<string, Object>} [params.known] - id -> user resource
+ * @param {Function} [params.clock]
+ * @returns {Promise<Object>} { [id]: name|null }
+ */
+const resolveUserNames = ({ integrationSdk, ids, known = new Map(), clock = Date.now }) => {
+  const names = {};
+  const unique = Array.from(new Set((ids || []).filter(id => typeof id === 'string' && id)));
+  const toFetch = [];
+  unique.forEach(id => {
+    const user = known.get(id);
+    const cached = nameCache.get(id);
+    if (user) {
+      names[id] = getFullName(user) || null;
+    } else if (cached && clock() - cached.at < NAME_CACHE_TTL_MS) {
+      names[id] = cached.name;
+    } else {
+      toFetch.push(id);
+    }
+  });
+  return toFetch
+    .reduce(
+      (chain, id) =>
+        chain.then(() =>
+          integrationSdk.users
+            .show({ id })
+            .then(res => getFullName(res?.data?.data) || null)
+            .catch(() => null)
+            .then(name => {
+              names[id] = name;
+              nameCache.set(id, { at: clock(), name });
+            })
+        ),
+      Promise.resolve()
+    )
+    .then(() => names);
+};
+
+/**
+ * Every eligible model author with a submitted model-profile listing (decided or not), one per
+ * author, with the name and city the queue shows. Used for "Recently decided".
+ * @param {{data: Array, included: Array}} scan
+ * @returns {Array<{user: Object, type: 'model', name: string, place: (string|null)}>}
+ */
+const selectModelPeople = scan => {
+  const includedMap = indexIncluded(scan?.included);
+  const byAuthor = new Map();
+  (scan?.data || []).forEach(listing => {
+    const attrs = listing?.attributes || {};
+    if (
+      attrs.publicData?.listingType !== MODEL_LISTING_TYPE ||
+      !SUBMITTED_LISTING_STATES.includes(attrs.state)
+    ) {
+      return;
+    }
+    const authorId = relatedId(listing, 'author');
+    const user = authorId ? includedMap.get(`user/${authorId}`) : null;
+    if (!user || !isQueueEligibleUser(user) || byAuthor.has(authorId)) {
+      return;
+    }
+    byAuthor.set(authorId, {
+      user,
+      type: 'model',
+      name: (attrs.title || '').trim() || getFullName(user),
+      place: getListingCity(listing),
+    });
+  });
+  return Array.from(byAuthor.values());
+};
 
 // ================ Scans (sequential) ================ //
 
@@ -483,9 +683,10 @@ const buildQueue = ({
   scanModelListings(integrationSdk).then(modelScan =>
     scanClients(integrationSdk).then(clientScan => {
       const models = selectPendingModels(modelScan);
-      const modelIds = new Set(models.map(m => getId(m.user)));
       // A person with a model profile is reviewed as a model, never twice.
-      const clients = selectPendingClients(clientScan).filter(u => !modelIds.has(getId(u)));
+      const allModelPeople = selectModelPeople(modelScan);
+      const modelAuthorIds = new Set(allModelPeople.map(p => getId(p.user)));
+      const clients = selectPendingClients(clientScan).filter(u => !modelAuthorIds.has(getId(u)));
       return resolveStripeStatuses(models, getStripeStatus).then(statuses => {
         const at = now();
         const rows = [
@@ -493,17 +694,48 @@ const buildQueue = ({
           ...clients.map(user => buildClientRow({ user, now: at })),
         ];
         const items = sortQueue(rows);
-        return {
+        const clientPeople = (clientScan?.data || [])
+          .filter(
+            u =>
+              isQueueEligibleUser(u) &&
+              hasSubmittedBusinessDetails(u) &&
+              !modelAuthorIds.has(getId(u))
+          )
+          .map(user => ({
+            user,
+            type: 'client',
+            name: getFullName(user),
+            place: getProfile(user).publicData?.company_name || null,
+          }));
+        const decided = buildRecentlyDecided({
+          people: [...allModelPeople, ...clientPeople],
+          now: at,
+        });
+        const known = new Map();
+        [...(clientScan?.data || []), ...(modelScan?.included || [])].forEach(r => {
+          if (r?.type === 'user' && getId(r)) {
+            known.set(getId(r), r);
+          }
+        });
+        return resolveUserNames({
+          integrationSdk,
+          ids: decided.map(r => r.byId),
+          known,
+        }).then(names => ({
           items,
           counts: {
             all: items.length,
             models: items.filter(r => r.type === 'model').length,
             clients: items.filter(r => r.type === 'client').length,
+            flagged: items.filter(r => r.flagged).length,
           },
           generatedAt: at.toISOString(),
-          recentlyDecided: [],
-          recentlyDecidedAvailable: false,
-        };
+          recentlyDecided: decided.map(({ byId, ...row }) => ({
+            ...row,
+            byName: (byId && names[byId]) || null,
+          })),
+          recentlyDecidedAvailable: true,
+        }));
       });
     })
   );
@@ -545,10 +777,90 @@ const getQueue = (params = {}) => {
   return inflightQueue;
 };
 
-/** Tests only: forget the cached queue. */
+/** Forget the cached queue (after a review action, and in tests). */
 const resetQueueCache = () => {
   cachedQueue = null;
   inflightQueue = null;
+};
+
+// ================ reviewQueuedAt stamp sweep (stage 2) ================ //
+
+let stampSweepInProgress = false;
+
+/**
+ * Stamp `metadata.reviewQueuedAt` on everyone waiting who has no stamp for the current wait, so
+ * the queue's "submitted" date and amber timing come from the server's own clock rather than
+ * user-written dates. Runs from the 10-minute cron (server/api/review-decision-emails.js), so a
+ * new submission is stamped within about 10 minutes of arriving. Resubmit and Reopen stamp at
+ * once themselves. GETs never write; this is the only queue code that writes, and it writes only
+ * this one key. Sequential; never rejects; one failure never stops the sweep.
+ *
+ * @param {Object} [params]
+ * @param {Object} [params.integrationSdk]
+ * @param {Function} [params.now] - () => Date
+ * @param {boolean} [params.flowEnabled]
+ * @returns {Promise<Object>} summary
+ */
+const runQueueStampSweep = ({
+  integrationSdk = getIntegrationSdk(),
+  now = () => new Date(),
+  flowEnabled = isAccountStatusFlowEnabled(),
+} = {}) => {
+  const summary = { configured: false, waiting: 0, stamped: 0, failed: 0 };
+  if (!flowEnabled || !integrationSdk) {
+    summary.reason = !flowEnabled ? 'account-status-flow-disabled' : 'not-configured';
+    return Promise.resolve(summary);
+  }
+  summary.configured = true;
+  if (stampSweepInProgress) {
+    summary.reason = 'already-running';
+    return Promise.resolve(summary);
+  }
+  stampSweepInProgress = true;
+  const nowIso = now().toISOString();
+  return scanModelListings(integrationSdk)
+    .then(modelScan =>
+      scanClients(integrationSdk).then(clientScan => {
+        const models = selectPendingModels(modelScan).map(m => m.user);
+        const modelIds = new Set(selectModelPeople(modelScan).map(p => getId(p.user)));
+        const clients = selectPendingClients(clientScan).filter(u => !modelIds.has(getId(u)));
+        const waiting = [...models, ...clients];
+        summary.waiting = waiting.length;
+        const toStamp = waiting.filter(user => !getValidQueuedAt(user));
+        return toStamp.reduce(
+          (chain, user) =>
+            chain.then(() =>
+              integrationSdk.users
+                .updateProfile({
+                  id: getId(user),
+                  metadata: { [REVIEW_QUEUED_AT_METADATA_KEY]: nowIso },
+                })
+                .then(() => {
+                  summary.stamped += 1;
+                })
+                .catch(err => {
+                  summary.failed += 1;
+                  log.error(err, 'review-queue-stamp-failed', { userId: getId(user) });
+                })
+            ),
+          Promise.resolve()
+        );
+      })
+    )
+    .then(() => {
+      if (summary.stamped > 0) {
+        resetQueueCache();
+      }
+      return summary;
+    })
+    .catch(err => {
+      log.error(err, 'review-queue-stamp-sweep-failed');
+      summary.reason = 'error';
+      return summary;
+    })
+    .finally(() => {
+      stampSweepInProgress = false;
+    });
 };
 
 module.exports = {
@@ -566,6 +878,7 @@ module.exports = {
   isBlockedUser,
   isQueueEligibleUser,
   isResubmission,
+  getValidQueuedAt,
   getModelSubmittedAt,
   getClientSubmittedAt,
   hasSubmittedBusinessDetails,
@@ -573,10 +886,18 @@ module.exports = {
   getListingCity,
   getFullName,
   getInitials,
+  getMetadata,
+  validDateIso,
   indexIncluded,
   getStripeAccountIdFor,
   selectPendingModels,
   selectPendingClients,
+  selectModelPeople,
+  getLastLogEntry,
+  getEmailState,
+  buildRecentlyDecided,
+  resolveUserNames,
+  runQueueStampSweep,
   buildModelRow,
   buildClientRow,
   sortQueue,

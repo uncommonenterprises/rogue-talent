@@ -19,7 +19,9 @@
  *   - metadata.reviewDecisionEmailed, so a later decision (even another decline) is emailed
  *     again by the decision-email job (api-util/decisionEmails.js);
  *   - privateData.rejectionReason, so a later decline without a new note shows the general
- *     line rather than the old note.
+ *     line rather than the old note;
+ * and it stamps metadata.reviewQueuedAt = now (review tool stage 2), so the review queue dates
+ * the resubmission from now.
  *
  * WHOSE ACCOUNT: the caller passes the session user resolved server-side from the request's
  * own token (server/api/resubmit-for-review.js). No account id is ever taken from the client.
@@ -52,16 +54,22 @@ const getIntegrationSdk = () => {
   return integrationSdkInstance;
 };
 
+// Review tool stage 2: when the person re-entered the review queue (server clock), so the queue
+// sorts and ages a resubmission from now, not from the first submission.
+const REVIEW_QUEUED_AT_METADATA_KEY = 'reviewQueuedAt';
+
 /**
  * The single write this module can make. Exported for tests so the exact payload is pinned.
  * @param {string} userId
+ * @param {string} [nowIso] - when they re-entered the queue (defaults to now)
  * @returns {Object} Integration API users.updateProfile params
  */
-const buildResubmitUpdate = userId => ({
+const buildResubmitUpdate = (userId, nowIso = new Date().toISOString()) => ({
   id: userId,
   metadata: {
     [REVIEW_DECISION_METADATA_KEY]: null,
     [REVIEW_DECISION_EMAILED_METADATA_KEY]: null,
+    [REVIEW_QUEUED_AT_METADATA_KEY]: nowIso,
   },
   privateData: { [REJECTION_REASON_PRIVATE_DATA_KEY]: null },
 });

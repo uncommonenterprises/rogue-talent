@@ -25,7 +25,13 @@
  * ⚠️ TEST MARKETPLACE ONLY (ndstealth1-test). Reads only.
  */
 
-const { getReviewDecision } = require('./reviewDecision');
+const {
+  getReviewDecision,
+  isReviewHeld,
+  REVIEW_DECISION_EMAILED_METADATA_KEY,
+  REJECTION_REASON_PRIVATE_DATA_KEY,
+} = require('./reviewDecision');
+const { readCase } = require('./reviewCaseStore');
 const { isStaffUser } = require('./reviewerRoles');
 const { isOverdue } = require('./workingDays');
 const { getStripeAccountStatus } = require('./stripeConnectStatus');
@@ -42,6 +48,10 @@ const {
   getInitials,
   indexIncluded,
   getStripeAccountIdFor,
+  getMetadata,
+  validDateIso,
+  getLastLogEntry,
+  resolveUserNames,
 } = require('./reviewQueue');
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -229,6 +239,94 @@ const pickSubmittedModelListing = listings => {
 const isNotFound = e => (e?.status || e?.statusCode) === 404;
 
 /**
+ * Stage 2 review facts for the panel (pure): the open safety case (opened from the sealed
+ * record, server-side; reviewers and admins only ever reach this), who decided and when, what a
+ * declined person was told, the previous decision for a resubmission, and whether an approved
+ * client still lacks booking rights. Reviewer ids are returned for the caller to turn into names.
+ *
+ * @param {Object} user - Integration API user
+ * @param {Object} [options]
+ * @param {string} [options.transactionRights] - clients: 'allowed' | 'denied' | 'unknown'
+ * @param {Object} [options.env]
+ * @returns {Object}
+ */
+const buildReviewFacts = (user, { transactionRights, env = process.env } = {}) => {
+  const metadata = getMetadata(user);
+  const decision = getReviewDecision(user);
+  const held = isReviewHeld(user);
+  const facts = { held, hold: null, decided: null, lastDecision: null, rightsPending: false };
+  if (held) {
+    const { readable, record } = readCase(user, env);
+    facts.hold =
+      readable && record
+        ? {
+            readable: true,
+            caseId: record.caseId || null,
+            category: record.category || null,
+            note: record.note || null,
+            flaggedAt: validDateIso(record.flaggedAt),
+            flaggedById: record.flaggedBy || null,
+          }
+        : { readable: false };
+    return facts;
+  }
+  if (decision) {
+    const emailed = metadata[REVIEW_DECISION_EMAILED_METADATA_KEY] === decision;
+    const rejection = user?.attributes?.profile?.privateData?.[REJECTION_REASON_PRIVATE_DATA_KEY];
+    facts.decided = {
+      decision,
+      at: validDateIso(metadata.reviewedAt),
+      byId: typeof metadata.reviewedBy === 'string' ? metadata.reviewedBy : null,
+      email: emailed ? 'sent' : 'due',
+      // Only what the person was told for THIS decline (written by the reviewer).
+      rejectionReason:
+        decision === 'declined' && typeof rejection === 'string' && rejection.trim()
+          ? rejection.trim()
+          : null,
+    };
+    facts.rightsPending =
+      decision === 'approved' && transactionRights !== undefined && transactionRights !== 'allowed';
+    return facts;
+  }
+  const last = getLastLogEntry(user);
+  facts.lastDecision = last ? { action: last.action, at: last.at, byId: last.by } : null;
+  return facts;
+};
+
+const withNames = (facts, names) => {
+  const name = id => (id && names[id]) || null;
+  const out = { ...facts };
+  if (facts.hold?.readable) {
+    const { flaggedById, ...hold } = facts.hold;
+    out.hold = { ...hold, flaggedByName: name(flaggedById) };
+  }
+  if (facts.decided) {
+    const { byId, ...decided } = facts.decided;
+    out.decided = { ...decided, byName: name(byId) };
+  }
+  if (facts.lastDecision) {
+    const { byId, ...last } = facts.lastDecision;
+    out.lastDecision = { ...last, byName: name(byId) };
+  }
+  return out;
+};
+
+/**
+ * Add the stage 2 review facts (with reviewer names) and the viewer's admin flag to a payload.
+ * @param {Object} params - { integrationSdk, user, payload, viewer }
+ * @returns {Promise<Object>}
+ */
+const enrichPayload = ({ integrationSdk, user, payload, viewer }) => {
+  const facts = buildReviewFacts(user, { transactionRights: payload.transactionRights });
+  const ids = [facts.hold?.flaggedById, facts.decided?.byId, facts.lastDecision?.byId];
+  return resolveUserNames({ integrationSdk, ids }).then(names => ({
+    ...payload,
+    review: withNames(facts, names),
+    viewer: { isAdmin: viewer?.isAdmin === true },
+  }));
+};
+
+/**
  * Load one person for the review page. Reads only, one call at a time. Resolves with a payload
  * ({ kind: 'model' | 'client' | 'not-waiting' }); rejects on other Integration API errors
  * (429 included) for the endpoint to report.
@@ -238,6 +336,7 @@ const isNotFound = e => (e?.status || e?.statusCode) === 404;
  * @param {string} params.userId
  * @param {Function} [params.getStripeStatus]
  * @param {Function} [params.now] - () => Date
+ * @param {Object} [params.viewer] - the reviewer's access ({ isAdmin }), for the admin-only UI
  * @returns {Promise<Object>}
  */
 const loadReviewProfile = ({
@@ -245,6 +344,7 @@ const loadReviewProfile = ({
   userId,
   getStripeStatus = getStripeAccountStatus,
   now = () => new Date(),
+  viewer = null,
 }) => {
   if (!isValidUserId(userId)) {
     return Promise.resolve(NOT_WAITING);
@@ -278,7 +378,18 @@ const loadReviewProfile = ({
               .filter(Boolean);
             const stripeAccountId = getStripeAccountIdFor(user, userIncluded, listing);
             return getStripeStatus(stripeAccountId).then(stripeStatus =>
-              buildModelReviewPayload({ user, listing, images, stripeStatus, now: now() })
+              enrichPayload({
+                integrationSdk,
+                user,
+                viewer,
+                payload: buildModelReviewPayload({
+                  user,
+                  listing,
+                  images,
+                  stripeStatus,
+                  now: now(),
+                }),
+              })
             );
           }
           const isClient = user.attributes?.profile?.publicData?.userType === 'client';
@@ -287,7 +398,12 @@ const loadReviewProfile = ({
             const permissionSet = permissionSetId
               ? userIncluded.get(`permissionSet/${permissionSetId}`)
               : null;
-            return buildClientReviewPayload({ user, permissionSet, now: now() });
+            return enrichPayload({
+              integrationSdk,
+              user,
+              viewer,
+              payload: buildClientReviewPayload({ user, permissionSet, now: now() }),
+            });
           }
           return NOT_WAITING;
         });
@@ -301,6 +417,8 @@ module.exports = {
   pickImage,
   pickListingPublicData,
   getTransactionRights,
+  pickSubmittedModelListing,
+  buildReviewFacts,
   buildModelReviewPayload,
   buildClientReviewPayload,
   loadReviewProfile,

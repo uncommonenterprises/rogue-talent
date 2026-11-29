@@ -19,6 +19,8 @@ import { hasSubmittedBusinessDetails } from './clientBusinessDetails';
 export const REVIEW_DECISION_METADATA_KEY = 'reviewDecision';
 export const REVIEW_DECISION_APPROVED = 'approved';
 export const REVIEW_DECISION_DECLINED = 'declined';
+// Review tool stage 2: neutral boolean set by the server while a safety concern is open.
+export const REVIEW_HOLD_METADATA_KEY = 'reviewHold';
 
 /**
  * The operator's review decision for an account: 'approved', 'declined', or null (no decision
@@ -29,6 +31,11 @@ export const REVIEW_DECISION_DECLINED = 'declined';
  * @returns {'approved'|'declined'|null}
  */
 export const getReviewDecision = currentUser => {
+  // Review tool stage 2: while a safety concern is open (neutral metadata `reviewHold: true`)
+  // there is no decision, whatever is stored. Mirrors server/api-util/reviewDecision.js.
+  if (currentUser?.attributes?.profile?.metadata?.[REVIEW_HOLD_METADATA_KEY] === true) {
+    return null;
+  }
   const decision = currentUser?.attributes?.profile?.metadata?.[REVIEW_DECISION_METADATA_KEY];
   return decision === REVIEW_DECISION_APPROVED || decision === REVIEW_DECISION_DECLINED
     ? decision

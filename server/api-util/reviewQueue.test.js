@@ -251,6 +251,7 @@ describe('rows', () => {
       overdue: true,
       verification: 'in-progress',
       resubmission: false,
+      flagged: false,
       anomaly: null,
     });
   });
@@ -382,9 +383,9 @@ describe('buildQueue', () => {
       ['c1', 'client'],
     ]);
     expect(queue.items[0].resubmission).toBe(true);
-    expect(queue.counts).toEqual({ all: 3, models: 2, clients: 1 });
+    expect(queue.counts).toEqual({ all: 3, models: 2, clients: 1, flagged: 0 });
     expect(queue.recentlyDecided).toEqual([]);
-    expect(queue.recentlyDecidedAvailable).toBe(false);
+    expect(queue.recentlyDecidedAvailable).toBe(true);
     expect(getStripeStatus).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(queue)).not.toMatch(/example\.com/);
   });

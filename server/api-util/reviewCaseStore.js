@@ -1,0 +1,211 @@
+/**
+ * server/api-util/reviewCaseStore.js
+ * ---------------------------------------------------------------------------
+ * Review tool stage 2: the PRIVATE record of a safety concern raised at review ("Flag a safety
+ * concern", decision 1 of 07/11/2026; case record fields from R08).
+ *
+ * THE PROBLEM: Sharetribe has no operator-only place to keep data on a user.
+ *   - profile.metadata    operator-only to WRITE, but readable by anyone through the public
+ *                         Marketplace API (including the person themselves).
+ *   - privateData         readable AND writable by the person themselves.
+ *   - protected/public    readable by the person (and public by everyone).
+ * We have no database of our own. So a flag's details (category such as "suspected under 18",
+ * the note, who flagged, the state before the flag) cannot be stored in plain form anywhere on
+ * the user without the person, or the public, being able to read them.
+ *
+ * WHAT THIS DOES (interim, until a server-side store exists): the case record is SEALED with
+ * AES-256-GCM using a key only this server holds, and the opaque result is kept in metadata under
+ * a neutral key (`reviewCase`). Anyone reading metadata sees `reviewHold: true` (the neutral
+ * boolean the gates need) and a string of random-looking characters: nothing about what the
+ * concern is, who raised it, or when. Metadata is operator-only to write, so the person cannot
+ * remove or change it, and GCM detects any tampering (an altered record will not open). The user
+ * id is bound into the seal, so a record cannot be copied onto another account.
+ *
+ * KEY: REVIEW_CASE_KEY (Railway / gitignored .env only; any long random string) when set. Until
+ * Neil sets it, the key is derived from SHARETRIBE_INTEGRATION_CLIENT_SECRET, which the tool needs
+ * anyway, and records say which key sealed them. If that secret is ever rotated, records sealed
+ * with the derived key no longer open (the review page then says the details are unavailable
+ * and points to the safety@ email, which carries the same details). The hold itself keeps
+ * working either way, because it is the plain boolean, not the sealed record.
+ *
+ * Stage 2b (closing a case) reads the record with openCase and writes a new sealed record. A
+ * proper server-side case store can replace this module later without changing its callers.
+ *
+ * ⚠️ TEST MARKETPLACE ONLY (ndstealth1-test). Never logs a record's content.
+ */
+
+const crypto = require('crypto');
+
+const CASE_METADATA_KEY = 'reviewCase';
+const CASE_FORMAT_PREFIX = 'rtc1';
+const KEY_ID_DEDICATED = 'k';
+const KEY_ID_DERIVED = 'i';
+const HKDF_SALT = 'rogue-talent-review-case';
+const HKDF_INFO = 'v1';
+const IV_BYTES = 12;
+
+const CASE_STATUS_OPEN = 'open';
+
+const b64url = buf => Buffer.from(buf).toString('base64url');
+const fromB64url = str => Buffer.from(str, 'base64url');
+
+const deriveKey = ikm =>
+  Buffer.from(crypto.hkdfSync('sha256', Buffer.from(ikm, 'utf8'), HKDF_SALT, HKDF_INFO, 32));
+
+/**
+ * The key to seal NEW records with: the dedicated key when set, else the derived one.
+ * @param {Object} [env]
+ * @returns {{kid: string, key: Buffer}|null} null when no secret is available
+ */
+const getSealingKey = (env = process.env) => {
+  if (env.REVIEW_CASE_KEY) {
+    return { kid: KEY_ID_DEDICATED, key: deriveKey(env.REVIEW_CASE_KEY) };
+  }
+  if (env.SHARETRIBE_INTEGRATION_CLIENT_SECRET) {
+    return { kid: KEY_ID_DERIVED, key: deriveKey(env.SHARETRIBE_INTEGRATION_CLIENT_SECRET) };
+  }
+  return null;
+};
+
+const getKeyById = (kid, env = process.env) => {
+  if (kid === KEY_ID_DEDICATED && env.REVIEW_CASE_KEY) {
+    return deriveKey(env.REVIEW_CASE_KEY);
+  }
+  if (kid === KEY_ID_DERIVED && env.SHARETRIBE_INTEGRATION_CLIENT_SECRET) {
+    return deriveKey(env.SHARETRIBE_INTEGRATION_CLIENT_SECRET);
+  }
+  return null;
+};
+
+const aadFor = userId => Buffer.from(`rogue-talent-review-case:${userId}`, 'utf8');
+
+/**
+ * Can records be sealed right now?
+ * @param {Object} [env]
+ * @returns {boolean}
+ */
+const isCaseStoreConfigured = (env = process.env) => getSealingKey(env) !== null;
+
+/**
+ * Seal a case record for one user. Throws when no key is available (callers check
+ * isCaseStoreConfigured first).
+ *
+ * @param {Object} record - plain JSON-able object
+ * @param {string} userId - the person the case is about (bound into the seal)
+ * @param {Object} [env]
+ * @returns {string} opaque string safe to store in public metadata
+ */
+const sealCase = (record, userId, env = process.env) => {
+  const sealing = getSealingKey(env);
+  if (!sealing) {
+    throw new Error('Review case store has no key');
+  }
+  const iv = crypto.randomBytes(IV_BYTES);
+  const cipher = crypto.createCipheriv('aes-256-gcm', sealing.key, iv);
+  cipher.setAAD(aadFor(userId));
+  const ciphertext = Buffer.concat([
+    cipher.update(Buffer.from(JSON.stringify(record), 'utf8')),
+    cipher.final(),
+  ]);
+  const tag = cipher.getAuthTag();
+  return [CASE_FORMAT_PREFIX, sealing.kid, b64url(iv), b64url(tag), b64url(ciphertext)].join('.');
+};
+
+/**
+ * Open a sealed case record. Never throws: anything that is not a valid, untampered record for
+ * this user (wrong user, wrong or missing key, altered, not a string) gives null.
+ *
+ * @param {string} sealed
+ * @param {string} userId
+ * @param {Object} [env]
+ * @returns {Object|null}
+ */
+const openCase = (sealed, userId, env = process.env) => {
+  if (typeof sealed !== 'string' || typeof userId !== 'string') {
+    return null;
+  }
+  const parts = sealed.split('.');
+  if (parts.length !== 5 || parts[0] !== CASE_FORMAT_PREFIX) {
+    return null;
+  }
+  const [, kid, ivPart, tagPart, ctPart] = parts;
+  const key = getKeyById(kid, env);
+  if (!key) {
+    return null;
+  }
+  try {
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, fromB64url(ivPart));
+    decipher.setAAD(aadFor(userId));
+    decipher.setAuthTag(fromB64url(tagPart));
+    const plain = Buffer.concat([decipher.update(fromB64url(ctPart)), decipher.final()]);
+    const record = JSON.parse(plain.toString('utf8'));
+    return record && typeof record === 'object' ? record : null;
+  } catch (e) {
+    return null;
+  }
+};
+
+/**
+ * A new open case record (R08 fields; outcome fields are filled in by stage 2b).
+ *
+ * @param {Object} params
+ * @param {string} params.userId
+ * @param {string} params.category - one of the flag categories
+ * @param {string} params.note
+ * @param {string} params.flaggedBy - reviewer user id
+ * @param {string} params.flaggedAt - ISO time
+ * @param {('approved'|null)} params.decisionBefore - the review decision the flag replaced
+ * @param {string} params.userType - 'model' | 'client'
+ * @param {Function} [params.newId]
+ * @returns {Object}
+ */
+const buildOpenCaseRecord = ({
+  userId,
+  category,
+  note,
+  flaggedBy,
+  flaggedAt,
+  decisionBefore,
+  userType,
+  newId = () => crypto.randomUUID(),
+}) => ({
+  caseId: newId(),
+  userId,
+  userType,
+  status: CASE_STATUS_OPEN,
+  category,
+  note,
+  flaggedBy,
+  flaggedAt,
+  decisionBefore: decisionBefore || null,
+  entries: [],
+  outcome: null,
+  closedBy: null,
+  closedAt: null,
+});
+
+/**
+ * The open case on a user resource, opened, or null (no case, closed case, or unreadable).
+ * @param {Object} user
+ * @param {Object} [env]
+ * @returns {{readable: boolean, record: (Object|null)}} readable false = a sealed value exists
+ *   but cannot be opened (key changed or tampered)
+ */
+const readCase = (user, env = process.env) => {
+  const sealed = user?.attributes?.profile?.metadata?.[CASE_METADATA_KEY];
+  if (typeof sealed !== 'string' || !sealed) {
+    return { readable: true, record: null };
+  }
+  const record = openCase(sealed, user?.id?.uuid, env);
+  return record ? { readable: true, record } : { readable: false, record: null };
+};
+
+module.exports = {
+  CASE_METADATA_KEY,
+  CASE_STATUS_OPEN,
+  isCaseStoreConfigured,
+  sealCase,
+  openCase,
+  buildOpenCaseRecord,
+  readCase,
+};

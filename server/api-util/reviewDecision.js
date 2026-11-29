@@ -34,6 +34,14 @@ const REVIEW_DECISION_EMAILED_METADATA_KEY = 'reviewDecisionEmailed';
 // The operator's optional decline note (PRIVATE data: visible to the user and operator only).
 const REJECTION_REASON_PRIVATE_DATA_KEY = 'rejectionReason';
 
+// Review tool stage 2: a NEUTRAL boolean set while a safety concern raised at review is open
+// (metadata `reviewHold: true`). It is deliberately the only public trace of a flag: no category,
+// note or flagger is ever put in public data (the details are in the sealed case record, see
+// api-util/reviewCaseStore.js). While it is set, the person counts as having NO decision
+// everywhere (getReviewDecision below), so every Gate A check fails, the profile stays hidden and
+// the decision-email job cannot email them, even if a decision is set by hand in Console.
+const REVIEW_HOLD_METADATA_KEY = 'reviewHold';
+
 const USER_STATE_ACTIVE = 'active';
 
 /**
@@ -44,13 +52,27 @@ const isAccountStatusFlowEnabled = () =>
   process.env.REACT_APP_ACCOUNT_STATUS_FLOW_ENABLED === 'true';
 
 /**
+ * Is a safety concern open on this person (metadata reviewHold === true)?
+ * Anything other than exactly true is "no hold".
+ *
+ * @param {Object} user - a user / currentUser resource
+ * @returns {boolean}
+ */
+const isReviewHeld = user =>
+  user?.attributes?.profile?.metadata?.[REVIEW_HOLD_METADATA_KEY] === true;
+
+/**
  * The review decision on a Sharetribe user resource (Marketplace or Integration API shape).
  * Unrecognised values are treated as no decision, so a typo can never read as approved.
+ * While a review hold is open (a safety concern) there is NO decision, whatever is stored.
  *
  * @param {Object} user - a user / currentUser resource
  * @returns {'approved'|'declined'|null}
  */
 const getReviewDecision = user => {
+  if (isReviewHeld(user)) {
+    return null;
+  }
   const decision = user?.attributes?.profile?.metadata?.[REVIEW_DECISION_METADATA_KEY];
   return decision === REVIEW_DECISION_APPROVED || decision === REVIEW_DECISION_DECLINED
     ? decision
@@ -95,6 +117,7 @@ const isUserGateAPassed = (user, { flowEnabled } = {}) =>
 
 module.exports = {
   isAccountStatusFlowEnabled,
+  isReviewHeld,
   getReviewDecision,
   isGateAPassed,
   isUserGateAPassed,
@@ -103,5 +126,6 @@ module.exports = {
   REVIEW_DECISION_DECLINED,
   REVIEW_DECISION_EMAILED_METADATA_KEY,
   REJECTION_REASON_PRIVATE_DATA_KEY,
+  REVIEW_HOLD_METADATA_KEY,
   USER_STATE_ACTIVE,
 };

@@ -19,6 +19,11 @@
  *
  * OPTIONS: `?dryRun=true` counts the emails that are owed but sends and stamps nothing.
  *
+ * REVIEW TOOL STAGE 2: after the email sweep (and only when it is not a dry run), the same call
+ * stamps `metadata.reviewQueuedAt` on newly waiting people (api-util/reviewQueue.js
+ * runQueueStampSweep), reported as `queueStamps`. It runs separately and cannot change what the
+ * email sweep does or reports.
+ *
  * TO ACTIVATE (Neil): every 10 minutes,
  *   POST {ROOT_URL}/api/cron/review-decision-emails   header  X-Cron-Secret: <CRON_SECRET>
  *
@@ -26,6 +31,7 @@
  */
 
 const { runDecisionEmailSweep } = require('../api-util/decisionEmails');
+const { runQueueStampSweep } = require('../api-util/reviewQueue');
 const {
   getCronSecret,
   extractProvidedSecret,
@@ -56,8 +62,13 @@ module.exports = (req, res) => {
     return respond(401, { error: 'unauthorized' });
   }
 
-  return runDecisionEmailSweep({ dryRun: isDryRun(req) })
-    .then(summary => respond(200, { ok: true, ...summary }))
+  const dryRun = isDryRun(req);
+  return runDecisionEmailSweep({ dryRun })
+    .then(summary =>
+      (dryRun ? Promise.resolve({ skipped: 'dry-run' }) : runQueueStampSweep())
+        .catch(() => ({ reason: 'error' }))
+        .then(queueStamps => respond(200, { ok: true, ...summary, queueStamps }))
+    )
     .catch(err => {
       // The sweep never rejects, but guarantee a clean response.
       log.error(err, 'decision-email-endpoint-failed');

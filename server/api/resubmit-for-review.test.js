@@ -72,7 +72,11 @@ describe('POST /api/resubmit-for-review', () => {
     expect(mockUpdateProfile).toHaveBeenCalledTimes(1);
     expect(mockUpdateProfile).toHaveBeenCalledWith({
       id: SELF,
-      metadata: { reviewDecision: null, reviewDecisionEmailed: null },
+      metadata: {
+        reviewDecision: null,
+        reviewDecisionEmailed: null,
+        reviewQueuedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+      },
       privateData: { rejectionReason: null },
     });
   });
