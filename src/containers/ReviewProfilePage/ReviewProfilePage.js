@@ -77,8 +77,11 @@ const DONE_MESSAGE_IDS = {
 
 /**
  * What just happened (R03 "decision confirmed" notices), or what is still to finish. A
- * follow-on step that failed (e.g. booking rights) is retried by sending the same action again,
- * which the server treats as an idempotent retry.
+ * follow-on step that failed after a decline, flag or reopen is retried by sending the same
+ * action again, which the server treats as an idempotent retry. After an approve there is no
+ * one-click retry (finding 14): booking rights are switched on again only with the whole
+ * checklist ticked afresh (the panel shows it), and a model's visibility is retried
+ * automatically the next time they open their account.
  */
 const ActionResultBanner = ({ result, name, onRetry, inProgress }) => {
   const intl = useIntl();
@@ -89,6 +92,17 @@ const ActionResultBanner = ({ result, name, onRetry, inProgress }) => {
     const steps = result.pending
       .map(step => intl.formatMessage({ id: `ReviewProfilePage.step.${step}` }))
       .join(', ');
+    if (result.action === 'approve') {
+      const hintId = result.pending.includes('transaction-rights')
+        ? 'ReviewProfilePage.retryApproveRights'
+        : 'ReviewProfilePage.retryApproveVisibility';
+      return (
+        <Notice variant="warn" className={css.banner} role="status">
+          <FormattedMessage id="ReviewProfilePage.done.incompleteApprove" values={{ steps }} />{' '}
+          <FormattedMessage id={hintId} values={{ name }} />
+        </Notice>
+      );
+    }
     return (
       <Notice variant="warn" className={css.banner} role="status">
         <FormattedMessage id="ReviewProfilePage.done.incomplete" values={{ steps }} />{' '}

@@ -457,7 +457,9 @@ describe('planAction', () => {
       status: 409,
       body: { error: 'already-decided' },
     });
-    expect(plan('approve', modelTarget({ reviewDecision: 'approved' }))).toEqual({
+    expect(
+      plan('approve', modelTarget({ reviewDecision: 'approved' }), { checklist: CHECKLISTS.model })
+    ).toEqual({
       ok: true,
       already: true,
     });
@@ -684,8 +686,23 @@ describe('applyReviewAction', () => {
     expect(first.body).toMatchObject({ complete: false, pending: ['transaction-rights'] });
 
     // The retry: the person now reads as approved (decision written), rights still denied.
+    // Finding 14: it needs the whole checklist ticked afresh; without it nothing is granted.
     const retrySdk = makeSdk({ user: clientUser({ reviewDecision: 'approved' }) });
-    const retry = await run(retrySdk, reviewer, { userId: CLIENT, action: 'approve' });
+    const bare = await run(retrySdk, reviewer, { userId: CLIENT, action: 'approve' });
+    expect(bare).toMatchObject({ status: 400, body: { error: 'checklist-incomplete' } });
+    const partial = await run(retrySdk, reviewer, {
+      userId: CLIENT,
+      action: 'approve',
+      checklist: CHECKLISTS.company.slice(0, 4),
+    });
+    expect(partial.status).toBe(400);
+    expect(retrySdk.users.updatePermissions).not.toHaveBeenCalled();
+    retrySdk.calls.length = 0;
+    const retry = await run(retrySdk, reviewer, {
+      userId: CLIENT,
+      action: 'approve',
+      checklist: CHECKLISTS.company,
+    });
     expect(retry.body).toMatchObject({ complete: true, already: true });
     expect(callNames(retrySdk)).toEqual([
       'users.show',

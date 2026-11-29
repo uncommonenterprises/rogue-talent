@@ -287,7 +287,7 @@ describe('ReviewProfilePage', () => {
     expect(screen.queryByRole('link', { name: 'Flag a safety concern' })).toBeNull();
   });
 
-  it('approved client without booking rights: offers to switch them on (idempotent approve)', async () => {
+  it('approved client without booking rights: switching them on needs the whole checklist again', async () => {
     const user = userEvent.setup();
     const onAction = resolvedAction();
     renderPage({
@@ -302,8 +302,33 @@ describe('ReviewProfilePage', () => {
         },
       },
     });
-    await user.click(screen.getByRole('button', { name: 'Switch on booking rights' }));
-    expect(onAction).toHaveBeenCalledWith({ userId: 'c1', action: 'approve' });
+    const button = screen.getByRole('button', { name: 'Switch on booking rights' });
+    expect(button).toBeDisabled();
+    expect(screen.getByText('Tick all 5 again to switch booking rights on.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Decline' })).toBeNull();
+    for (const label of [
+      'Company number found on Companies House',
+      'Company name matches what they entered',
+      'Company is active, not dissolved',
+      'Industry and website look like a business that would book models',
+      'Contact name looks like a real person, not a placeholder',
+    ]) {
+      // eslint-disable-next-line no-await-in-loop
+      await user.click(screen.getByLabelText(label));
+    }
+    expect(button).toBeEnabled();
+    await user.click(button);
+    expect(onAction).toHaveBeenCalledWith({
+      userId: 'c1',
+      action: 'approve',
+      checklist: [
+        'companyFound',
+        'companyNameMatches',
+        'companyActive',
+        'companyBooksModels',
+        'contactRealPerson',
+      ],
+    });
   });
 
   it('after an action: a confirmation, or what is left to finish with a retry', async () => {
@@ -315,7 +340,7 @@ describe('ReviewProfilePage', () => {
     });
     expect(screen.getByText('Approved. Hannah will be emailed shortly.')).toBeInTheDocument();
     unmount();
-    renderPage({
+    const approved = renderPage({
       onAction,
       profile: { ...clientProfile(), status: { decision: 'approved', waiting: false } },
       actionResult: {
@@ -325,11 +350,25 @@ describe('ReviewProfilePage', () => {
         pending: ['transaction-rights'],
       },
     });
+    // Finding 14: no one-click retry after an approve; the checklist must be ticked again.
     expect(
       screen.getByText(/one step didn't finish: switching booking rights/)
     ).toBeInTheDocument();
+    expect(screen.getByText(/tick the checklist again in the review panel/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    approved.unmount();
+    renderPage({
+      onAction,
+      profile: { ...clientProfile(), status: { decision: 'declined', waiting: false } },
+      actionResult: {
+        ok: true,
+        action: 'decline',
+        complete: false,
+        pending: ['profile-visibility'],
+      },
+    });
     await user.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(onAction).toHaveBeenCalledWith({ userId: 'c1', action: 'approve' });
+    expect(onAction).toHaveBeenCalledWith({ userId: 'c1', action: 'decline' });
   });
 
   it('a resubmission shows the previous decision', () => {

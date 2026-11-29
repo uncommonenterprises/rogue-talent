@@ -373,11 +373,13 @@ const planAction = ({ request, access, target, caseStoreReady = true }) => {
     if (hasFailedAgeCheck(target)) {
       return fail(409, 'age-check-failed');
     }
-    if (decision === REVIEW_DECISION_APPROVED) {
-      return { ok: true, already: true };
-    }
+    // Finding 14: the whole checklist, ticked afresh, even for a re-sent approve on someone
+    // already approved (which re-grants booking rights / re-runs going live).
     if (!isChecklistComplete(checklist, getRequiredChecklist(target.kind, target.businessType))) {
       return fail(400, 'checklist-incomplete');
+    }
+    if (decision === REVIEW_DECISION_APPROVED) {
+      return { ok: true, already: true };
     }
     return { ok: true, already: false };
   }

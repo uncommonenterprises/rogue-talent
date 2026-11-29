@@ -34,6 +34,9 @@ export const REVIEW_CHECKLIST_ID = 'review-checklist';
 // panel re-renders (e.g. when the Approve dialog opens).
 const CHECKLIST_INITIAL_VALUES = { checklist: [] };
 
+const CHECKLIST_MODE_APPROVE = 'approve';
+const CHECKLIST_MODE_RIGHTS = 'rights';
+
 /**
  * The review status chip: amber while waiting (Pending approval / Resubmitted), green when
  * approved, grey when declined or flagged (neither is an error: R02 notes, R03 flagged state).
@@ -221,12 +224,16 @@ const ChecklistForm = props => {
     actionError,
     onManageDisableScrolling,
     canFlag,
+    mode = CHECKLIST_MODE_APPROVE,
   } = props;
   const intl = useIntl();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const ids = getChecklistIds(profile);
   const total = ids.length;
   const isModel = profile?.kind === REVIEW_KIND_MODEL;
+  // Finding 14: switching booking rights on again (a re-sent approve) needs the whole checklist
+  // ticked afresh, so it is the same form with its own button and no Decline or confirm step.
+  const isRightsRetry = mode === CHECKLIST_MODE_RIGHTS;
   return (
     <FinalForm
       onSubmit={() => {}}
@@ -266,34 +273,56 @@ const ChecklistForm = props => {
             </div>
             <div className={css.actions}>
               <ReviewActionError error={actionError} />
-              <PrimaryButton
-                type="button"
-                disabled={!ready || actionInProgress}
-                onClick={() => setConfirmOpen(true)}
-              >
-                <FormattedMessage
-                  id={isModel ? 'ReviewPanel.approveModel' : 'ReviewPanel.approveClient'}
-                />
-              </PrimaryButton>
-              <NamedLink
-                name="ReviewDeclinePage"
-                params={{ userId: profile.userId }}
-                className={css.secondaryLinkButton}
-              >
-                <FormattedMessage id="ReviewPanel.decline" />
-              </NamedLink>
+              {isRightsRetry ? (
+                <SecondaryButton
+                  type="button"
+                  className={css.blockButton}
+                  inProgress={actionInProgress}
+                  disabled={!ready || actionInProgress}
+                  onClick={() => onAction({ action: REVIEW_ACTION_APPROVE, checklist: ticked })}
+                >
+                  <FormattedMessage id="ReviewPanel.rightsRetry" />
+                </SecondaryButton>
+              ) : (
+                <>
+                  <PrimaryButton
+                    type="button"
+                    disabled={!ready || actionInProgress}
+                    onClick={() => setConfirmOpen(true)}
+                  >
+                    <FormattedMessage
+                      id={isModel ? 'ReviewPanel.approveModel' : 'ReviewPanel.approveClient'}
+                    />
+                  </PrimaryButton>
+                  <NamedLink
+                    name="ReviewDeclinePage"
+                    params={{ userId: profile.userId }}
+                    className={css.secondaryLinkButton}
+                  >
+                    <FormattedMessage id="ReviewPanel.decline" />
+                  </NamedLink>
+                </>
+              )}
               <p className={css.actionsHint} aria-live="polite">
                 <FormattedMessage
-                  id={ready ? 'ReviewPanel.approveHintReady' : 'ReviewPanel.approveHint'}
+                  id={
+                    isRightsRetry
+                      ? 'ReviewPanel.rightsRetryHint'
+                      : ready
+                      ? 'ReviewPanel.approveHintReady'
+                      : 'ReviewPanel.approveHint'
+                  }
                   values={{ total }}
                 />
               </p>
             </div>
 
-            {canFlag ? <FlagLink profile={profile} firstName={firstName} /> : null}
+            {canFlag && !isRightsRetry ? (
+              <FlagLink profile={profile} firstName={firstName} />
+            ) : null}
 
             <ApproveModal
-              isOpen={confirmOpen}
+              isOpen={confirmOpen && !isRightsRetry}
               onClose={() => setConfirmOpen(false)}
               onManageDisableScrolling={onManageDisableScrolling}
               profile={profile}
@@ -307,17 +336,19 @@ const ChecklistForm = props => {
             />
 
             {/* Phone only: how many are ticked, and a jump to the decision (R02 bottom bar). */}
-            <div className={css.mobileBar}>
-              <span className={css.mobileBarCount}>
-                <FormattedMessage
-                  id="ReviewPanel.mobileBarCount"
-                  values={{ count: ticked.length, total }}
-                />
-              </span>
-              <a href={`#${REVIEW_CHECKLIST_ID}`} className={css.mobileBarLink}>
-                <FormattedMessage id="ReviewPanel.mobileBarLink" />
-              </a>
-            </div>
+            {isRightsRetry ? null : (
+              <div className={css.mobileBar}>
+                <span className={css.mobileBarCount}>
+                  <FormattedMessage
+                    id="ReviewPanel.mobileBarCount"
+                    values={{ count: ticked.length, total }}
+                  />
+                </span>
+                <a href={`#${REVIEW_CHECKLIST_ID}`} className={css.mobileBarLink}>
+                  <FormattedMessage id="ReviewPanel.mobileBarLink" />
+                </a>
+              </div>
+            )}
           </form>
         );
       }}
@@ -408,16 +439,16 @@ const DecidedSection = props => {
             <Notice variant="warn">
               <FormattedMessage id="ReviewPanel.rightsPending" values={{ name: firstName }} />
             </Notice>
-            <ReviewActionError error={actionError} />
-            <SecondaryButton
-              type="button"
-              className={css.blockButton}
-              inProgress={actionInProgress}
-              disabled={actionInProgress}
-              onClick={() => onAction({ action: REVIEW_ACTION_APPROVE })}
-            >
-              <FormattedMessage id="ReviewPanel.rightsRetry" />
-            </SecondaryButton>
+            <ChecklistForm
+              profile={profile}
+              firstName={firstName}
+              onAction={onAction}
+              actionInProgress={actionInProgress}
+              actionError={actionError}
+              onManageDisableScrolling={onManageDisableScrolling}
+              canFlag={false}
+              mode={CHECKLIST_MODE_RIGHTS}
+            />
           </>
         ) : null}
         <NamedLink name="ReviewQueuePage" className={css.secondaryLinkButton}>
