@@ -1,12 +1,7 @@
 # Accountant brief v2 - Rogue Talent: three confirmations
 
-> **ON HOLD until the payment structure is decided.** Fable's review of 29/11/2026
-> (`docs/ceo/advisor-2026-11-29-reg8-and-draft-review.md`, "Accountant brief v2: hold") found that our
-> Stripe payment flow may breach Conduct Regulations reg. 8 for clients outside the group. The payment
-> structure, and with it the VAT agent position in question 1, may change. Do not send this until the
-> board has decided the structure and question 1 has been rewritten to match it.
-
-Prepared 29/11/2026. Status: DRAFT, not sent, ON HOLD. Supersedes `docs/ceo/packs/accountant-brief.md`.
+Prepared 29/11/2026; taken off hold the same day, after the board confirmed the payment structure.
+Status: DRAFT, not sent. Supersedes `docs/ceo/packs/accountant-brief.md`.
 
 ## Change log
 
@@ -15,15 +10,17 @@ Prepared 29/11/2026. Status: DRAFT, not sent, ON HOLD. Supersedes `docs/ceo/pack
 | 1 | Top | **ON HOLD** box added. | Fable: "Accountant brief v2: hold until the payment structure is decided". |
 | 2 | Question 1 | **Chargeback point** added as a fourth counter-indicator: chargebacks and Stripe's dispute fees are debited from our Stripe balance, not the model's, and we bear them. | Fable: "add the chargeback point". |
 | 3 | Question 1 | Note that Terms clauses 17 and 22, quoted in the question, are on hold pending reg. 8 advice. | Consequential on the Terms v2.1 on-hold boxes. |
+| 4 | Top; question 1 | **Off hold.** Question 1 rewritten for the final payment structure: quotes the redrafted Terms v2.1 clauses 22 and 14 (we arrange the booking contract; the model supplies her services to the client; the model's rate is invoiced in her name). The "disclosed agent for collecting payment" wording no longer exists, so the question asks whether the new wording is enough. Chargeback point kept and sharpened (a chargeback can take back the model's rate after she has been paid, and we bear it). Background payment line updated. | Board decision, 29/11/2026: proceed with the current payment structure. |
 
 **Scope:** the minimum residual scope from Fable's accounting pass
 (`docs/ceo/advisor-2026-11-29-legal-accounting.md`, "Minimum residual scope"). For the group's existing
 accountant. Everything else in the old brief (VAT on the fee, registration threshold, invoices,
 cancellations, platform reporting, which entity, group bookings) has been settled in-house.
 
-**For the CEO and Neil, before this is sent (delete this box before sending):**
+**For the CEO and Neil, before this is sent (delete this box and the change log before sending):**
 1. Neil may already know the answer to question 3 (VAT status). If so, record it and drop the question.
-2. Attach the Terms of Service v2 after Fable has reviewed it.
+2. Attach a clean copy of the Terms of Service v2.1 (agreement text only; no status block, change logs or
+   internal brackets), after Fable has reviewed the redrafted clauses 14, 17, 22 and 23.
 3. Send from hi@roguetalent.co only with Neil's yes. Any fee is a CFO decision.
 
 ---
@@ -38,9 +35,10 @@ cancellations, platform reporting, which entity, group bookings) has been settle
 - **Money:** the model sets their rate and keeps 100% of it. The client pays a booking fee of 15% of the
   model's rate on top. Example: a GBP 400 day rate; the client pays GBP 460; the model receives GBP 400; we
   keep GBP 60.
-- **Payments:** Stripe Connect destination charges with `on_behalf_of`, so the model is Stripe's settlement
-  merchant. The client's payment goes to the model's own Stripe account; our 15% is taken as a Stripe
-  application fee. We release the model's money after the shoot.
+- **Payments:** one Stripe Connect destination charge with `on_behalf_of`, created on our Stripe account,
+  so the model is Stripe's settlement merchant. It is taken when the model accepts the booking. The
+  model's rate goes to the model's own Stripe account and is held there until we release it after the
+  shoot and the dispute window; our 15% is taken as a Stripe application fee.
 - **Stage:** no real users or revenue yet. Invite-only London launch planned for early 2027. Look Good Do
   Good brands will be the first clients, on standard terms.
 
@@ -48,24 +46,26 @@ cancellations, platform reporting, which entity, group bookings) has been settle
 
 ### 1. Agent treatment on the final Terms
 
-Our view (from our own adviser) is that we are the model's **disclosed agent**: the model contracts with
-the client, sets her price and bears the delivery risk, so our VAT turnover is the 15% fee only. Our
-adviser noted four counter-indicators: we provide the standard contract, we control refunds and disputes,
-the charge is created on our Stripe account, and **we bear chargebacks**: if a client reverses a payment
-through their card issuer, Stripe debits the amount and its dispute fee from our Stripe balance, not the
-model's, and under our draft terms we do not ask the model to repay it once she has been paid (except for
-non-attendance or fraud).
+Our view (from our own adviser) is that we act as the model's agent for VAT: the model contracts with the
+client, sets her price and bears the delivery risk, so our VAT turnover is the 15% fee only. Our adviser
+noted four counter-indicators: we provide the standard contract; we control refunds and decide disputes;
+the charge is created on our Stripe account; and **we bear chargebacks**. A chargeback can take back the
+whole payment, including the model's rate, even after she has been paid; Stripe debits it, with its
+dispute fee, from our balance, not the model's, and under our Terms we do not ask the model to repay it
+(except for non-attendance or fraud).
 
-Our draft Terms of Service v2 (attachment) say, in clause 22:
+Our Terms of Service v2.1 (attachment), in the form we intend to use, do not use the word "agent". They
+say, in clause 22:
 
-> "You appoint us as your disclosed agent for one purpose only: to arrange, through Stripe, the collection
-> of your rate from the client and its release to you. When a client pays the amount shown for a booking
-> through the Platform, the client has paid you that amount."
+> "Each booking is a contract between you and the client. We arrange that contract: we pass the client's
+> booking request to you, provide the standard booking terms (the Model Release and Content Permission) and
+> record your acceptance. You supply your modelling services to the client, not to us, and the client pays
+> for them. We do not buy your services or sell them on."
 
-and, in clause 3: "Each booking is a contract between the client and the model. We are not a party to it".
-Clause 17 limits our dispute decision to "the platform payment only". [CEO, before sending: clauses 17 and
-22 are on hold in Terms v2.1 pending reg. 8 advice. Re-quote them from the final Terms, or rewrite this
-question to the chosen payment structure.]
+and, in clause 14: "We send you an invoice for our booking fee, which is our charge to you for using the
+Platform. The model's rate is for the model's services, which the model supplies to you, not to us. You
+receive an invoice for it, issued in the model's name on the model's behalf." Clause 3 says: "Each booking
+is a contract between the client and the model. We are not a party to it".
 
 **Please confirm** that, on these Terms, only the 15% fee is our supply for VAT, or tell us what must
 change. If you think it is close, should we ask HMRC for a non-statutory clearance?
@@ -99,7 +99,7 @@ Short written answers to the three questions, and your fee if this is outside yo
 >
 > We have done most of the groundwork ourselves. I need three confirmations:
 >
-> 1. That, on our final Terms, we are the model's disclosed agent, so VAT is due only on our 15% fee.
+> 1. That, on our final Terms, VAT is due only on our 15% fee, not the model's rate.
 > 2. Whether we must make employment intermediary returns.
 > 3. Whether Uncommon Enterprises is VAT-registered or in a VAT group with Look Good Do Good.
 >
