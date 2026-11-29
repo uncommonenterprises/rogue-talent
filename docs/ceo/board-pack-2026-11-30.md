@@ -4,6 +4,7 @@ For the 16:00 report session: put these to Neil as **five cards**, not twenty. E
 
 | Card | Items | Ask | Recommendation |
 | --- | --- | --- | --- |
+| 0. HEADLINE - payments and the agency rules | Fable (docs/ceo/advisor-2026-11-29-reg8-and-draft-review.md): if we are an employment agency, our Stripe flow is probably unlawful for non-group clients (roughly even odds overall of a criminal contravention, personal to the director); probably lawful for LGDG bookings. (a) Engage a recruitment-regulation specialist now, about 4-6 hours, on reg. 8 (spend); (b) invite-only launch is group clients (LGDG brands) only until answered; (c) build the timing fix on test: save the card at request, charge no more than about 7 days before the shoot (money: changes when clients are charged) | (a) yes (b) yes (c) yes |
 | 1. Money (CFO) | B15 specialist for L12 + reg. 8 (2-3 hours, after Fable's reg. 8 answer); B18 VAT fact + "15% + VAT"; B19 chargeback policy; B20 UK trade mark | Approve the spend and policies | Yes to all |
 | 2. Safety policy | B13 flagged-case pack (5 points); B24 review-tool policy (a-c); B16 Stripe Identity for models; B17 + B25 children's access, adult content, private residence, reporting, accountable person, weekend cover, retention | Approve the safety policy set as recommended | Yes to all |
 | 3. Legal positions | B22 AI tools as named processors; B23 Terms calls (GBP 2,500 floor, agency position, transfer to a buyer); B21 keep Uncommon Enterprises for invite-only, decide entity before public launch | Approve | Yes to all |
