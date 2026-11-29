@@ -6,6 +6,16 @@
   max-width: 600px;
 }
 
+/* PC-17: who can see a model's free dates. Sits between the guidance and the settings. */
+.privacyNote {
+  margin: 0 0 var(--space-5) 0;
+  max-width: 600px;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--text-secondary);
+}
+
 /* Minimum-booking-notice setting, above the calendar */
 .settings {
   display: flex;

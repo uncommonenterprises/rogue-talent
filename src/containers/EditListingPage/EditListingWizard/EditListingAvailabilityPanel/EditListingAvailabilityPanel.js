@@ -200,6 +200,10 @@ const EditListingAvailabilityPanel = props => {
           }
         />
       </p>
+      {/* PC-17 (L11): free dates are low-sensitivity, but tell models plainly who can see them. */}
+      <p className={css.privacyNote}>
+        <FormattedMessage id="EditListingAvailabilityPanel.privacyNote" />
+      </p>
 
       <section className={css.settings}>
         <label className={css.settingLabel} htmlFor="availabilityMode">

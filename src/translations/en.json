@@ -717,6 +717,7 @@
   "EditListingAvailabilityPanel.createListingTitle": "Your calendar",
   "EditListingAvailabilityPanel.guidance": "You're available by default. Block out any dates you can't work - you'll still confirm every booking request.",
   "EditListingAvailabilityPanel.guidanceUnavailable": "You're shown as unavailable by default — open up the dates you're free to shoot. Clients can only request dates you've opened, so keep your calendar current to land more work.",
+  "EditListingAvailabilityPanel.privacyNote": "Your free dates aren't on your public profile, but they aren't secret: approved clients can see them, and someone technical could look them up.",
   "EditListingAvailabilityPanel.modeLabel": "Default availability",
   "EditListingAvailabilityPanel.modeAvailable": "Available by default (block dates off)",
   "EditListingAvailabilityPanel.modeUnavailable": "Unavailable by default (open dates you're free)",

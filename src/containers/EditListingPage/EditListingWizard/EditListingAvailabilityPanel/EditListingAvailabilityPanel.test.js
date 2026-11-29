@@ -7,7 +7,7 @@ import { renderWithProviders as render, testingLibrary } from '../../../../util/
 import EditListingAvailabilityPanel from './EditListingAvailabilityPanel';
 import { createAllOpenPlan } from './availability.helpers';
 
-const { waitFor } = testingLibrary;
+const { screen, waitFor } = testingLibrary;
 
 const noop = () => null;
 
@@ -85,5 +85,7 @@ describe('EditListingAvailabilityPanel', () => {
     await waitFor(() => {
       expect(onSubmit).not.toHaveBeenCalled();
     });
+    // PC-17: tells the model who can see her free dates.
+    expect(screen.getByText('EditListingAvailabilityPanel.privacyNote')).toBeInTheDocument();
   });
 });
