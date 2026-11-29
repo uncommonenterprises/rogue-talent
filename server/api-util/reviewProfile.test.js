@@ -162,13 +162,13 @@ describe('buildClientReviewPayload', () => {
     expect(payload).toEqual({
       kind: 'client',
       userId: CLIENT_ID,
-      fingerprint: expect.stringMatching(/^v1\.[A-Za-z0-9_-]{43}$/),
+      fingerprint: expect.stringMatching(/^v2\.[A-Za-z0-9_-]{43}$/),
       status: { decision: null, waiting: true },
       submittedAt: '2026-11-01T17:42:00.000Z',
       submittedAtSource: 'businessDetailsSubmittedAt',
       overdue: true,
       resubmission: false,
-      person: { name: 'Hannah Reeve', initials: 'HR' },
+      person: { name: 'Hannah Reeve', initials: 'HR', photo: null },
       business: {
         businessType: 'limited_company',
         companyName: 'Northlight Studio Ltd',
@@ -217,7 +217,7 @@ describe('computeReviewFingerprint (finding 6, approve what you saw)', () => {
       publicData: { hair: 'brown', height_cm: 175, listingType: 'model-profile' },
     });
     expect(print(user(), reordered)).toBe(a);
-    expect(a).toMatch(/^v1\.[A-Za-z0-9_-]{43}$/);
+    expect(a).toMatch(/^v2\.[A-Za-z0-9_-]{43}$/);
   });
 
   it('changes when anything the reviewer judges changes', () => {
@@ -272,6 +272,22 @@ describe('computeReviewFingerprint (finding 6, approve what you saw)', () => {
     expect(
       computeReviewFingerprint({ kind: 'client', user: client({ company_name: 'Other Ltd' }) })
     ).not.toBe(base);
+  });
+
+  it('client: changes when the profile photo is added or replaced (PC-19)', () => {
+    const client = imageId => ({
+      id: { uuid: CLIENT_ID },
+      attributes: {
+        profile: { firstName: 'Hannah', publicData: { userType: 'client' }, protectedData: {} },
+      },
+      relationships: imageId
+        ? { profileImage: { data: { id: { uuid: imageId }, type: 'image' } } }
+        : {},
+    });
+    const print = imageId => computeReviewFingerprint({ kind: 'client', user: client(imageId) });
+    expect(print('img-a')).toBe(print('img-a'));
+    expect(print('img-a')).not.toBe(print(null));
+    expect(print('img-a')).not.toBe(print('img-b'));
   });
 });
 
@@ -352,7 +368,8 @@ describe('loadReviewProfile', () => {
     expect(payload.listing.images).toHaveLength(1);
     expect(sdk.users.show).toHaveBeenCalledWith({
       id: MODEL_ID,
-      include: ['effectivePermissionSet', 'stripeAccount'],
+      include: ['effectivePermissionSet', 'stripeAccount', 'profileImage'],
+      'fields.image': ['variants.square-small2x', 'variants.scaled-medium'],
     });
     expect(sdk.listings.query).toHaveBeenCalledWith(
       expect.objectContaining({ authorId: MODEL_ID, include: ['images'] })
@@ -377,6 +394,7 @@ describe('loadReviewProfile', () => {
     });
     client.relationships = {
       effectivePermissionSet: { data: { id: { uuid: 'ps-1' }, type: 'permissionSet' } },
+      profileImage: { data: { id: { uuid: 'avatar-1' }, type: 'image' } },
     };
     const sdk = makeSdk({
       userRes: {
@@ -387,6 +405,20 @@ describe('loadReviewProfile', () => {
               id: { uuid: 'ps-1' },
               type: 'permissionSet',
               attributes: { initiateTransactions: 'permission/allow' },
+            },
+            {
+              id: { uuid: 'avatar-1' },
+              type: 'image',
+              attributes: {
+                variants: {
+                  'scaled-medium': {
+                    name: 'scaled-medium',
+                    url: 'https://img/avatar-m.jpg',
+                    width: 750,
+                    height: 1000,
+                  },
+                },
+              },
             },
           ],
         },
@@ -399,6 +431,19 @@ describe('loadReviewProfile', () => {
     });
     expect(payload.kind).toBe('client');
     expect(payload.transactionRights).toBe('allowed');
+    // PC-19: the profile photo is shown, and it is part of the fingerprint.
+    expect(payload.person.photo).toEqual({
+      id: 'avatar-1',
+      variants: {
+        'scaled-medium': {
+          name: 'scaled-medium',
+          url: 'https://img/avatar-m.jpg',
+          width: 750,
+          height: 1000,
+        },
+      },
+    });
+    expect(payload.fingerprint).toBe(computeReviewFingerprint({ kind: 'client', user: client }));
     expect(JSON.stringify(payload)).not.toMatch(FORBIDDEN);
   });
 

@@ -186,6 +186,7 @@ const approveBody = {
     'companyActive',
     'companyBooksModels',
     'contactRealPerson',
+    'profilePhotoAppropriate',
   ],
 };
 
@@ -258,7 +259,7 @@ describe('POST /api/review/action: who gets in', () => {
   it('approve what you saw (finding 6): a profile edited after the page loaded is refused, 409', async () => {
     asReviewer();
     const page = await call(reviewProfile, { params: { userId: CLIENT_ID } });
-    expect(page.body.fingerprint).toMatch(/^v1\./);
+    expect(page.body.fingerprint).toMatch(/^v2\./);
     // The client edits their company name after the reviewer opened the page.
     target.data.data.attributes.profile.publicData.company_name = 'Different Ltd';
     const stale = await call(reviewAction, {
@@ -272,6 +273,33 @@ describe('POST /api/review/action: who gets in', () => {
     // Reloading the page gives the new fingerprint, and then approve works.
     const reloaded = await call(reviewProfile, { params: { userId: CLIENT_ID } });
     expect(reloaded.body.fingerprint).not.toBe(page.body.fingerprint);
+    const ok = await call(reviewAction, {
+      body: { ...approveBody, fingerprint: reloaded.body.fingerprint },
+    });
+    expect(ok.status).toBe(200);
+  });
+
+  it('approve what you saw (PC-19): a profile photo swapped after the page loaded is refused, 409', async () => {
+    asReviewer();
+    const photo = uuid => ({ profileImage: { data: { id: { uuid }, type: 'image' } } });
+    target.data.data.relationships = photo('avatar-1');
+    const page = await call(reviewProfile, { params: { userId: CLIENT_ID } });
+    // Both reads include the profile photo, so the same photo approves...
+    expect(mockUsersShow).toHaveBeenLastCalledWith(
+      expect.objectContaining({ include: expect.arrayContaining(['profileImage']) })
+    );
+    // ...but the client replaces it before the reviewer approves.
+    target.data.data.relationships = photo('avatar-2');
+    const stale = await call(reviewAction, {
+      body: { ...approveBody, fingerprint: page.body.fingerprint },
+    });
+    expect(stale).toEqual({ status: 409, body: { error: 'profile-changed', status: 409 } });
+    expect(mockUsersShow).toHaveBeenLastCalledWith(
+      expect.objectContaining({ include: expect.arrayContaining(['profileImage']) })
+    );
+    expect(mockUpdateProfile).not.toHaveBeenCalled();
+    expect(mockUpdatePermissions).not.toHaveBeenCalled();
+    const reloaded = await call(reviewProfile, { params: { userId: CLIENT_ID } });
     const ok = await call(reviewAction, {
       body: { ...approveBody, fingerprint: reloaded.body.fingerprint },
     });

@@ -270,11 +270,15 @@ const NotGiven = () => (
  * phone and date of birth are deliberately not shown (the server never sends them).
  */
 const ClientReview = ({ profile, config, onManageDisableScrolling, panelProps }) => {
+  const intl = useIntl();
   const { business = {}, person = {}, account = {} } = profile;
   const isSoleTrader = business.businessType === BUSINESS_TYPE_SOLE_TRADER;
   const companiesHouseUrl = getCompaniesHouseSearchUrl(business.companyNumber);
   const websiteHref = getWebsiteHref(business.website);
   const firstName = (person.name || '').split(/\s+/)[0] || '';
+  // PC-19: shown uncropped, as "Profile photo is appropriate" is on the checklist.
+  const photoVariants = person.photo?.variants || {};
+  const photoUrl = (photoVariants['scaled-medium'] || photoVariants['square-small2x'])?.url;
   const businessTypeId = isSoleTrader
     ? 'ReviewProfilePage.businessTypeSoleTrader'
     : business.businessType
@@ -387,6 +391,22 @@ const ClientReview = ({ profile, config, onManageDisableScrolling, panelProps })
             </h2>
             <dl className={css.factRows}>
               <Row labelId="ReviewProfilePage.contactName">{person.name || <NotGiven />}</Row>
+              <Row labelId="ReviewProfilePage.profilePhoto">
+                {photoUrl ? (
+                  <img
+                    className={css.profilePhoto}
+                    src={photoUrl}
+                    alt={intl.formatMessage(
+                      { id: 'ReviewProfilePage.profilePhotoAlt' },
+                      { name: person.name || '' }
+                    )}
+                  />
+                ) : (
+                  <span className={css.notGiven}>
+                    <FormattedMessage id="ReviewProfilePage.noProfilePhoto" />
+                  </span>
+                )}
+              </Row>
             </dl>
           </section>
 

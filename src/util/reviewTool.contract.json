@@ -7,14 +7,16 @@
       "companyNameMatches",
       "companyActive",
       "companyBooksModels",
-      "contactRealPerson"
+      "contactRealPerson",
+      "profilePhotoAppropriate"
     ],
     "soleTrader": [
       "linkShowsBusiness",
       "tradingNameMatches",
       "addressGenuine",
       "soleTraderBooksModels",
-      "contactRealPerson"
+      "contactRealPerson",
+      "profilePhotoAppropriate"
     ]
   },
   "declineReasons": {

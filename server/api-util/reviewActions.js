@@ -59,6 +59,7 @@ const {
   isValidUserId,
   pickSubmittedModelListing,
   computeReviewFingerprint,
+  REVIEW_USER_INCLUDE,
 } = require('./reviewProfile');
 const {
   CASE_METADATA_KEY,
@@ -118,6 +119,7 @@ const CHECKLISTS = {
     'companyActive',
     'companyBooksModels',
     'contactRealPerson',
+    'profilePhotoAppropriate',
   ],
   soleTrader: [
     'linkShowsBusiness',
@@ -125,6 +127,7 @@ const CHECKLISTS = {
     'addressGenuine',
     'soleTraderBooksModels',
     'contactRealPerson',
+    'profilePhotoAppropriate',
   ],
 };
 
@@ -240,7 +243,8 @@ const getEffectiveRights = (user, permissionSet) =>
  */
 const loadTarget = (integrationSdk, userId) =>
   integrationSdk.users
-    .show({ id: userId, include: ['effectivePermissionSet', 'stripeAccount'] })
+    // The same include as the review page, so the fingerprint sees the profile photo (PC-19).
+    .show({ id: userId, include: REVIEW_USER_INCLUDE })
     .catch(e => {
       if ((e?.status || e?.statusCode) === 404) {
         return null;

@@ -66,9 +66,12 @@ describe('reviewTool', () => {
     expect(getChecklistIds({ kind: 'client', business: { businessType: 'sole_trader' } })).toBe(
       SOLE_TRADER_CHECKLIST
     );
-    [MODEL_CHECKLIST, COMPANY_CHECKLIST, SOLE_TRADER_CHECKLIST].forEach(list =>
-      expect(list).toHaveLength(5)
-    );
+    expect(MODEL_CHECKLIST).toHaveLength(5);
+    // PC-19: both client lists end with the profile photo check.
+    [COMPANY_CHECKLIST, SOLE_TRADER_CHECKLIST].forEach(list => {
+      expect(list).toHaveLength(6);
+      expect(list[5]).toBe('profilePhotoAppropriate');
+    });
     expect(MODEL_CHECKLIST).toContain('noNudity');
   });
 

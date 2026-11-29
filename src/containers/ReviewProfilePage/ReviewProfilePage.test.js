@@ -116,6 +116,30 @@ describe('ReviewProfilePage', () => {
     expect(screen.getByText('Not applicable')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Search Companies House' })).toBeNull();
     expect(screen.getByText('Website or social link shows a real business')).toBeInTheDocument();
+    expect(screen.getByLabelText('Profile photo is appropriate')).toBeInTheDocument();
+    expect(screen.getByText('Tick all 6 to approve.')).toBeInTheDocument();
+  });
+
+  it('client profile photo (PC-19): shown when there is one, otherwise says none', () => {
+    const profile = clientProfile();
+    profile.person = {
+      ...profile.person,
+      photo: {
+        id: 'avatar-1',
+        variants: {
+          'scaled-medium': { name: 'scaled-medium', url: 'https://img/avatar-m.jpg' },
+        },
+      },
+    };
+    const { unmount } = renderPage({ profile });
+    expect(screen.getByRole('img', { name: "Hannah Reeve's profile photo" })).toHaveAttribute(
+      'src',
+      'https://img/avatar-m.jpg'
+    );
+    unmount();
+    renderPage({ profile: clientProfile() });
+    expect(screen.getByText('No photo uploaded')).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: "Hannah Reeve's profile photo" })).toBeNull();
   });
 
   it('under-18 ID result is shown as a warning', () => {
@@ -130,7 +154,7 @@ describe('ReviewProfilePage', () => {
     renderPage({ profile: clientProfile() });
     const approve = screen.getByRole('button', { name: 'Approve client' });
     expect(approve).toBeDisabled();
-    expect(screen.getByText('Tick all 5 to approve.')).toBeInTheDocument();
+    expect(screen.getByText('Tick all 6 to approve.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Decline' })).toHaveAttribute(
       'href',
       '/review/c1/decline'
@@ -140,7 +164,7 @@ describe('ReviewProfilePage', () => {
       '/review/c1/flag'
     );
     await user.click(screen.getByLabelText('Company name matches what they entered'));
-    expect(screen.getByText('1 of 5 checked')).toBeInTheDocument();
+    expect(screen.getByText('1 of 6 checked')).toBeInTheDocument();
     expect(approve).toBeDisabled();
     for (const label of [
       'Company number found on Companies House',
@@ -151,8 +175,12 @@ describe('ReviewProfilePage', () => {
       // eslint-disable-next-line no-await-in-loop
       await user.click(screen.getByLabelText(label));
     }
+    // PC-19: five of six is not enough; the profile photo check is required too.
+    expect(screen.getByText('5 of 6 checked')).toBeInTheDocument();
+    expect(approve).toBeDisabled();
+    await user.click(screen.getByLabelText('Profile photo is appropriate'));
     expect(approve).toBeEnabled();
-    expect(screen.getByText('All 5 ticked. You can approve.')).toBeInTheDocument();
+    expect(screen.getByText('All 6 ticked. You can approve.')).toBeInTheDocument();
   });
 
   it('Approve opens a confirm dialog and sends the ticked checklist', async () => {
@@ -399,7 +427,7 @@ describe('ReviewProfilePage', () => {
     });
     const button = screen.getByRole('button', { name: 'Switch on booking rights' });
     expect(button).toBeDisabled();
-    expect(screen.getByText('Tick all 5 again to switch booking rights on.')).toBeInTheDocument();
+    expect(screen.getByText('Tick all 6 again to switch booking rights on.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Decline' })).toBeNull();
     for (const label of [
       'Company number found on Companies House',
@@ -407,6 +435,7 @@ describe('ReviewProfilePage', () => {
       'Company is active, not dissolved',
       'Industry and website look like a business that would book models',
       'Contact name looks like a real person, not a placeholder',
+      'Profile photo is appropriate',
     ]) {
       // eslint-disable-next-line no-await-in-loop
       await user.click(screen.getByLabelText(label));
@@ -422,6 +451,7 @@ describe('ReviewProfilePage', () => {
         'companyActive',
         'companyBooksModels',
         'contactRealPerson',
+        'profilePhotoAppropriate',
       ],
     });
   });

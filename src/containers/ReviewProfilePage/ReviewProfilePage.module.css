@@ -920,3 +920,19 @@
   color: var(--text-muted);
   text-align: right;
 }
+
+/* PC-19: the client's profile photo, uncropped so the whole image can be checked. */
+.profilePhoto {
+  display: block;
+  max-width: 240px;
+  max-height: 320px;
+  width: auto;
+  height: auto;
+  border: var(--border-hair) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--ink-100);
+
+  @media (--viewportMedium) {
+    margin-left: auto;
+  }
+}

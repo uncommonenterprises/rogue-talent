@@ -15,8 +15,9 @@
  * Model payload: the listing as clients will see it (title, description, public listing fields
  * except internal stamps, price, images as variant URLs), the author's display name and bio, and
  * the review panel facts (decision, submitted date, Stripe identity + bank words, resubmission).
- * Client payload: name, company, company number, business type, industry, website, business
- * address, identity + 18+ flags, current transaction rights, sign-up and submission dates.
+ * Client payload: name, profile photo (PC-19, variant URLs), company, company number, business
+ * type, industry, website, business address, identity + 18+ flags, current transaction rights,
+ * sign-up and submission dates.
  *
  * Anything not reviewable (unknown id, banned or deleted, staff, a model with only a draft, a
  * client who has not submitted) resolves to { kind: 'not-waiting' } (R07 state 4). Only callers
@@ -60,6 +61,13 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 const IMAGE_VARIANTS = ['scaled-small', 'scaled-medium', 'scaled-large', 'scaled-xlarge'];
 
+// PC-19: a client's profile photo is on the checklist, so the review page shows it.
+const PROFILE_IMAGE_VARIANTS = ['square-small2x', 'scaled-medium'];
+
+// What the review page and the approve re-read both include, so the fingerprint sees the same
+// relationships (the profile photo id) on both reads.
+const REVIEW_USER_INCLUDE = ['effectivePermissionSet', 'stripeAccount', 'profileImage'];
+
 // Listing publicData keys that are internal stamps, not profile content.
 const INTERNAL_LISTING_PUBLIC_DATA_KEYS = ['stripeAccountId'];
 
@@ -99,6 +107,25 @@ const pickImage = image => {
 };
 
 /**
+ * The id of the user's profile photo, or null for none. Needs the user read with
+ * REVIEW_USER_INCLUDE (relationships are only returned when included).
+ * @param {Object} user - Integration API user
+ * @returns {string|null}
+ */
+const getProfileImageId = user => user?.relationships?.profileImage?.data?.id?.uuid || null;
+
+/**
+ * PC-19: the user's profile photo as variant URLs, from the users.show `included`, or null.
+ * @param {Object} user - Integration API user
+ * @param {Map} included - from indexIncluded
+ * @returns {Object|null}
+ */
+const pickProfileImage = (user, included) => {
+  const id = getProfileImageId(user);
+  return id && included ? pickImage(included.get(`image/${id}`)) : null;
+};
+
+/**
  * Listing publicData without internal stamps. The rest is public profile content by design.
  * @param {Object} publicData
  * @returns {Object}
@@ -120,7 +147,8 @@ const pickPrice = price =>
 
 // ================ "Approve what you saw" fingerprint (finding 6, spike 5.3 rule 2) ================ //
 
-const FINGERPRINT_VERSION = 'v1';
+// v2 (PC-19): client content includes the profile photo id.
+const FINGERPRINT_VERSION = 'v2';
 
 // JSON with object keys sorted at every level, so the same content always gives the same text.
 const stableStringify = value => {
@@ -140,10 +168,12 @@ const stableStringify = value => {
 /**
  * A fingerprint of the content a reviewer judges: for a model the profile as clients see it
  * (title, description, price, public listing fields, the photos in order, display name, bio);
- * for a client the person and business details. Computed on the server when the review page is
- * loaded, and again immediately before an approve is written: if they differ, the profile changed
- * after the reviewer opened it and the approve is refused (409 profile-changed). Status words
- * (Stripe, identity, dates) are deliberately left out: they are not what the checklist judges.
+ * for a client the person and business details and the profile photo (PC-19; the user must be
+ * read with REVIEW_USER_INCLUDE so the relationship is there). Computed on the server when the
+ * review page is loaded, and again immediately before an approve is written: if they differ, the
+ * profile changed after the reviewer opened it and the approve is refused (409 profile-changed).
+ * Status words (Stripe, identity, dates) are deliberately left out: they are not what the
+ * checklist judges.
  * Not a secret; it only detects change.
  *
  * @param {Object} params
@@ -187,6 +217,7 @@ const computeReviewFingerprint = ({ kind, user, listing }) => {
       website: publicData.client_website_url || null,
       address: privateData.business_address || null,
       declared18Plus: protectedData.ageConfirmed18Plus === true,
+      profileImageId: getProfileImageId(user),
     };
   }
   const text = stableStringify({ kind, userId: user?.id?.uuid || null, content });
@@ -266,10 +297,11 @@ const getTransactionRights = permissionSet => {
  * @param {Object} params
  * @param {Object} params.user - Integration API user
  * @param {Object} [params.permissionSet] - the included effectivePermissionSet
+ * @param {Map} [params.included] - the users.show included resources (for the profile photo)
  * @param {Date} params.now
  * @returns {Object}
  */
-const buildClientReviewPayload = ({ user, permissionSet, now }) => {
+const buildClientReviewPayload = ({ user, permissionSet, included, now }) => {
   const profile = user?.attributes?.profile || {};
   const publicData = profile.publicData || {};
   const protectedData = profile.protectedData || {};
@@ -286,7 +318,7 @@ const buildClientReviewPayload = ({ user, permissionSet, now }) => {
     submittedAtSource,
     overdue: submittedAt ? isOverdue(submittedAt, now) : false,
     resubmission: isResubmission({ user }),
-    person: { name, initials: getInitials(name) },
+    person: { name, initials: getInitials(name), photo: pickProfileImage(user, included) },
     business: {
       businessType: stringOrNull(protectedData.business_type),
       companyName: stringOrNull(publicData.company_name),
@@ -446,7 +478,11 @@ const loadReviewProfile = ({
     return Promise.resolve(NOT_WAITING);
   }
   return integrationSdk.users
-    .show({ id: userId, include: ['effectivePermissionSet', 'stripeAccount'] })
+    .show({
+      id: userId,
+      include: REVIEW_USER_INCLUDE,
+      'fields.image': PROFILE_IMAGE_VARIANTS.map(v => `variants.${v}`),
+    })
     .catch(e => {
       if (isNotFound(e)) {
         return null;
@@ -498,7 +534,12 @@ const loadReviewProfile = ({
               integrationSdk,
               user,
               viewer,
-              payload: buildClientReviewPayload({ user, permissionSet, now: now() }),
+              payload: buildClientReviewPayload({
+                user,
+                permissionSet,
+                included: userIncluded,
+                now: now(),
+              }),
             });
           }
           return NOT_WAITING;
@@ -508,7 +549,10 @@ const loadReviewProfile = ({
 
 module.exports = {
   IMAGE_VARIANTS,
+  PROFILE_IMAGE_VARIANTS,
+  REVIEW_USER_INCLUDE,
   computeReviewFingerprint,
+  pickProfileImage,
   NOT_WAITING,
   isValidUserId,
   pickImage,
