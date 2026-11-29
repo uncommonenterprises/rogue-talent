@@ -1,3 +1,7 @@
+// Pins "now" to Tue 10 Nov 2026 so the date-based tests give the same result on any day. Must
+// stay the first import: BookingDatesForm reads today's date once, when it loads.
+import { TEST_NOW } from '../../../util/testClock';
+
 import React from 'react';
 import '@testing-library/jest-dom';
 import Decimal from 'decimal.js';
@@ -10,6 +14,13 @@ import BookingDatesForm from './BookingDatesForm';
 
 const { Money, UUID } = sdkTypes;
 const { screen, within, fireEvent, waitFor } = testingLibrary;
+
+// A date can show twice in the picker: in its own month and greyed out ("overflowing") at the
+// edge of the month before or after. Tests read the cell in the date's own month.
+const monthCell = (container, key) =>
+  container.querySelector(`td[data-date="${key}"]:not(.dateOverflowing)`);
+const selectedCells = container =>
+  container.querySelectorAll('td[aria-selected="true"]:not(.dateOverflowing)');
 
 const lineItems = [
   {
@@ -97,7 +108,7 @@ describe('EstimatedCustomerBreakdownMaybe', () => {
 describe('BookingDatesForm: date handed over from the availability calendar', () => {
   const DAY_MS = 24 * 60 * 60 * 1000;
   const utcKey = d => d.toISOString().slice(0, 10);
-  const today = new Date();
+  const today = TEST_NOW;
   const startOfTodayUtc = new Date(
     Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())
   );
@@ -159,7 +170,7 @@ describe('BookingDatesForm: date handed over from the availability calendar', ()
       // The picker has replaced the preview, with the start date chosen and no end date yet
       expect(screen.queryByText('preview-free-day')).not.toBeInTheDocument();
       expect(screen.getByText('BookingDatesForm.done')).toBeInTheDocument();
-      const cell = container.querySelector(`td[data-date="${pickedKey}"]`);
+      const cell = monthCell(container, pickedKey);
       expect(cell).toHaveAttribute('aria-selected', 'true');
       // End field still empty: the client picks an end day (or the same day again)
       const endButton = container.querySelector('#TestBookingDatesForm\\.bookingEndDate');
@@ -172,14 +183,14 @@ describe('BookingDatesForm: date handed over from the availability calendar', ()
 
   it('phone: a date tapped in the profile section becomes the start date in the dates sheet', async () => {
     const { container, rerender } = render(<BookingDatesForm {...formProps} layout="stack" />);
-    expect(container.querySelector('td[aria-selected="true"]')).toBeNull();
+    expect(selectedCells(container)).toHaveLength(0);
 
     rerender(
       <BookingDatesForm {...formProps} layout="stack" pickedStart={{ dayKey: pickedKey, seq: 1 }} />
     );
 
     await waitFor(() => {
-      const cell = container.querySelector(`td[data-date="${pickedKey}"]`);
+      const cell = monthCell(container, pickedKey);
       expect(cell).toHaveAttribute('aria-selected', 'true');
     });
     // Only a start date: the sheet's button still asks for dates
@@ -191,7 +202,7 @@ describe('BookingDatesForm: date handed over from the availability calendar', ()
 // inside the model's minimum notice can't be picked, as a start or an end date.
 describe('BookingDatesForm: minimum notice is enforced in the picker', () => {
   const DAY_MS = 24 * 60 * 60 * 1000;
-  const today = new Date();
+  const today = TEST_NOW;
   const startOfTodayUtc = new Date(
     Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())
   );
@@ -234,7 +245,7 @@ describe('BookingDatesForm: minimum notice is enforced in the picker', () => {
     onSubmit: jest.fn(),
     layout: 'stack',
   };
-  const cell = (container, key) => container.querySelector(`td[data-date="${key}"]`);
+  const cell = monthCell;
 
   it('48 hours: today, tomorrow and the day after are blocked; three days out is free', () => {
     const { container } = render(<BookingDatesForm {...props} minNoticeKey="48-hours" />);
@@ -290,11 +301,11 @@ describe('BookingDatesForm: minimum notice is enforced in the picker', () => {
     const { container } = render(<BookingDatesForm {...props} minNoticeKey="48-hours" />);
     // Start inside the notice: nothing is selected
     fireEvent.click(cell(container, keyIn(1)));
-    expect(container.querySelector('td[aria-selected="true"]')).toBeNull();
+    expect(selectedCells(container)).toHaveLength(0);
     // Start outside it, then try to end (or restart) inside it: still only the start
     fireEvent.click(cell(container, keyIn(5)));
     fireEvent.click(cell(container, keyIn(2)));
-    const selected = container.querySelectorAll('td[aria-selected="true"]');
+    const selected = selectedCells(container);
     expect(selected).toHaveLength(1);
     expect(selected[0]).toHaveAttribute('data-date', keyIn(5));
   });

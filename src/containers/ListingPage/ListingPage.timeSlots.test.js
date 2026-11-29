@@ -3,6 +3,9 @@
 // model on their own profile. Never for logged-out visitors, clients still in review, declined or
 // not yet identity-verified, or models looking at someone else.
 
+// Pins "now" to Tue 10 Nov 2026 (loadData asks for this month and next from today). Keep first.
+import '../../util/testClock';
+
 import configureStore from '../../store';
 import { types as sdkTypes } from '../../util/sdkLoader';
 import { createCurrentUser } from '../../util/testData';
@@ -216,7 +219,11 @@ describe('ListingPage time slots load only for viewers who see the free dates (F
       expect(sdk.timeslots.query.mock.calls[0][0]).toEqual(
         expect.objectContaining({ listingId: new UUID(LISTING_ID), perPage: 500, page: 1 })
       );
-      expect(Object.keys(store.getState().ListingPage.monthlyTimeSlots)).toHaveLength(2);
+      // This month and next, from the pinned "now" (10 Nov 2026)
+      expect(Object.keys(store.getState().ListingPage.monthlyTimeSlots).sort()).toEqual([
+        '2026-11',
+        '2026-12',
+      ]);
     });
 
     it('for the model on their own profile (the preview)', async () => {
