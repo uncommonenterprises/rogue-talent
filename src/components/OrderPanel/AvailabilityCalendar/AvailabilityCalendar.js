@@ -12,6 +12,7 @@ import {
   MONTH_ERROR,
   MONTH_IDLE,
   MONTH_READY,
+  NEXT_FREE_COUNT,
   SPARSE_FREE_DAYS,
   addMonths,
   dayKeyToUtcNoon,
@@ -143,13 +144,20 @@ const AvailabilityCalendar = props => {
   const canGoBack = monthId > model.todayMonthId;
   const canGoForward = monthId < model.lastMonthId;
 
-  const nextFree = readOnly ? [] : model.getNextFreeDays();
+  const isEmptyMonth = isReady && freeDays.length === 0;
+  // An empty month offers the next free days from the months after it, the same months the
+  // "See [month]" link below looks at; otherwise the nearest free days from today. Only months
+  // already loaded count: if none after this one has loaded, there are no chips.
+  const nextFree = readOnly
+    ? []
+    : isEmptyMonth
+    ? model.getNextFreeDays(NEXT_FREE_COUNT, { afterMonthId: monthId })
+    : model.getNextFreeDays();
   const showNextFree =
     nextFree.length > 0 &&
     (nextFreeMode === 'always' || (isReady && freeDays.length < SPARSE_FREE_DAYS));
 
-  const nextMonthWithFree =
-    isReady && freeDays.length === 0 ? model.findNextMonthWithFree(monthId) : null;
+  const nextMonthWithFree = isEmptyMonth ? model.findNextMonthWithFree(monthId) : null;
 
   const pick = dayKey => {
     if (!readOnly && onPickDate) {
@@ -288,7 +296,7 @@ const AvailabilityCalendar = props => {
         )}
       </div>
 
-      {isReady && freeDays.length === 0 ? (
+      {isEmptyMonth ? (
         <div className={css.empty}>
           <p>
             <strong>

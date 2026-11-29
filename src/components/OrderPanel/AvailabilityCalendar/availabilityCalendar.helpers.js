@@ -228,11 +228,16 @@ export const getAvailabilityModel = ({
   const getMonthFreeDays = monthId =>
     getMonthGrid(monthId).days.filter(dayKey => getDayStatus(dayKey) === DAY_FREE);
 
-  // The next free days from today, across months, stopping at the first month not yet known
-  // (so a chip never skips an earlier date that simply hasn't loaded).
-  const getNextFreeDays = (count = NEXT_FREE_COUNT) => {
+  // The next free days, across months, stopping at the first month not yet known (so a chip
+  // never skips an earlier date that simply hasn't loaded). From today by default. With
+  // afterMonthId, only from the months after that one: used when the visible month has no free
+  // days, so the chips offer the same later months as the "See [month]" link. Reads only the
+  // months already loaded; it never asks for more.
+  const getNextFreeDays = (count = NEXT_FREE_COUNT, { afterMonthId } = {}) => {
     const found = [];
-    for (let id = todayMonthId; id <= lastMonthId; id = addMonths(id, 1)) {
+    const laterMonthId = afterMonthId ? addMonths(afterMonthId, 1) : todayMonthId;
+    const firstMonthId = laterMonthId > todayMonthId ? laterMonthId : todayMonthId;
+    for (let id = firstMonthId; id <= lastMonthId; id = addMonths(id, 1)) {
       if (getMonthStatus(id) !== MONTH_READY) {
         break;
       }

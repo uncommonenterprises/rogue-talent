@@ -142,6 +142,112 @@ describe('AvailabilityCalendar (B03b)', () => {
     expect(onPickDate).toHaveBeenCalledWith('2026-11-04');
   });
 
+  // F8 follow-up (29/11/2026): an empty visible month offers the next free dates from later
+  // months, alongside the "See [month]" link, using only the months already loaded.
+  describe('desktop "Next free" chips when the visible month is empty', () => {
+    const chipDates = container =>
+      Array.from(container.querySelectorAll('button[class*="chip"]')).map(b =>
+        b.getAttribute('data-date')
+      );
+
+    // The test profile's real calendar on 29 Nov 2026 (48 hours' notice): 30 Nov and 1 Dec
+    // are free but inside the notice, then 7-8 Dec and 14-15 Dec.
+    const late = new Date('2026-11-29T16:30:00Z');
+    const lateNovember = {
+      '2026-11': {
+        timeSlots: [slot(10, '2026-11-30', '2026-12-01')],
+        fetchTimeSlotsInProgress: false,
+      },
+      '2026-12': {
+        timeSlots: [
+          slot(11, '2026-12-01', '2026-12-02'),
+          slot(12, '2026-12-07', '2026-12-09'),
+          slot(13, '2026-12-14', '2026-12-16'),
+        ],
+        fetchTimeSlotsInProgress: false,
+      },
+    };
+
+    it('shows the next free dates from December with the "See December" link', () => {
+      const onPickDate = jest.fn();
+      const { container } = render(
+        <AvailabilityCalendar
+          {...baseProps}
+          now={late}
+          monthlyTimeSlots={lateNovember}
+          onFetchTimeSlots={jest.fn()}
+          onPickDate={onPickDate}
+        />
+      );
+      expect(screen.getByText('AvailabilityCalendar.emptyMonth')).toBeInTheDocument();
+      expect(screen.getByText('AvailabilityCalendar.seeMonth')).toBeInTheDocument();
+      expect(screen.getByText('AvailabilityCalendar.nextFree')).toBeInTheDocument();
+      expect(chipDates(container)).toEqual(['2026-12-07', '2026-12-08', '2026-12-14']);
+    });
+
+    it('a chip behaves as before: hands its date over and moves to its month', () => {
+      const onPickDate = jest.fn();
+      const { container } = render(
+        <AvailabilityCalendar
+          {...baseProps}
+          now={late}
+          monthlyTimeSlots={lateNovember}
+          onFetchTimeSlots={jest.fn()}
+          onPickDate={onPickDate}
+        />
+      );
+      fireEvent.click(container.querySelector('button[class*="chip"][data-date="2026-12-08"]'));
+      expect(onPickDate).toHaveBeenCalledWith('2026-12-08');
+      expect(screen.getByText('December 2026')).toBeInTheDocument();
+    });
+
+    it('an empty later month offers dates after it, not the earlier free dates', () => {
+      // Free in November and December, nothing in January, free again in February
+      const monthlyTimeSlots = {
+        ...healthy,
+        '2027-01': { timeSlots: [], fetchTimeSlotsInProgress: false },
+        '2027-02': {
+          timeSlots: [slot(14, '2027-02-02', '2027-02-04')],
+          fetchTimeSlotsInProgress: false,
+        },
+      };
+      const { container } = render(
+        <AvailabilityCalendar
+          {...baseProps}
+          dayCountAvailableForBooking={120}
+          monthlyTimeSlots={monthlyTimeSlots}
+          onFetchTimeSlots={jest.fn()}
+          onPickDate={jest.fn()}
+        />
+      );
+      const next = screen.getByLabelText('AvailabilityCalendar.nextMonth');
+      fireEvent.click(next);
+      fireEvent.click(next);
+      expect(screen.getByText('January 2027')).toBeInTheDocument();
+      expect(screen.getByText('AvailabilityCalendar.emptyMonth')).toBeInTheDocument();
+      expect(chipDates(container)).toEqual(['2027-02-02', '2027-02-03']);
+    });
+
+    it('shows no chips, and fetches nothing extra, when no later month has loaded', () => {
+      const onFetchTimeSlots = jest.fn();
+      const { container } = render(
+        <AvailabilityCalendar
+          {...baseProps}
+          now={late}
+          monthlyTimeSlots={{ '2026-11': lateNovember['2026-11'] }}
+          onFetchTimeSlots={onFetchTimeSlots}
+          onPickDate={jest.fn()}
+        />
+      );
+      expect(screen.getByText('AvailabilityCalendar.emptyMonth')).toBeInTheDocument();
+      expect(screen.queryByText('AvailabilityCalendar.nextFree')).not.toBeInTheDocument();
+      expect(chipDates(container)).toEqual([]);
+      // Only the calendar's usual look-ahead (two and three months on); December is not asked for
+      const fetchedMonthStarts = onFetchTimeSlots.mock.calls.map(c => c[1].toISOString());
+      expect(fetchedMonthStarts).toEqual(['2027-01-01T00:00:00.000Z', '2027-02-01T00:00:00.000Z']);
+    });
+  });
+
   it('desktop hides the chips when the month has plenty of free dates', () => {
     render(
       <AvailabilityCalendar {...baseProps} monthlyTimeSlots={healthy} onPickDate={jest.fn()} />

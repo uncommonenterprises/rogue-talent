@@ -183,6 +183,43 @@ describe('availability calendar: months', () => {
     expect(model.findNextMonthWithFree('2026-11')).toBeNull();
   });
 
+  it('after an empty month, lists the next free days from the later months only', () => {
+    // November is free, December fully booked, January partly free (window: 120 days)
+    const model = getAvailabilityModel({
+      monthlyTimeSlots: monthly({
+        '2026-12': { timeSlots: [], fetchTimeSlotsInProgress: false },
+        '2027-01': {
+          timeSlots: [slot(7, '2027-01-12', '2027-01-14')],
+          fetchTimeSlotsInProgress: false,
+        },
+      }),
+      timeZone: TZ,
+      noticeKey: '48-hours',
+      dayCountAvailableForBooking: 120,
+      now: NOW,
+    });
+    // From today: November's days. After empty December: January's, never November's.
+    expect(model.getNextFreeDays()).toEqual(['2026-11-04', '2026-11-05', '2026-11-06']);
+    expect(model.getNextFreeDays(3, { afterMonthId: '2026-12' })).toEqual([
+      '2027-01-12',
+      '2027-01-13',
+    ]);
+    // Nothing loaded after January: nothing to offer, and nothing is guessed
+    expect(model.getNextFreeDays(3, { afterMonthId: '2027-01' })).toEqual([]);
+  });
+
+  it('after an empty month, stops at the first later month that has not loaded', () => {
+    const model = modelFor(undefined, {
+      '2026-11': { timeSlots: [], fetchTimeSlotsInProgress: false },
+      '2026-12': { fetchTimeSlotsInProgress: true },
+      '2027-01': {
+        timeSlots: [slot(8, '2027-01-04', '2027-01-10')],
+        fetchTimeSlotsInProgress: false,
+      },
+    });
+    expect(model.getNextFreeDays(3, { afterMonthId: '2026-11' })).toEqual([]);
+  });
+
   it('fetches a month the way the picker does: from now, and never past the window', () => {
     const range = getMonthFetchRange({
       monthId: '2026-11',
