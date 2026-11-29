@@ -305,7 +305,7 @@ describe('validateActionRequest', () => {
     const v = validateActionRequest({
       userId: MODEL,
       action: 'flag',
-      note: 'Says‮ she is 21⁦\u0085‏.',
+      note: 'Says\u202E she is 21\u2066\u0085\u200F.',
     });
     expect(v.request.note).toBe('Says she is 21.');
   });
