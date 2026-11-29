@@ -1,4 +1,6 @@
-# Pre-launch human dev review — required before real users (checklist)
+# Pre-launch code review - required before real users (checklist)
+
+**Board decision 29/11/2026:** no outside developers. Neil: "No, we will not be engaging outside developers. Please use fable to review any code." Every flow below is reviewed by the advisor agent (Fable, `.claude/agents/advisor.md`) before go-live: it reads the code and the tests, and the CEO walks the flow on test. Record each review's date, findings and fixes against its row. Where this file says "human developer review", read "Fable review".
 
 Charter rule: **safety-critical / money / identity / personal-data flows get a human developer review
 before real users are onboarded.** These were all built by the agent team on the test env and are

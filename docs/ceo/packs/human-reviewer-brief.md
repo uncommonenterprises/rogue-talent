@@ -1,3 +1,5 @@
+> **SUPERSEDED 29/11/2026.** Board decision: no outside developers; Fable reviews the code. Do not send. Kept for reference only.
+
 # Human developer review - fixed-price brief (safety, money and identity flows)
 
 Prepared 29/11/2026 for Neil to send. Status: DRAFT, not sent. Board item B5 (spend) needs Neil's yes before

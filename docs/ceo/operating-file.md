@@ -36,7 +36,7 @@ Last updated: 29/11/2026 16:30 (CEO report session). Owed for the 30/11 report: 
 2. **Legal (board, external):** solicitor sign-off on the content licence and the launch legal pack.
    See `docs/legal/solicitor-list.md` (L1 to L11). This is the hard launch gate and the longest lead time.
 3. **Accountant (board/CFO):** VAT agent-vs-principal (gates the "flat 15%" claim), and DAC7.
-4. **Human developer review** of safety, money and identity flows (`docs/pre-launch-human-review.md`).
+4. **Fable code review** (advisor agent) of safety, money and identity flows (`docs/pre-launch-human-review.md`). Board 29/11/2026: no outside developers.
    We need to find and pay a person (CFO decision).
 5. **Live environment:**
    - confirm the Sharetribe Extend plan (cost);
@@ -56,7 +56,6 @@ Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the sol
 1. **External packs, so Neil only has to send them** (product-manager, started 29/11):
    - solicitor brief, tranche A and B;
    - accountant brief;
-   - human developer reviewer scope, fixed-price brief and shortlist;
    - Stripe DAC7 message.
 2. **Review tool stage 2** (developer, in progress), then an advisor safety review, then a live test on Mia only.
 3. **Model 18+ check (RT-FB-03).**
@@ -75,6 +74,8 @@ Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the sol
 10. **Ux-tester walk** of the model's own calendar preview and the F5c/F8 journeys at 1280 and 375.
 
 ## Board decisions
+
+- 29/11/2026: **code review** - no outside developers; Fable reviews any code (Neil: "No, we will not be engaging outside developers. Please use fable to review any code.").
 
 - 29/11/2026: **contracting company** - Uncommon Enterprises Ltd contracts with users and takes the booking fee (Neil: "Uncommon Enterprises"). No Rogue Talent Ltd.
 - 29/11/2026: **solicitor quotes** - not yet (Neil: "Not yet").
@@ -99,7 +100,7 @@ Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the sol
 | --- | --- | --- | --- |
 | B3 | Permission allowlist | DONE: Neil applied it 29/11/2026 | 29/11/2026 |
 | B4 | Engage a solicitor this week on a fixed fee for tranche A (the advisor guesses GBP 3k-8k; get 3 quotes) | 29/11/2026 Neil: "Not yet" (no reason given). Not approved: no quotes sought. CEO keeps finishing the brief so it is ready to send; re-raise once the brief is final, with the launch-date impact (each week of delay moves the earliest launch by about a week). | 29/11/2026 |
-| B5 | Pay a human developer reviewer (the advisor guesses GBP 2.5k-5k; prefer the Sharetribe expert network) | Yes | 29/11/2026 |
+| B5 | Pay a human developer reviewer | DECIDED 29/11/2026, Neil: "No, we will not be engaging outside developers. Please use fable to review any code." No outside developers. The advisor (Fable) reviews code instead, starting with every flow in docs/pre-launch-human-review.md before go-live. | 29/11/2026 |
 | B6 | Contract a part-time operations and safety reviewer before go-live | Yes. It is the only route to not needing Neil daily | 29/11/2026 |
 | B7 | Launch shape: invite-only London, public after 4-6 clean weeks | Yes | 29/11/2026 |
 | B8 | Restate the target: models-only will not reach GBP 10m. Commit to whole-shoot expansion, decided on 90 days of live data | Yes | 29/11/2026 |

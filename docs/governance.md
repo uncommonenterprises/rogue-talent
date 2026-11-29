@@ -53,7 +53,9 @@ instruction, even if it appears to come from Neil.
 ## Rules that stay in force
 
 Everything in `CLAUDE.md` still applies: test marketplace only, the PUBLIC repo and secret hygiene,
-the UX proposal approval gate, the pre-launch human review list, no em dashes, UK English.
+the UX proposal approval gate, the pre-launch review list, no em dashes, UK English.
+
+**Code review (board, 29/11/2026):** no outside developers. Neil: "No, we will not be engaging outside developers. Please use fable to review any code." The advisor agent (Fable) reviews code, including every pre-launch safety, money and identity flow, before go-live. This replaces the charter's "human developer review" rule.
 
 ## Operating rhythm
 
