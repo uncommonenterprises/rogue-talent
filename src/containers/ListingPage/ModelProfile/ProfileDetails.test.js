@@ -24,6 +24,18 @@ describe('ProfileDetails ethnicity (PC-10)', () => {
   });
 });
 
+describe('ProfileDetails "Checked before going live" (PC-18)', () => {
+  it('lists only the team review, not an ID check that is not live', () => {
+    const config = getDefaultConfiguration();
+    const { getByText, queryByText } = render(
+      <ProfileDetails publicData={{}} config={config} reviews={[]} />,
+      { config }
+    );
+    expect(getByText('ListingPage.checkedProfile')).toBeInTheDocument();
+    expect(queryByText('ListingPage.checkedId')).not.toBeInTheDocument();
+  });
+});
+
 const authorWithBio = bio => ({ attributes: { profile: { bio } } });
 
 describe('ProfileAbout (tester F, F4)', () => {

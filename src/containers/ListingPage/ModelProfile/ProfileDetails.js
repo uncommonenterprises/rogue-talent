@@ -401,6 +401,9 @@ const ProfileDetails = props => {
         </Section>
       )}
 
+      {/* PC-18 (L7): list only checks that are live. The "ID verified through Stripe" line
+          was removed: models don't go through Stripe Identity yet (PC-06), and a Stripe
+          Connect database match is not an ID check. Add it back, worded exactly, once live. */}
       {reviewMode ? null : (
         <Section id="profile-checked" titleId="ListingPage.checkedTitle">
           <ul className={css.checkedList}>
@@ -409,15 +412,6 @@ const ProfileDetails = props => {
               <span>
                 <FormattedMessage
                   id="ListingPage.checkedProfile"
-                  values={{ strong: text => <strong>{text}</strong> }}
-                />
-              </span>
-            </li>
-            <li>
-              <RtIcon name="check" className={css.checkedIcon} />
-              <span>
-                <FormattedMessage
-                  id="ListingPage.checkedId"
                   values={{ strong: text => <strong>{text}</strong> }}
                 />
               </span>
