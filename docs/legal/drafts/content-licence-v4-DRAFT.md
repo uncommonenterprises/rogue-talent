@@ -1,7 +1,10 @@
 # Rogue Talent - Model Release and Content Permission - DRAFT v4
 
-**Status:** DRAFT v4, prepared 29/11/2026. Not in use with real users. Not legal advice.
-For Fable's review first, then a fixed-fee light-touch wording review by a solicitor
+**Status:** DRAFT v4.1, prepared 29/11/2026 and revised the same day with Fable's four fixes
+(`docs/ceo/advisor-2026-11-29-reg8-and-draft-review.md`, "Release v4: ready after four fixes"). Not in use
+with real users. Not legal advice. **Ready for the board**, with one open point: the payment mechanics in
+clause 1A(e) stay in [brackets] until the regulation 8 decision. After the board, a fixed-fee
+light-touch wording review by a solicitor, done after the specialist's regulation 8 advice
 (`docs/ceo/packs/solicitor-brief-v2.md`). Nothing here goes live until the board approves it.
 
 **Supersedes:** v3, `docs/legal/rogue-talent-content-licence-DRAFT.md`.
@@ -12,6 +15,21 @@ quoted as it stands, except that long dashes are shown as normal dashes and v3's
 are moved to the review list at the end.
 
 ---
+
+## Change log (v4 to v4.1, Fable's review of 29/11/2026)
+
+| # | Where | Change | Why |
+| --- | --- | --- | --- |
+| 1 | Status block | Version v4.1; "ready for the board"; the wording review now follows the regulation 8 advice. | Fable: "Release v4: ready after four fixes". |
+| 2 | Schedule | Adds shoot start time, hours, type of work, whether the location is a private home, and the cancellation deadline. | Consequential on new clause 1A. |
+| 3 | New clause 1A | **Booking terms**, incorporated from the booking: what is booked and the booking request forming part of the agreement (a), hours (b), changes (c), cancellation with the 48-hour rule matching Terms clause 16 (d), payment (e). **The payment mechanics in 1A(e) are in [brackets] pending the regulation 8 decision.** Overtime and the right to refuse materially different work are bracketed board points, not settled wording. | Fable fix 3 ("add booking terms from the booking"). Terms clause 12 says only we and the user can enforce the Terms, so a model could not enforce the 48-hour rule against a client. Putting the booking terms in the client-model agreement lets the model enforce them directly. |
+| 4 | Clause 5B | Split in two. (a) **Immediate withdrawal and takedown**, with no remedy period, for a breach of clause 5(b) (defamatory, obscene, pornographic or seriously demeaning use) or clause 5A (AI training, deepfakes, digital replicas). (b) **14 days** to remedy after written notice for any other material breach of clause 2A or 5. The "reasonable period" wording is removed. | Fable fixes 1 and 4. A deepfake or pornographic use should not be allowed to run on while a notice period passes. |
+| 5 | Clause 10 | The cap now covers **the content terms only (clauses 2 to 8)**. It does not cap the booking terms in clause 1A (including the Client's duty to pay the Model's rate and any cancellation payment), and does not touch any other agreement, including the Terms of Service. Carve-outs for 2A, 5, 5A, injunctions and non-excludable liability are kept. | Fable fix 2. |
+| 6 | Clause 9 | Adds that the Platform is not a party to the booking terms either. | Consequential on clause 1A. |
+| 7 | Plain-English summary | New first bullet on the booking terms and the 48-hour rule. The withdrawal bullet now says what happens at once and what after 14 days. | Consequential; summaries must match the binding text (Fable L2). |
+| 8 | Record of Fable's answers | Row 4 (agent vs principal) and row 9 (withdrawal on breach) updated. | Row 4: the Terms' disclosed agent wording is on hold (regulation 8). Row 9: now fixed in clause 5B. |
+| 9 | Wording review list | Point 4 (5B notice period) resolved and replaced by a question on the split; new points 9 (clause 1A) and 10 (the title, now that the agreement carries booking terms). | Housekeeping. |
+| 10 | Product changes note | Adds the Schedule fields and the clause 1A strings. | Consequential. |
 
 ## Change log (v3 to v4)
 
@@ -41,11 +59,17 @@ are moved to the review list at the end.
 in-app name and the `Contract.*` clause strings; `Contract.scheduleFee` ("Fee (incl. booking fee)") to
 "The Model's rate"; `StripePaymentForm.licenceTermsBody` (still says "the booking fee is the whole
 cost"); `LicenceSummary.model.point4` ("You keep your portfolio rights") to match clause 2A; a tick box
-for the model at acceptance; storing the version accepted by each party (L3).
+for the model at acceptance; storing the version accepted by each party (L3). Added in v4.1: the new
+Schedule fields (start time, hours, type of work, private-home flag, cancellation deadline), which depend
+on the booking form changes in Terms clause 15; and strings for clause 1A.
 
 ---
 
 ## The key terms, in plain English (this box is a summary; the clauses below are what's binding)
+- **The booking is on the terms you both agreed in the booking request** - the date, hours, location
+  and type of work. If the Client cancels 48 hours or more before the shoot starts, the Model is not
+  paid; if the Client cancels later than that, the Model is paid in full. If the Model cancels, the Model
+  is not paid. The Model can enforce these booking terms directly against the Client.
 - **You (the Client) can use the photos and video from this shoot however you reasonably want - for
   any commercial or marketing purpose, on any media, worldwide, forever.** No usage period, no
   re-licensing fees, no coming back to re-clear.
@@ -59,8 +83,11 @@ for the model at acceptance; storing the version accepted by each party (L3).
   defamatory or pornographic way, or to falsely imply the Model endorses certain sensitive things.
 - **No AI training or synthetic "deepfake" likenesses** - you can't feed the content into AI models or
   generate synthetic versions of the Model without their separate consent.
-- **If you break these limits, the Model can withdraw the permission** (and ask for the content to be
-  taken down) - otherwise it runs forever. Using the content normally is never affected.
+- **If you break these limits, the Model can withdraw the permission** for the breaching use and require
+  the content to be taken down. For pornographic, obscene, defamatory or seriously demeaning use, or AI
+  and deepfake misuse, this happens at once. For other serious breaches, you have 14 days after notice to
+  put it right first. Otherwise the permission runs forever, and using the content normally is never
+  affected.
 - **The Model just does the shoot and gets paid** - no ongoing rights to manage, no expiry to track.
   Once you have published images, you let the Model show them in their own portfolio, and they can ask
   to be credited.
@@ -70,14 +97,53 @@ for the model at acceptance; storing the version accepted by each party (L3).
 
 ## Agreement
 
-**Schedule (auto-filled per booking):** Client name/company · Model name · Shoot date(s) · Location ·
-Booking reference · The Model's rate. *(Rogue Talent inserts these from the booking.)*
+**Schedule (auto-filled per booking):** Client name/company · Model name · Shoot date(s) · Shoot start
+time · Hours · Type of work · Location (and whether it is a private home) · Booking reference · The
+Model's rate · Cancellation deadline (48 hours before the shoot start time). *(Rogue Talent inserts these
+from the booking.)*
 
 **1. Definitions.** "**Content**" means all photographs, video and other material featuring the Model
 created during the booked shoot. "**Client**" and "**Model**" are the parties named in the Schedule.
 "**Released Content**" means Content that the Client, or anyone acting with the Client's permission, has
 published or otherwise made available to the public. "**Platform**" means the Rogue Talent service,
-operated by Uncommon Enterprises Ltd (company number [NUMBER]), trading as Rogue Talent.
+operated by Uncommon Enterprises Ltd (company number [NUMBER]), trading as Rogue Talent. "**Booking**"
+means the booking request the Client sent through the Platform and the Model accepted. "**Booking
+terms**" means clause 1A. "**Content terms**" means clauses 2 to 8.
+
+**1A. Booking terms.** These terms apply between the Client and the Model, and each of them can enforce
+them against the other.
+
+(a) **What is booked.** The Model will do the shoot described in the Booking, on the date(s), at the start
+time, for the hours and at the location stated in the Schedule. The information the Client gave in the
+Booking (including the type of work, whether the location is a private home, any known health and safety
+risks and how they are controlled, any experience required, and any expenses) forms part of this
+agreement.
+
+(b) **Hours.** The Model's rate covers the hours stated in the Schedule. [BOARD: overtime rule - for
+example, extra time only if both agree at the time, paid at the Model's hourly rate shown on their
+profile.]
+
+(c) **Changes.** The date, start time, hours, location or type of work can change only if both parties
+agree through the Platform's booking page. [BOARD: proposed model protection - "The Model does not have to
+do work that is materially different from the Booking, and declining it is not a cancellation by the
+Model."]
+
+(d) **Cancellation.**
+- If the Client cancels 48 hours or more before the shoot start time, the Model is not paid the Model's
+  rate.
+- If the Client cancels less than 48 hours before the shoot start time, the Model is entitled to the
+  Model's rate in full. [BOARD: should a Client no-show, or a shoot the Client stops on the day, count as
+  a late cancellation? Terms clause 16 does not say.]
+- If the Model cancels, at any time, the Model is not paid the Model's rate.
+
+These are the same rules as clause 16 of the Rogue Talent Terms of Service. If the two ever differ on what
+is owed between the Client and the Model, this clause applies.
+
+(e) **Payment.** The Client will pay the Model's rate stated in the Schedule. The Client owes that payment
+to the Model. [ON HOLD - payment mechanics pending regulation 8 advice. Placeholder only, not settled
+wording: how and when the Client pays (for example, through the Platform before the shoot, or charged
+directly to the Model's own payment account near the shoot date); when the Model receives it; and VAT
+where the Model is VAT-registered. To be completed once the board has decided the payment structure.]
 
 **2. Release and permission to use.** The Model:
 
@@ -153,12 +219,20 @@ AI-generated or "deepfake" imagery, video or audio of the Model**, or a digital 
 likeness or voice. Ordinary editing, retouching and adaptation of the actual Content under clause 2
 remain permitted.
 
-**5B. Withdrawal on material breach + takedown.** The permission in clause 2 is irrevocable **except**
-that, if the Client **materially breaches** clauses 2A (transfer/re-sale), 5 (limits on use) or 5A (AI),
-and does **not remedy** the breach within a reasonable period after written notice, the Model may
-**withdraw the permission in respect of the infringing use** and require the Client to **stop that use
-and take down the affected Content**. Withdrawal applies only to the breaching use; the Client's other
-lawful, compliant uses continue.
+**5B. Withdrawal on breach + takedown.** The permission in clause 2 is irrevocable **except** as follows.
+
+(a) **Immediate withdrawal.** If the Client breaches clause **5(b)** (defamatory, obscene, pornographic or
+seriously demeaning use) or clause **5A** (AI, machine learning and synthetic likeness), the Model may, by
+written notice, **withdraw the permission in respect of the breaching use with immediate effect**. The
+Client must then **immediately stop that use and take down the affected Content**, and any material made
+from it in breach of clause 5(b) or 5A. No period to remedy applies.
+
+(b) **Other material breaches.** If the Client **materially breaches** clause 2A (transfer/re-sale) or
+clause 5(a), 5(c) or 5(d), and does **not remedy** the breach within **14 days** after written notice, the
+Model may **withdraw the permission in respect of the breaching use** and require the Client to **stop
+that use and take down the affected Content**.
+
+(c) Withdrawal applies only to the breaching use; the Client's other lawful, compliant uses continue.
 
 **6. Model warranties.** The Model confirms they are **18 or over**, are **free to give this release and
 permission**, and are under no conflicting obligation that would prevent it.
@@ -169,13 +243,15 @@ any brands, products, sets or third-party materials appearing in the shoot.
 **8. No exclusivity.** Nothing here restricts the Model from working with anyone else.
 
 **9. Platform's role.** Uncommon Enterprises Ltd, trading as Rogue Talent, provides the platform and
-this standard form. It is not a party to this agreement and gives no advice on it. Its role is governed
-by the Rogue Talent Terms of Service.
+this standard form. It is not a party to this agreement, including the booking terms in clause 1A, and
+gives no advice on it. Its role is governed by the Rogue Talent Terms of Service.
 
-**10. Liability.** Each party's liability under this agreement is limited to the Model's rate stated in
-the Schedule. This limit does **not** apply to: (a) a breach of clause 2A, 5 or 5A; (b) any claim for
-an injunction or other remedy that is not a payment of money; or (c) liability that cannot be limited or
-excluded by law.
+**10. Liability.** Each party's liability under the **content terms** of this agreement (clauses 2 to 8)
+is limited to the Model's rate stated in the Schedule. This limit applies to the content terms only. It
+does **not** apply to the booking terms in clause 1A (including the Client's obligation to pay the
+Model's rate), and it does not affect any other agreement, including the Rogue Talent Terms of Service.
+Nor does it apply to: (a) a breach of clause 2A, 5 or 5A; (b) any claim for an injunction or other remedy
+that is not a payment of money; or (c) liability that cannot be limited or excluded by law.
 
 **11. Governing law.** England & Wales; the courts of England & Wales have exclusive jurisdiction.
 
@@ -195,12 +271,12 @@ user account and the agreement version accepted, and keeps a copy of every versi
 | 2A. No-transfer carve-out (cl. 2A) | Kept. The portfolio right must be granted or procured by the Client, for released images (v4 clause 2A). |
 | 2B. Licence vs Terms split (cl. 9) | Kept; clause 9 now uses Fable's entity wording. |
 | 3. Clickwrap | Valid if the text is shown first; the model should tick a box at acceptance (v4 clause 12). |
-| 4. Agent vs principal | Handled in the Terms of Service v2 (disclosed agent for collecting payment only). |
+| 4. Agent vs principal | Was handled in the Terms of Service v2 (disclosed agent for collecting payment only). **Updated 29/11/2026:** that wording is on hold pending regulation 8 advice (Fable: it could read as a written admission that we arrange the model's pay). Payment mechanics in clause 1A(e) are bracketed for the same reason. |
 | 5. Liability and consumer law | Cap at the Model's rate, with 2A, 5, 5A and injunctions carved out (v4 clause 10). Clients are businesses only (Terms v2). |
 | 6. Data protection | Client relies on contract or legitimate interests, not consent; "irrevocable" cannot remove UK GDPR rights (v4 clause 4A). |
 | 7. As short as it can be | No change proposed. |
 | 8. AI carve-out (cl. 5A) | No change proposed. |
-| 9. Revocation on breach (cl. 5B) | No change proposed; notice period left for the wording review (point 4). |
+| 9. Revocation on breach (cl. 5B) | **Updated 29/11/2026 (Fable's review):** immediate withdrawal and takedown for 5(b) and 5A breaches; 14 days to remedy for other material breaches (v4.1 clause 5B). |
 | 10. Consumer fairness of the buyout | The Consumer Rights Act does not protect a model working in her trade; the buyout is commercial risk, not an enforceability risk. No change. |
 | 11. Category / competitor conflict | Board decision L14: launch with one licence; test tiers after launch. No change. |
 
@@ -210,12 +286,17 @@ user account and the agreement version accepted, and keeps a copy of every versi
 2. **Clause 2A** - is "grant or procure" a fair and workable obligation on the Client where a
    third-party photographer owns the copyright?
 3. **Clause 4** - is the performers' moral rights waiver correctly expressed?
-4. **Clause 5B** - should "a reasonable period after written notice" become a fixed period? We would
-   suggest 14 days.
+4. **Clause 5B** - is the split right: immediate withdrawal and takedown for 5(b) and 5A breaches, and
+   14 days to remedy for other material breaches?
 5. **Clause 10** - is leaving clauses 2A, 5 and 5A uncapped reasonable for both sides?
 6. **Clause 5** - is the protections list the right minimum set?
 7. **Clause 4A** - is the data protection wording accurate?
 8. **Plain-English summary** - is it accurate and safe to show next to the binding clauses (L2)?
+9. **Clause 1A** - do the booking terms, incorporated from the booking, give the Model an enforceable
+   right to the 48-hour cancellation payment? (Payment mechanics in 1A(e) will be drafted once the
+   regulation 8 advice is in.)
+10. **Title** - now that the agreement carries booking terms, should it be called "Booking Agreement,
+    Model Release and Content Permission"?
 
 ## Post-launch (NOT v1)
 A future "model boundary toggle" letting a Model switch specific provisions on/off. Out of scope for
