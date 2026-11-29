@@ -322,6 +322,7 @@ const runDecisionEmailSweep = (options = {}) => {
     recordFailed: 0,
     skippedNoEmail: 0,
     skippedInactive: 0,
+    skippedChanged: 0,
     errors: 0,
   };
 
@@ -372,41 +373,62 @@ const runDecisionEmailSweep = (options = {}) => {
         worklist.push({ user, userId, decision });
       });
 
+      const sendAndRecord = (user, email) => {
+        const userId = user.id.uuid;
+        const decision = getReviewDecision(user);
+        return mailer({ to: user.attributes.email, replyTo: SUPPORT_EMAIL, ...email }).then(
+          result => {
+            if (!result?.sent) {
+              summary.sendFailed += 1;
+              return null; // not stamped, so retried next run
+            }
+            summary.sent += 1;
+            return recordEmailed(sdk, userId, decision, nowIso).then(recorded => {
+              if (!recorded) {
+                summary.recordFailed += 1;
+              }
+            });
+          }
+        );
+      };
+
       if (dryRun) {
         return null;
       }
 
       // Sequential, so we never burst Postmark or the Integration API.
+      // Finding 17: the scan can be seconds old by the time an email goes (a long list, a slow
+      // send), so each person is RE-READ just before their email. If they no longer owe this
+      // exact decision (resubmitted, reopened, flagged, banned, already emailed), nothing is
+      // sent; the email is built from the fresh read (e.g. the verified decline note).
       return worklist.reduce(
-        (chain, { user, userId, decision }) =>
-          chain.then(() => {
-            const profile = user.attributes.profile || {};
-            const email = buildDecisionEmail({
-              decision,
-              userType: profile.publicData?.userType,
-              firstName: getFirstName(user),
-              note: decision === REVIEW_DECISION_DECLINED ? getNote(user, env) : null,
-              identityVerified: profile.metadata?.identity_verified === true,
-            });
-            return mailer({ to: user.attributes.email, replyTo: SUPPORT_EMAIL, ...email })
-              .then(result => {
-                if (!result?.sent) {
-                  summary.sendFailed += 1;
-                  return null; // not stamped, so retried next run
+        (chain, { userId, decision }) =>
+          chain.then(() =>
+            sdk.users
+              .show({ id: userId })
+              .then(res => res?.data?.data || null)
+              .then(fresh => {
+                const owed = fresh ? decideDecisionEmail(fresh) : { send: false };
+                if (!owed.send || owed.decision !== decision) {
+                  summary.skippedChanged += 1;
+                  return null;
                 }
-                summary.sent += 1;
-                return recordEmailed(sdk, userId, decision, nowIso).then(recorded => {
-                  if (!recorded) {
-                    summary.recordFailed += 1;
-                  }
+                const profile = fresh.attributes.profile || {};
+                const email = buildDecisionEmail({
+                  decision,
+                  userType: profile.publicData?.userType,
+                  firstName: getFirstName(fresh),
+                  note: decision === REVIEW_DECISION_DECLINED ? getNote(fresh, env) : null,
+                  identityVerified: profile.metadata?.identity_verified === true,
                 });
+                return sendAndRecord(fresh, email);
               })
               .catch(err => {
                 log.error(err, 'decision-email-send-error', { userId, decision });
                 summary.errors += 1;
                 return null;
-              });
-          }),
+              })
+          ),
         Promise.resolve()
       );
     })

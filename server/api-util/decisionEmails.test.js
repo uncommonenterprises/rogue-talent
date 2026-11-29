@@ -57,6 +57,12 @@ const makeSdk = users => {
       query: jest.fn(() =>
         Promise.resolve({ data: { data: [...byId.values()], meta: { totalPages: 1 } } })
       ),
+      // The re-read just before each email (finding 17).
+      show: jest.fn(({ id }) =>
+        byId.has(id)
+          ? Promise.resolve({ data: { data: byId.get(id) } })
+          : Promise.reject({ status: 404 })
+      ),
       updateProfile,
     },
   };
@@ -270,6 +276,48 @@ describe('runDecisionEmailSweep', () => {
     expect(bodies[0]).toContain(`"${DECLINE_SENTENCES.client['company-not-found']}"`);
     expect(bodies[0]).not.toContain('Check the number.');
     expect(bodies[1]).toContain("We didn't include a specific note this time.");
+  });
+
+  it('re-reads each person just before sending: a decision that changed since the scan is not emailed (finding 17)', async () => {
+    const changed = user({
+      id: 'c4',
+      userType: 'client',
+      metadata: { reviewDecision: 'declined' },
+    });
+    const flagged = user({
+      id: 'c5',
+      userType: 'client',
+      metadata: { reviewDecision: 'approved' },
+    });
+    const steady = user({ id: 'c6', userType: 'client', metadata: { reviewDecision: 'approved' } });
+    const sdk = makeSdk([changed, flagged, steady]);
+    // Between the scan and the send: c4 resubmits (decision cleared), c5 is flagged.
+    sdk.users.show.mockImplementation(({ id }) => {
+      if (id === 'c4') {
+        changed.attributes.profile.metadata = {};
+      }
+      if (id === 'c5') {
+        flagged.attributes.profile.metadata = { reviewDecision: 'approved', reviewHold: true };
+      }
+      const u = { c4: changed, c5: flagged, c6: steady }[id];
+      return Promise.resolve({ data: { data: u } });
+    });
+    const mailer = okMailer();
+    const summary = await sweep(sdk, mailer);
+    expect(summary).toMatchObject({ sent: 1, skippedChanged: 2 });
+    expect(mailer).toHaveBeenCalledTimes(1);
+    expect(mailer).toHaveBeenCalledWith(expect.objectContaining({ to: 'c6@example.com' }));
+    expect(sdk.updateProfile).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed re-read sends nothing for that person (retried next run)', async () => {
+    const sdk = makeSdk([user({ id: 'm9', metadata: { reviewDecision: 'approved' } })]);
+    sdk.users.show.mockImplementation(() => Promise.reject({ status: 500 }));
+    const mailer = okMailer();
+    const summary = await sweep(sdk, mailer);
+    expect(mailer).not.toHaveBeenCalled();
+    expect(summary).toMatchObject({ sent: 0, errors: 1 });
+    expect(sdk.updateProfile).not.toHaveBeenCalled();
   });
 
   it('is idempotent: a second run sends nothing', async () => {
