@@ -42,8 +42,8 @@ import PriceVariantPicker from './PriceVariantPicker/PriceVariantPicker';
 import SubmitFinePrint from './SubmitFinePrint/SubmitFinePrint';
 import BookingPanel from './BookingPanel/BookingPanel';
 import ProfileAvailability from './AvailabilityCalendar/ProfileAvailability';
-import { getBookingPanelState } from './bookingPanelState';
-import { getAvailabilityViewerState } from './availabilityViewer';
+import { getBookingPanelState, PANEL_BOOK, PANEL_CHECK_STATUS } from './bookingPanelState';
+import { getAvailabilityViewerState, VIEWER_CHECK_STATUS } from './availabilityViewer';
 
 import css from './OrderPanel.module.css';
 
@@ -274,6 +274,9 @@ const hasValidPriceVariants = priceVariants => {
  * @param {string} props.marketplaceName - Name of the marketplace
  * @param {Object} [props.pickedStart] - { dayKey, seq }: a free date tapped in the phone
  *   profile's availability section (B03b), handed to the dates sheet as the start date
+ * @param {boolean} [props.timeSlotsViewerGated] - the time slots behind this panel load only for
+ *   viewers who see the free dates (the profile page, F8); a booking-state account the date gate
+ *   refuses then gets the account-status state instead of a date picker with no free days
  *
  * @returns {JSX.Element} Component that displays the order panel with appropriate form
  */
@@ -317,6 +320,7 @@ const OrderPanel = props => {
     isAuthenticated = false,
     editParams,
     pickedStart,
+    timeSlotsViewerGated = false,
   } = props;
 
   const publicData = listing?.attributes?.publicData || {};
@@ -445,7 +449,7 @@ const OrderPanel = props => {
     // while the browser hydrates with both already loaded. Until mounted, render the logged-out
     // state the server did, so the first browser render matches the server HTML (no hydration
     // mismatch). Checked against the real server render, logged in as a test client.
-    const panelState = mounted
+    const accountPanelState = mounted
       ? getBookingPanelState({ isAuthenticated, currentUser, isOwnListing, isClosed })
       : getBookingPanelState({ isAuthenticated: false, currentUser: null, isClosed });
     const modelName = getModelFirstName(author, listing?.attributes?.title);
@@ -454,9 +458,20 @@ const OrderPanel = props => {
     // logged-in, approved clients see dates (availabilityViewer.js); everyone else gets a short
     // line in the same place, and the model sees their own calendar as a preview.
     const availabilityViewerState = getAvailabilityViewerState({
-      panelState,
+      panelState: accountPanelState,
       currentUser: mounted ? currentUser : null,
     });
+    // F8: on the profile page, time slots load only for viewers who see the free dates
+    // (ListingPage.duck.js). A loaded account the booking panel would let through but the date
+    // gate does not (e.g. no client account type, or a Sharetribe user state other than active)
+    // would otherwise get a date picker with no free days in it. Show them the account-status
+    // state instead, which is what the availability line already says to them.
+    const panelState =
+      timeSlotsViewerGated &&
+      accountPanelState === PANEL_BOOK &&
+      availabilityViewerState === VIEWER_CHECK_STATUS
+        ? PANEL_CHECK_STATUS
+        : accountPanelState;
     const showAvailability = lineItemUnitType === LINE_ITEM_DAY && !!timeZone && !isClosed;
     const renderAvailability = showAvailability
       ? ({ onPickDate, hideCalendar = false } = {}) => (

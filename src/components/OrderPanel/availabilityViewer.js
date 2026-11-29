@@ -18,6 +18,10 @@
 // operator-only metadata and the Sharetribe user state.
 //
 // The model viewing their own profile sees the same calendar, read-only (a preview).
+//
+// The same rule decides whether our own site LOADS the time slots at all (CEO decision
+// 29/11/2026): mayLoadTimeSlots below, used by ListingPage.duck.js. Sharetribe's public API
+// still exposes them; we just stop fetching them for viewers who would not see them.
 
 import {
   getReviewDecision,
@@ -36,6 +40,7 @@ import {
   PANEL_OWN_PROFILE,
   PANEL_PENDING,
   PANEL_VERIFY_IDENTITY,
+  getBookingPanelState,
 } from './bookingPanelState';
 
 export const VIEWER_DATES = 'dates';
@@ -118,3 +123,46 @@ export const getAvailabilityViewerState = ({
       return VIEWER_NONE;
   }
 };
+
+/**
+ * Does this viewer state show the model's free dates (the calendar, and the date picker's data)?
+ *
+ * @param {string} viewerState one of the VIEWER_* values
+ * @returns {boolean}
+ */
+export const showsFreeDates = viewerState =>
+  viewerState === VIEWER_DATES || viewerState === VIEWER_OWN;
+
+/**
+ * May the site load this listing's time slots for this viewer? Only when they would see the free
+ * dates: an approved client who may book now, or the model on their own profile. Everyone else,
+ * including a signed-in viewer whose user has not loaded yet, gets nothing.
+ *
+ * @param {Object} params
+ * @param {boolean} params.isAuthenticated
+ * @param {Object} [params.currentUser]
+ * @param {boolean} [params.isOwnListing]
+ * @param {boolean} [params.isClosed]
+ * @param {boolean} [params.flagEnabled] account-status flow flag (defaults to the env flag)
+ * @returns {boolean}
+ */
+export const mayLoadTimeSlots = ({
+  isAuthenticated,
+  currentUser,
+  isOwnListing = false,
+  isClosed = false,
+  flagEnabled = isAccountStatusFlowEnabled(),
+}) =>
+  showsFreeDates(
+    getAvailabilityViewerState({
+      panelState: getBookingPanelState({
+        isAuthenticated,
+        currentUser,
+        isOwnListing,
+        isClosed,
+        flagEnabled,
+      }),
+      currentUser,
+      flagEnabled,
+    })
+  );

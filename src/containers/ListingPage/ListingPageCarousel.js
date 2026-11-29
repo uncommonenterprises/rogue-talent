@@ -335,6 +335,7 @@ export const ListingPageComponent = props => {
                 isAuthenticated={isAuthenticated}
                 editParams={editParams}
                 pickedStart={pickedStart}
+                timeSlotsViewerGated
                 validListingTypes={config.listing.listingTypes}
                 marketplaceCurrency={config.currency}
                 dayCountAvailableForBooking={config.stripe.dayCountAvailableForBooking}

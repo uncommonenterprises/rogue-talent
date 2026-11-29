@@ -4,6 +4,8 @@ import { getBookingPanelState } from './bookingPanelState';
 import {
   getAvailabilityViewerState,
   isApprovedClientForAvailability,
+  mayLoadTimeSlots,
+  showsFreeDates,
   VIEWER_CHECK_STATUS,
   VIEWER_DATES,
   VIEWER_LOADING,
@@ -141,5 +143,39 @@ describe("who sees a model's free dates (B03b viewer gate)", () => {
 
   it('the strict check refuses a missing user', () => {
     expect(isApprovedClientForAvailability({ currentUser: null, flagEnabled: false })).toBe(false);
+  });
+});
+
+// F8 (CEO decision 29/11/2026): the site loads time slots only for the viewers who see dates.
+describe('who the site loads time slots for (mayLoadTimeSlots)', () => {
+  const load = params => mayLoadTimeSlots({ isAuthenticated: true, flagEnabled: true, ...params });
+
+  it('only the dates and own-profile states show free dates', () => {
+    expect(showsFreeDates(VIEWER_DATES)).toBe(true);
+    expect(showsFreeDates(VIEWER_OWN)).toBe(true);
+    [
+      VIEWER_LOADING,
+      VIEWER_LOGGED_OUT,
+      VIEWER_PENDING,
+      VIEWER_VERIFY_IDENTITY,
+      VIEWER_CHECK_STATUS,
+      VIEWER_MODEL_ACCOUNT,
+      VIEWER_NONE,
+    ].forEach(state => expect(showsFreeDates(state)).toBe(false));
+  });
+
+  it('loads for an approved client who may book, and for the owner', () => {
+    expect(load({ currentUser: user({ metadata: verified }) })).toBe(true);
+    expect(load({ currentUser: user({ userType: 'model' }), isOwnListing: true })).toBe(true);
+  });
+
+  it('does not load for anyone else', () => {
+    expect(load({ isAuthenticated: false, currentUser: null })).toBe(false);
+    expect(load({ currentUser: null })).toBe(false);
+    expect(load({ currentUser: user() })).toBe(false);
+    expect(load({ currentUser: user({ metadata: { reviewDecision: 'declined' } }) })).toBe(false);
+    expect(load({ currentUser: user({ userType: 'model', metadata: approved }) })).toBe(false);
+    expect(load({ currentUser: user({ userType: null, metadata: verified }) })).toBe(false);
+    expect(load({ currentUser: user({ metadata: verified }), isClosed: true })).toBe(false);
   });
 });

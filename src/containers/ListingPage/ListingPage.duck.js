@@ -2,7 +2,8 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 
 import { types as sdkTypes, createImageVariantConfig } from '../../util/sdkLoader';
 import { storableError } from '../../util/errors';
-import { addMarketplaceEntities } from '../../ducks/marketplaceData.duck';
+import { LISTING_STATE_CLOSED } from '../../util/types';
+import { addMarketplaceEntities, getMarketplaceEntities } from '../../ducks/marketplaceData.duck';
 import { transactionLineItems } from '../../util/api';
 import * as log from '../../util/log';
 import { denormalisedResponseEntities } from '../../util/data';
@@ -29,6 +30,7 @@ import {
   OFFER,
 } from '../../transactions/transaction';
 import { fetchCurrentUser, setCurrentUserHasOrders } from '../../ducks/user.duck';
+import { mayLoadTimeSlots } from '../../components/OrderPanel/availabilityViewer';
 
 const { UUID } = sdkTypes;
 const MINUTE_IN_MS = 1000 * 60;
@@ -148,6 +150,50 @@ export const fetchReviews = listingId => (dispatch, getState, sdk) => {
 // Fetch Time Slots //
 //////////////////////
 
+// F8 (CEO decision 29/11/2026): our site loads a model's time slots only for a viewer who would
+// see the free dates (availabilityViewer.js mayLoadTimeSlots): an approved client who may book
+// now, or the model on their own profile. Never on the server, so no time slots end up in the
+// server-rendered HTML or its preloaded state. This is not a security boundary: Sharetribe's
+// public API still exposes time slots to anyone who queries it directly.
+
+const getListingEntity = (state, listingId) => {
+  if (!listingId) {
+    return null;
+  }
+  const [listing] = getMarketplaceEntities(state, [{ id: listingId, type: 'listing' }]);
+  if (listing) {
+    return listing;
+  }
+  const [ownListing] = getMarketplaceEntities(state, [{ id: listingId, type: 'ownListing' }]);
+  return ownListing || null;
+};
+
+/**
+ * Would the current viewer see this listing's free dates? Reads the auth state, the current user
+ * (with their account status) and the listing from the store.
+ *
+ * @param {Object} state Redux state
+ * @param {Object} listingId listing UUID
+ * @returns {boolean}
+ */
+export const isTimeSlotsViewer = (state, listingId) => {
+  const listing = getListingEntity(state, listingId);
+  if (!listing) {
+    return false;
+  }
+  const currentUser = state.user?.currentUser;
+  const currentUserId = currentUser?.id?.uuid;
+  const authorId = listing.author?.id?.uuid;
+  const isOwnListing =
+    !!currentUserId && (listing.type === 'ownListing' || authorId === currentUserId);
+  return mayLoadTimeSlots({
+    isAuthenticated: !!state.auth?.isAuthenticated,
+    currentUser,
+    isOwnListing,
+    isClosed: listing.attributes?.state === LISTING_STATE_CLOSED,
+  });
+};
+
 const timeSlotsRequest = createAsyncThunk(
   'ListingPage/timeSlotsRequest',
   (params, { extra: sdk }) => {
@@ -200,12 +246,19 @@ export const fetchTimeSlotsThunk = createAsyncThunk(
   'ListingPage/fetchTimeSlots',
   fetchTimeSlotsPayloadCreator
 );
-// Backward compatible wrapper for the thunk
+// Backward compatible wrapper for the thunk. Every profile-page time slot fetch goes through
+// here (loadData, the availability calendar's later months, the date picker's months), so the
+// viewer gate is applied once, in one place. A refused fetch resolves with no time slots and
+// dispatches nothing, so the month is not marked as loaded.
 export const fetchTimeSlots = (listingId, start, end, timeZone, options) => (
   dispatch,
   getState,
   sdk
 ) => {
+  const isServer = typeof window === 'undefined';
+  if (isServer || !isTimeSlotsViewer(getState(), listingId)) {
+    return Promise.resolve([]);
+  }
   return dispatch(fetchTimeSlotsThunk({ listingId, start, end, timeZone, options })).unwrap();
 };
 
@@ -334,6 +387,41 @@ const fetchMonthlyTimeSlots = (dispatch, listing) => {
 
   // By default return an empty array
   return Promise.all([]);
+};
+
+// Resolves once we know who is looking: straight away when logged out or when the current user
+// is already loaded, otherwise after the current user (which carries their account status) has
+// been fetched. A failed fetch resolves too; the viewer then counts as not yet known.
+const whenCurrentUserKnown = (dispatch, getState) => {
+  const state = getState();
+  if (!state.auth?.isAuthenticated || state.user?.currentUser?.id) {
+    return Promise.resolve();
+  }
+  return dispatch(fetchCurrentUser({ updateHasListings: false, updateNotifications: false })).catch(
+    () => null
+  );
+};
+
+/**
+ * Load the first two months of a listing's time slots, in the browser only, once the viewer is
+ * known, and only if they would see the free dates (see isTimeSlotsViewer).
+ *
+ * @param {Object} listingId listing UUID (the listing must already be in marketplaceData)
+ * @returns {Promise} resolves when the fetches (if any) are done; never rejects
+ */
+export const fetchTimeSlotsForViewer = listingId => (dispatch, getState) => {
+  if (typeof window === 'undefined') {
+    return Promise.resolve([]);
+  }
+  return whenCurrentUserKnown(dispatch, getState)
+    .then(() => {
+      const state = getState();
+      if (!isTimeSlotsViewer(state, listingId)) {
+        return [];
+      }
+      return fetchMonthlyTimeSlots(dispatch, getListingEntity(state, listingId));
+    })
+    .catch(() => []);
 };
 
 //////////////////////////////////
@@ -561,11 +649,11 @@ export const loadData = (params, search, config) => (dispatch, getState, sdk) =>
     const listingResponse = response[0];
     const listing = listingResponse?.data?.data;
     const transactionProcessAlias = listing?.attributes?.publicData?.transactionProcessAlias || '';
-    if (isBookingProcessAlias(transactionProcessAlias) && !hasNoViewingRights) {
-      // Fetch timeSlots if the user has viewing rights.
-      // This can happen parallel to loadData.
+    if (isBookingProcessAlias(transactionProcessAlias) && !hasNoViewingRights && listing?.id) {
+      // Fetch timeSlots only for a viewer who would see the free dates (F8), in the browser,
+      // once the current user is known. This can happen parallel to loadData.
       // We are not interested to return them from loadData call.
-      fetchMonthlyTimeSlots(dispatch, listing);
+      dispatch(fetchTimeSlotsForViewer(listing.id));
     }
     return response;
   });

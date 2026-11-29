@@ -339,6 +339,55 @@ describe('OrderPanel', () => {
     window.matchMedia = originalMatchMedia;
   });
 
+  it('Booking: daily, an account the date gate refuses gets the account-status link, not an empty picker', async () => {
+    // F8: time slots load only for viewers who see the free dates. An account that is not a
+    // client (no account type here) would otherwise get a date picker with no free days.
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = query => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
+    const listing = createListing('listing-day-3', {
+      title: 'the listing',
+      price: new Money(1000, 'USD'),
+      availabilityPlan: { type: 'availability-plan/day', timezone: 'Etc/UTC', entries: [] },
+      publicData: {
+        listingType: 'rent-bicycles-daily',
+        transactionProcessAlias: 'default-booking/release-1',
+        unitType: 'day',
+      },
+    });
+    const currentUser = createCurrentUser('no-type', {
+      profile: { displayName: 'Sam N', abbreviatedName: 'SN', publicData: {} },
+    });
+    const onFetchTimeSlots = jest.fn(() => Promise.resolve([]));
+    const props = {
+      ...commonProps,
+      listing,
+      isOwnListing: false,
+      validListingTypes,
+      isAuthenticated: true,
+      currentUser,
+      onFetchTimeSlots,
+      timeSlotsViewerGated: true,
+    };
+    const { getByText, queryAllByText, queryByText } = render(<OrderPanel {...props} />, {
+      config,
+      routeConfiguration,
+    });
+    await waitFor(() => {
+      expect(getByText('ProfileAvailability.lockedCheckStatus')).toBeInTheDocument();
+      // Panel link + phone bar link
+      expect(queryAllByText('OrderPanel.checkAccountStatus')).toHaveLength(2);
+    });
+    expect(queryByText('BookingDatesForm.startLabel')).not.toBeInTheDocument();
+    expect(queryAllByText('BookingDatesForm.selectDates')).toHaveLength(0);
+    expect(onFetchTimeSlots).not.toHaveBeenCalled();
+    window.matchMedia = originalMatchMedia;
+  });
+
   it('Booking: no hydration mismatch when the user loads only in the browser', async () => {
     // The server renders logged out (no auth info, no user in the server store); the browser
     // hydrates with both loaded. The panel must match the server HTML first.
