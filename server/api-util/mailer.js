@@ -96,8 +96,14 @@ const postmarkPost = (path, payload) =>
           if (response.statusCode >= 200 && response.statusCode < 300) {
             return resolve(parsed);
           }
-          // Postmark returns { ErrorCode, Message } on failure.
-          const err = new Error(parsed?.Message || 'Postmark request failed.');
+          // Postmark returns { ErrorCode, Message } on failure. The Message can quote the
+          // addresses it rejected (e.g. a safety reporter's Reply-To), and this error is
+          // logged, so keep only the status and ErrorCode (PC-03). Postmark documents
+          // what each ErrorCode means.
+          const err = new Error(
+            `Postmark request failed (HTTP ${response.statusCode}, ErrorCode ${parsed?.ErrorCode ??
+              'none'}).`
+          );
           err.status = response.statusCode;
           err.postmarkErrorCode = parsed?.ErrorCode ?? null;
           return reject(err);

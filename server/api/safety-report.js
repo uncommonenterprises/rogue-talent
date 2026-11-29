@@ -7,8 +7,11 @@
  * reliably so the operator can triage it the same working day (SAF-30 SLA).
  *
  * Capture strategy (v1, launch volume — see docs/safety-framework-v1-scope.md):
- *   1. ALWAYS: structured server logging with a `[SAFETY_REPORT]` marker so the
- *      report is retrievable from the platform logs even with no other infra.
+ *   1. ALWAYS: a `[SAFETY_REPORT]` server log line carrying ONLY a non-identifying
+ *      reference (report id, category, timestamp). PC-03 (29/11/2026): the server log
+ *      must never hold the description, the reporter's name or email, or who the report
+ *      is about. Platform logs are plain text and widely readable, so the content goes
+ *      only to the two places below.
  *   2. BEST-EFFORT durable record: if the Sharetribe Integration API credentials
  *      are configured, append the report to the reporting user's privateData
  *      (`privateData.safetyReports`). This gives a persistent, per-user record the
@@ -20,8 +23,12 @@
  *   3. BEST-EFFORT email alert: if the Postmark transport is configured
  *      (POSTMARK_SERVER_TOKEN present), email an alert to the safety inbox so the
  *      operator is notified proactively rather than having to poll the logs. This
- *      is fail-safe — when mail is not configured, or a send fails, the log +
- *      durable capture above still stand and the request still succeeds.
+ *      is fail-safe - when mail is not configured, or a send fails, the durable
+ *      capture above still stands and the request still succeeds.
+ *
+ *   If NEITHER the durable record NOR the email succeeded, the report content has not
+ *   been kept anywhere (the log holds only the reference), so the request fails with
+ *   503 and the form tells the reporter to email safety@roguetalent.co directly.
  *
  * ⚠️ TEST MARKETPLACE ONLY (`ndstealth1-test`). Never point at a live env.
  *
@@ -89,7 +96,19 @@ const resolveReporter = sdk =>
     })
     .catch(() => null);
 
-// Append the report to the reporter's privateData.safetyReports (best-effort).
+// PC-03: the only server log line for a report. Non-identifying by design: the report
+// id, category and timestamp. Exported for tests.
+const reportReference = report => ({
+  reportId: report.reportId,
+  category: report.category,
+  submittedAt: report.submittedAt,
+});
+
+const logReportReference = report => {
+  // eslint-disable-next-line no-console
+  console.log(`[SAFETY_REPORT] ${JSON.stringify(reportReference(report))}`);
+};
+
 // Compose the operator alert email body from a captured report (plain text).
 const buildAlertEmail = report => {
   const reporter = report.reporter || {};
@@ -114,7 +133,8 @@ const buildAlertEmail = report => {
     '—',
     'This is an automated alert. The reporter has been told this inbox is not a',
     'monitored emergency service. Triage same working day (SAF-30). The full record',
-    "is in the server logs ([SAFETY_REPORT]) and on the reporter's privateData.",
+    'is this email and, for a signed-in reporter, their privateData. The server log',
+    'holds only the report ID and category.',
   ];
   return lines.join('\n');
 };
@@ -132,6 +152,7 @@ const sendAlertEmail = report =>
     .then(result => !!result?.sent)
     .catch(() => false);
 
+// Append the report to the reporter's privateData.safetyReports (best-effort).
 const persistToReporterProfile = (integrationSdk, reporterId, report) =>
   integrationSdk.users.show({ id: reporterId }).then(res => {
     const existing = res?.data?.data?.attributes?.profile?.privateData?.safetyReports;
@@ -153,7 +174,7 @@ const persistToReporterProfile = (integrationSdk, reporterId, report) =>
     });
   });
 
-module.exports = (req, res) => {
+const handler = (req, res) => {
   const body = req.body || {};
 
   const category = trimString(body.category, 100);
@@ -193,9 +214,9 @@ module.exports = (req, res) => {
       },
     };
 
-    // 1) Reliable capture: always log with a clear marker (retrievable from platform logs).
-    // eslint-disable-next-line no-console
-    console.log(`[SAFETY_REPORT] ${JSON.stringify(report)}`);
+    // 1) Log a non-identifying reference only (PC-03). Never the description, the
+    //    reporter's name or email, or who the report is about.
+    logReportReference(report);
 
     // 2) Best-effort durable record on the reporter's profile (if Integration API is configured).
     const integrationSdk = getIntegrationSdk();
@@ -204,8 +225,14 @@ module.exports = (req, res) => {
         ? persistToReporterProfile(integrationSdk, reporter.id, report).then(
             () => true,
             err => {
-              // Do not fail the whole request if the durable write fails — the log capture stands.
-              log.error(err, 'safety-report-persist-failed', { reportId });
+              // Do not fail the whole request if the durable write fails - the email may
+              // still carry the report. Log a stripped error: the SDK error can echo the
+              // request, which would put the report text into the log.
+              log.error(
+                new Error('Safety report durable write failed'),
+                'safety-report-persist-failed',
+                { reportId, status: err?.status || null }
+              );
               return false;
             }
           )
@@ -216,7 +243,18 @@ module.exports = (req, res) => {
     const alertEmail = sendAlertEmail(report);
 
     return Promise.all([durablePersist, alertEmail]).then(([persisted, emailed]) => {
+      if (!persisted && !emailed) {
+        // Nothing holds the report content, so do not tell the reporter it was received.
+        log.error(new Error('Safety report not captured'), 'safety-report-not-captured', {
+          reportId,
+          category: normalizedCategory,
+        });
+        return res.status(503).json({ error: 'The report could not be recorded.', reportId });
+      }
       return res.status(200).json({ reportId, persisted, emailed });
     });
   });
 };
+
+module.exports = handler;
+module.exports.reportReference = reportReference;
