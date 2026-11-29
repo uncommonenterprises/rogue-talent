@@ -102,7 +102,8 @@ Target launch: invite-only London, early 2027. The date depends on how much lega
    - interview scripts;
    - outreach lists;
    - an LGDG brands onboarding plan, since they are the first clients.
-9. **Remove the ethnicity search filter for launch** (CEO decision 29/11). Keep the attribute on profiles.
+9. **Console follow-ups (need Neil signed in to test Console in the built-in browser):** Ethnicity listing field optional + not searchable; rewrite the Safety page (/p/safety), which claims everyone is ID-verified; disable the UserPermissionsChanged and ListingApproved built-in emails.
+9a. **Make the hard-coded "verified" landing headlines truthful** (LandingPageMarketing: ClientsLandingPage, GeneralLandingPage), same rule as PC-18. PC-19 ("Profile photo is appropriate" client checklist item) goes to the review-tool developer after hardening lands.
 10. **Replace the built-in Sharetribe emails that say "listing"** (ListingApproved, UserPermissionsChanged) with our own.
 11. **Ux-tester walk** of the model's own calendar preview and the F5c/F8 journeys at 1280 and 375.
 
