@@ -95,6 +95,10 @@ Last updated: 29/11/2026 (CEO handover session).
 | Agent | Task | Status |
 | --- | --- | --- |
 | developer | Free-dates privacy follow-up | Done 29/11/2026 (638afc78a), verified live |
+| developer | F8 follow-ups (flaky test, Next free chips, identity gate check) | Started 29/11 evening |
+| developer | Review tool stage 2 (approve, decline, flag, reopen, audit) | Started 29/11 evening |
+| ux-designer | R06 flagged-case outcome screen | Started 29/11 evening |
+| advisor | Launch critical path + go-to-market review | Started 29/11 evening |
 
 ## Known risks
 
