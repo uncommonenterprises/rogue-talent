@@ -1754,6 +1754,8 @@
   "ReviewAction.error.not-reviewable": "This person isn't waiting for review any more.",
   "ReviewAction.error.note-required": "Add a note for this reason.",
   "ReviewAction.error.note-too-long": "The note is too long.",
+  "ReviewAction.error.profile-changed": "This profile changed since you opened it. We've reloaded it, so check it again (the ticks have been cleared) before you approve.",
+  "ReviewAction.error.changed-during-action": "Someone else changed this review while you were saving, so nothing was switched on. The page now shows where it stands.",
   "ReviewAction.error.own-account": "You can't review your own account.",
   "ReviewAction.error.step-failed": "Booking rights couldn't be switched off, so nothing was saved. Try again.",
   "ReviewAction.error.write-failed": "The decision couldn't be saved. Nothing changed. Try again.",

@@ -41,6 +41,7 @@ const clientProfile = (business = {}) => ({
 const modelProfile = {
   kind: 'model',
   userId: 'm1',
+  fingerprint: 'v1.model-print',
   status: { decision: null, waiting: true },
   submittedAt: '2026-11-02T12:00:00.000Z',
   overdue: true,
@@ -176,7 +177,29 @@ describe('ReviewProfilePage', () => {
       userId: 'm1',
       action: 'approve',
       checklist: ['samePerson', 'over18', 'noNudity', 'realName', 'ratesPlausible'],
+      fingerprint: 'v1.model-print',
     });
+  });
+
+  it('approve what you saw (finding 6): a changed profile clears the ticks and says why', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderPage({ profile: modelProfile, params: { userId: 'm1' } });
+    await user.click(screen.getByLabelText('Rates look plausible'));
+    expect(screen.getByLabelText('Rates look plausible')).toBeChecked();
+    rerender(
+      <ReviewProfilePageComponent
+        scrollingDisabled={false}
+        fetchInProgress={false}
+        params={{ userId: 'm1' }}
+        onRetry={() => {}}
+        onManageDisableScrolling={() => {}}
+        onAction={resolvedAction()}
+        profile={{ ...modelProfile, fingerprint: 'v1.changed' }}
+        actionError={{ error: 'profile-changed', status: 409 }}
+      />
+    );
+    expect(screen.getByLabelText('Rates look plausible')).not.toBeChecked();
+    expect(screen.getByRole('alert')).toHaveTextContent('This profile changed since you opened it');
   });
 
   it('shows the server error in plain words', () => {

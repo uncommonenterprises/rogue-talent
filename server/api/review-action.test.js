@@ -227,7 +227,10 @@ describe('POST /api/review/action: who gets in', () => {
 
   it('a reviewer approves a client: decision written, then booking rights granted', async () => {
     asReviewer();
-    const res = await call(reviewAction, { body: approveBody });
+    const page = await call(reviewProfile, { params: { userId: CLIENT_ID } });
+    const res = await call(reviewAction, {
+      body: { ...approveBody, fingerprint: page.body.fingerprint },
+    });
     expect(res).toEqual({
       status: 200,
       body: { ok: true, action: 'approve', complete: true, pending: [], already: false },
@@ -245,6 +248,29 @@ describe('POST /api/review/action: who gets in', () => {
     expect(mockUpdateProfile.mock.invocationCallOrder[0]).toBeLessThan(
       mockUpdatePermissions.mock.invocationCallOrder[0]
     );
+  });
+
+  it('approve what you saw (finding 6): a profile edited after the page loaded is refused, 409', async () => {
+    asReviewer();
+    const page = await call(reviewProfile, { params: { userId: CLIENT_ID } });
+    expect(page.body.fingerprint).toMatch(/^v1\./);
+    // The client edits their company name after the reviewer opened the page.
+    target.data.data.attributes.profile.publicData.company_name = 'Different Ltd';
+    const stale = await call(reviewAction, {
+      body: { ...approveBody, fingerprint: page.body.fingerprint },
+    });
+    expect(stale).toEqual({ status: 409, body: { error: 'profile-changed', status: 409 } });
+    const missing = await call(reviewAction, { body: approveBody });
+    expect(missing.status).toBe(409);
+    expect(mockUpdateProfile).not.toHaveBeenCalled();
+    expect(mockUpdatePermissions).not.toHaveBeenCalled();
+    // Reloading the page gives the new fingerprint, and then approve works.
+    const reloaded = await call(reviewProfile, { params: { userId: CLIENT_ID } });
+    expect(reloaded.body.fingerprint).not.toBe(page.body.fingerprint);
+    const ok = await call(reviewAction, {
+      body: { ...approveBody, fingerprint: reloaded.body.fingerprint },
+    });
+    expect(ok.status).toBe(200);
   });
 
   it('a reviewer can never decide on their own account', async () => {

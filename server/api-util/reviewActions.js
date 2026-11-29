@@ -55,7 +55,11 @@ const {
   indexIncluded,
   getStripeAccountIdFor,
 } = require('./reviewQueue');
-const { isValidUserId, pickSubmittedModelListing } = require('./reviewProfile');
+const {
+  isValidUserId,
+  pickSubmittedModelListing,
+  computeReviewFingerprint,
+} = require('./reviewProfile');
 const {
   CASE_METADATA_KEY,
   isCaseStoreConfigured,
@@ -155,6 +159,7 @@ const isDeclineReason = (kind, reason) =>
 const DECLINE_REASONS_NEEDING_NOTE = ['not-suitable'];
 const FLAG_CATEGORIES = ['under-18', 'stolen-photos', 'coercion', 'other'];
 const DECLINE_NOTE_MAX = 300;
+const FINGERPRINT_MAX = 128;
 const FLAG_NOTE_MAX = 500;
 
 // ================ Request validation (pure) ================ //
@@ -179,7 +184,8 @@ const cleanText = value =>
     : '';
 
 /**
- * Validate the request body. Only the five trusted fields are read; anything else is ignored.
+ * Validate the request body. Only the trusted fields are read (id, action, checklist, reason,
+ * note, and the review-page fingerprint for approve); anything else is ignored.
  *
  * @param {Object} body
  * @returns {{ok: true, request: Object}|{ok: false, status: number, body: Object}}
@@ -199,6 +205,13 @@ const validateActionRequest = body => {
   if (b.note !== undefined && b.note !== null && typeof b.note !== 'string') {
     return fail(400, 'invalid-request');
   }
+  if (
+    b.fingerprint !== undefined &&
+    b.fingerprint !== null &&
+    (typeof b.fingerprint !== 'string' || b.fingerprint.length > FINGERPRINT_MAX)
+  ) {
+    return fail(400, 'invalid-request');
+  }
   const checklist = Array.from(
     new Set((b.checklist || []).filter(v => typeof v === 'string' && v.length <= 64))
   );
@@ -210,6 +223,7 @@ const validateActionRequest = body => {
       checklist,
       reason: typeof b.reason === 'string' ? b.reason : null,
       note: cleanText(b.note),
+      fingerprint: typeof b.fingerprint === 'string' ? b.fingerprint : null,
     },
   };
 };
@@ -286,24 +300,27 @@ const loadTarget = (integrationSdk, userId) =>
       const permissionSet = permissionSetId
         ? included.get(`permissionSet/${permissionSetId}`)
         : null;
-      return integrationSdk.listings.query({ authorId: userId }).then(listingRes => {
-        const listing = pickSubmittedModelListing(listingRes?.data?.data);
-        const profile = user.attributes?.profile || {};
-        const isClient = profile.publicData?.userType === KIND_CLIENT;
-        const kind = listing
-          ? KIND_MODEL
-          : isClient && hasSubmittedBusinessDetails(user)
-          ? KIND_CLIENT
-          : null;
-        return {
-          user,
-          kind,
-          listing,
-          businessType: profile.protectedData?.business_type || null,
-          rights: getEffectiveRights(user, permissionSet),
-          stripeAccountId: listing ? getStripeAccountIdFor(user, included, listing) : null,
-        };
-      });
+      // Images included so the approve fingerprint sees the photos (finding 6).
+      return integrationSdk.listings
+        .query({ authorId: userId, include: ['images'] })
+        .then(listingRes => {
+          const listing = pickSubmittedModelListing(listingRes?.data?.data);
+          const profile = user.attributes?.profile || {};
+          const isClient = profile.publicData?.userType === KIND_CLIENT;
+          const kind = listing
+            ? KIND_MODEL
+            : isClient && hasSubmittedBusinessDetails(user)
+            ? KIND_CLIENT
+            : null;
+          return {
+            user,
+            kind,
+            listing,
+            businessType: profile.protectedData?.business_type || null,
+            rights: getEffectiveRights(user, permissionSet),
+            stripeAccountId: listing ? getStripeAccountIdFor(user, included, listing) : null,
+          };
+        });
     });
 
 // ================ The rules (pure) ================ //
@@ -377,6 +394,16 @@ const planAction = ({ request, access, target, caseStoreReady = true }) => {
     // already approved (which re-grants booking rights / re-runs going live).
     if (!isChecklistComplete(checklist, getRequiredChecklist(target.kind, target.businessType))) {
       return fail(400, 'checklist-incomplete');
+    }
+    // Finding 6, "approve what you saw": the fingerprint the review page was loaded with must
+    // match the profile as it is now, re-read immediately before writing. Missing = mismatch.
+    const current = computeReviewFingerprint({
+      kind: target.kind,
+      user,
+      listing: target.listing,
+    });
+    if (!request.fingerprint || request.fingerprint !== current) {
+      return fail(409, 'profile-changed');
     }
     if (decision === REVIEW_DECISION_APPROVED) {
       return { ok: true, already: true };

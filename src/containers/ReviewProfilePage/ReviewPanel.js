@@ -279,7 +279,13 @@ const ChecklistForm = props => {
                   className={css.blockButton}
                   inProgress={actionInProgress}
                   disabled={!ready || actionInProgress}
-                  onClick={() => onAction({ action: REVIEW_ACTION_APPROVE, checklist: ticked })}
+                  onClick={() =>
+                    onAction({
+                      action: REVIEW_ACTION_APPROVE,
+                      checklist: ticked,
+                      fingerprint: profile?.fingerprint,
+                    })
+                  }
                 >
                   <FormattedMessage id="ReviewPanel.rightsRetry" />
                 </SecondaryButton>
@@ -329,9 +335,11 @@ const ChecklistForm = props => {
               firstName={firstName}
               inProgress={actionInProgress}
               onConfirm={() =>
-                onAction({ action: REVIEW_ACTION_APPROVE, checklist: ticked }).finally(() =>
-                  setConfirmOpen(false)
-                )
+                onAction({
+                  action: REVIEW_ACTION_APPROVE,
+                  checklist: ticked,
+                  fingerprint: profile?.fingerprint,
+                }).finally(() => setConfirmOpen(false))
               }
             />
 
@@ -440,6 +448,7 @@ const DecidedSection = props => {
               <FormattedMessage id="ReviewPanel.rightsPending" values={{ name: firstName }} />
             </Notice>
             <ChecklistForm
+              key={profile?.fingerprint || 'rights'}
               profile={profile}
               firstName={firstName}
               onAction={onAction}
@@ -624,7 +633,13 @@ const ReviewPanel = props => {
       {actionState.held ? (
         <FlaggedSection profile={profile} firstName={firstName} />
       ) : actionState.waiting ? (
-        <ChecklistForm {...props} canFlag={actionState.canFlag} />
+        // Keyed by the content fingerprint: if the profile changed (and was re-read after a
+        // 409 profile-changed), the ticks start again, so nobody approves what they didn't see.
+        <ChecklistForm
+          key={profile?.fingerprint || 'checklist'}
+          {...props}
+          canFlag={actionState.canFlag}
+        />
       ) : (
         <DecidedSection {...props} actionState={actionState} />
       )}

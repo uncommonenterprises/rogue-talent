@@ -25,6 +25,7 @@
  * ⚠️ TEST MARKETPLACE ONLY (ndstealth1-test). Reads only.
  */
 
+const crypto = require('crypto');
 const {
   getReviewDecision,
   isReviewHeld,
@@ -116,6 +117,85 @@ const pickPrice = price =>
     ? { amount: price.amount, currency: price.currency }
     : null;
 
+// ================ "Approve what you saw" fingerprint (finding 6, spike 5.3 rule 2) ================ //
+
+const FINGERPRINT_VERSION = 'v1';
+
+// JSON with object keys sorted at every level, so the same content always gives the same text.
+const stableStringify = value => {
+  if (Array.isArray(value)) {
+    return `[${value.map(stableStringify).join(',')}]`;
+  }
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value)
+      .sort()
+      .filter(key => value[key] !== undefined)
+      .map(key => `${JSON.stringify(key)}:${stableStringify(value[key])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value === undefined ? null : value);
+};
+
+/**
+ * A fingerprint of the content a reviewer judges: for a model the profile as clients see it
+ * (title, description, price, public listing fields, the photos in order, display name, bio);
+ * for a client the person and business details. Computed on the server when the review page is
+ * loaded, and again immediately before an approve is written: if they differ, the profile changed
+ * after the reviewer opened it and the approve is refused (409 profile-changed). Status words
+ * (Stripe, identity, dates) are deliberately left out: they are not what the checklist judges.
+ * Not a secret; it only detects change.
+ *
+ * @param {Object} params
+ * @param {'model'|'client'} params.kind
+ * @param {Object} params.user - Integration API user
+ * @param {Object} [params.listing] - models: the model-profile listing (images relationship
+ *   needed, i.e. queried with include images)
+ * @returns {string}
+ */
+const computeReviewFingerprint = ({ kind, user, listing }) => {
+  const profile = user?.attributes?.profile || {};
+  const person = {
+    firstName: profile.firstName || null,
+    lastName: profile.lastName || null,
+    displayName: profile.displayName || null,
+  };
+  let content;
+  if (kind === 'model') {
+    const attrs = listing?.attributes || {};
+    content = {
+      ...person,
+      bio: profile.bio || null,
+      title: attrs.title || null,
+      description: attrs.description || null,
+      price: pickPrice(attrs.price),
+      publicData: pickListingPublicData(attrs.publicData),
+      images: (listing?.relationships?.images?.data || [])
+        .map(ref => ref?.id?.uuid)
+        .filter(Boolean),
+    };
+  } else {
+    const publicData = profile.publicData || {};
+    const protectedData = profile.protectedData || {};
+    const privateData = profile.privateData || {};
+    content = {
+      ...person,
+      businessType: protectedData.business_type || null,
+      companyName: publicData.company_name || null,
+      companyNumber: publicData.company_registration_number || null,
+      industry: publicData.industry || null,
+      website: publicData.client_website_url || null,
+      address: privateData.business_address || null,
+      declared18Plus: protectedData.ageConfirmed18Plus === true,
+    };
+  }
+  const text = stableStringify({ kind, userId: user?.id?.uuid || null, content });
+  const digest = crypto
+    .createHash('sha256')
+    .update(text, 'utf8')
+    .digest('base64url');
+  return `${FINGERPRINT_VERSION}.${digest}`;
+};
+
 const reviewStatus = user => {
   const decision = getReviewDecision(user);
   return { decision, waiting: decision === null };
@@ -145,6 +225,7 @@ const buildModelReviewPayload = ({ user, listing, images, stripeStatus, now }) =
   return {
     kind: 'model',
     userId: user?.id?.uuid,
+    fingerprint: computeReviewFingerprint({ kind: 'model', user, listing }),
     status: reviewStatus(user),
     submittedAt,
     submittedAtSource,
@@ -198,6 +279,7 @@ const buildClientReviewPayload = ({ user, permissionSet, now }) => {
   return {
     kind: 'client',
     userId: user?.id?.uuid,
+    fingerprint: computeReviewFingerprint({ kind: 'client', user }),
     status: reviewStatus(user),
     submittedAt,
     submittedAtSource,
@@ -412,6 +494,7 @@ const loadReviewProfile = ({
 
 module.exports = {
   IMAGE_VARIANTS,
+  computeReviewFingerprint,
   NOT_WAITING,
   isValidUserId,
   pickImage,

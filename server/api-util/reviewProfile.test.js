@@ -11,6 +11,7 @@ const {
   pickListingPublicData,
   isValidUserId,
   loadReviewProfile,
+  computeReviewFingerprint,
 } = require('./reviewProfile');
 
 const NOW = new Date('2026-11-04T15:00:00Z');
@@ -161,6 +162,7 @@ describe('buildClientReviewPayload', () => {
     expect(payload).toEqual({
       kind: 'client',
       userId: CLIENT_ID,
+      fingerprint: expect.stringMatching(/^v1\.[A-Za-z0-9_-]{43}$/),
       status: { decision: null, waiting: true },
       submittedAt: '2026-11-01T17:42:00.000Z',
       submittedAtSource: 'businessDetailsSubmittedAt',
@@ -185,6 +187,91 @@ describe('buildClientReviewPayload', () => {
       account: { createdAt: '2026-11-01T09:00:00.000Z', emailVerified: true },
     });
     expect(JSON.stringify(payload)).not.toMatch(FORBIDDEN);
+  });
+});
+
+describe('computeReviewFingerprint (finding 6, approve what you saw)', () => {
+  const user = (profile = {}) => ({
+    id: { uuid: MODEL_ID },
+    attributes: {
+      state: 'active',
+      profile: { firstName: 'Mia', lastName: 'C', displayName: 'Mia C', bio: 'Bio', ...profile },
+    },
+  });
+  const listing = (attrs = {}, imageIds = ['img-1', 'img-2']) => ({
+    id: { uuid: 'l1' },
+    attributes: {
+      title: 'Mia C',
+      description: 'Editorial model',
+      price: { amount: 38000, currency: 'GBP' },
+      publicData: { listingType: 'model-profile', height_cm: 175, hair: 'brown' },
+      ...attrs,
+    },
+    relationships: { images: { data: imageIds.map(id => ({ id: { uuid: id } })) } },
+  });
+  const print = (u, l) => computeReviewFingerprint({ kind: 'model', user: u, listing: l });
+
+  it('is stable for the same content, whatever the key order', () => {
+    const a = print(user(), listing());
+    const reordered = listing({
+      publicData: { hair: 'brown', height_cm: 175, listingType: 'model-profile' },
+    });
+    expect(print(user(), reordered)).toBe(a);
+    expect(a).toMatch(/^v1\.[A-Za-z0-9_-]{43}$/);
+  });
+
+  it('changes when anything the reviewer judges changes', () => {
+    const base = print(user(), listing());
+    [
+      print(user(), listing({ title: 'Mia Carter' })),
+      print(user(), listing({ description: 'Changed' })),
+      print(user(), listing({ price: { amount: 99000, currency: 'GBP' } })),
+      print(user(), listing({ publicData: { listingType: 'model-profile', height_cm: 160 } })),
+      print(user(), listing({}, ['img-2', 'img-1'])), // photos reordered
+      print(user(), listing({}, ['img-1', 'img-2', 'img-3'])), // a photo added
+      print(user(), listing({}, ['img-1', 'img-9'])), // a photo swapped
+      print(user({ bio: 'New bio' }), listing()),
+      print(user({ displayName: 'Mia X' }), listing()),
+    ].forEach(changed => expect(changed).not.toBe(base));
+  });
+
+  it('ignores what the checklist does not judge (status, the Stripe id stamp, other users)', () => {
+    const base = print(user(), listing());
+    const stamped = listing({
+      publicData: {
+        listingType: 'model-profile',
+        height_cm: 175,
+        hair: 'brown',
+        stripeAccountId: 'acct_1',
+      },
+      state: 'published',
+    });
+    expect(print(user(), stamped)).toBe(base);
+    const otherUser = user();
+    otherUser.id.uuid = CLIENT_ID;
+    expect(print(otherUser, listing())).not.toBe(base);
+  });
+
+  it('client: changes with the business details, not with identity status', () => {
+    const client = (pub = {}, meta = {}) => ({
+      id: { uuid: CLIENT_ID },
+      attributes: {
+        profile: {
+          firstName: 'Hannah',
+          publicData: { userType: 'client', company_name: 'Northlight Ltd', ...pub },
+          protectedData: { business_type: 'limited_company' },
+          privateData: { business_address: 'Leeds' },
+          metadata: meta,
+        },
+      },
+    });
+    const base = computeReviewFingerprint({ kind: 'client', user: client() });
+    expect(
+      computeReviewFingerprint({ kind: 'client', user: client({}, { identity_verified: true }) })
+    ).toBe(base);
+    expect(
+      computeReviewFingerprint({ kind: 'client', user: client({ company_name: 'Other Ltd' }) })
+    ).not.toBe(base);
   });
 });
 

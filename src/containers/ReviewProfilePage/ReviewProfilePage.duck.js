@@ -25,17 +25,20 @@ export const fetchProfile = userId => dispatch => {
 // Approve / decline / flag / reopen (stage 2) //
 //////////////////////////////////////////////
 // Sends only what the server trusts from the browser: the person's id, the action, the
-// checklist ticks, the reason and the note. Whatever the outcome, the person is then re-read so
-// the page shows what the server now holds (including someone else's decision on a 409).
+// checklist ticks, the reason, the note, and (approve) the fingerprint of the profile the
+// reviewer was shown, so the server can refuse an approve of content that changed since
+// (409 profile-changed). Whatever the outcome, the person is then re-read so the page shows what
+// the server now holds (including someone else's decision, or the changed profile, on a 409).
 export const submitReviewActionThunk = createAsyncThunk(
   'ReviewProfilePage/submitReviewAction',
-  ({ userId, action, checklist, reason, note }, { dispatch, rejectWithValue }) => {
+  ({ userId, action, checklist, reason, note, fingerprint }, { dispatch, rejectWithValue }) => {
     const body = {
       userId,
       action,
       ...(checklist ? { checklist } : {}),
       ...(reason ? { reason } : {}),
       ...(note ? { note } : {}),
+      ...(fingerprint ? { fingerprint } : {}),
     };
     return postReviewAction(body)
       .then(result => {

@@ -28,6 +28,7 @@ const {
   applyReviewAction,
 } = require('./reviewActions');
 const { openCase } = require('./reviewCaseStore');
+const { computeReviewFingerprint } = require('./reviewProfile');
 const log = require('../log');
 const { isReviewHeld } = require('./reviewDecision');
 const { lockedCount } = require('./userLock');
@@ -191,8 +192,27 @@ const makeDeps = (sdk, overrides = {}) => ({
   ...overrides,
 });
 
+// The fingerprint the review page would have been loaded with, from the fake's current state
+// (finding 6). Tests about the fingerprint itself pass one explicitly.
+const currentPrint = sdk =>
+  sdk.state.user
+    ? computeReviewFingerprint({
+        kind: sdk.state.listings.length ? 'model' : 'client',
+        user: sdk.state.user,
+        listing: sdk.state.listings[0],
+      })
+    : null;
+const withPrint = (sdk, body) =>
+  body && body.action === 'approve' && body.fingerprint === undefined
+    ? { ...body, fingerprint: currentPrint(sdk) }
+    : body;
 const run = (sdk, access, body, overrides) =>
-  applyReviewAction({ integrationSdk: sdk, access, body, deps: makeDeps(sdk, overrides) });
+  applyReviewAction({
+    integrationSdk: sdk,
+    access,
+    body: withPrint(sdk, body),
+    deps: makeDeps(sdk, overrides),
+  });
 
 const callNames = sdk =>
   sdk.calls.map(c =>
@@ -252,6 +272,7 @@ describe('validateActionRequest', () => {
         checklist: ['samePerson'],
         reason: null,
         note: '',
+        fingerprint: null,
       },
     });
   });
@@ -263,6 +284,8 @@ describe('validateActionRequest', () => {
       { userId: MODEL, action: 'approve', checklist: 'samePerson' },
       { userId: MODEL, action: 'decline', reason: 3 },
       { userId: MODEL, action: 'decline', note: {} },
+      { userId: MODEL, action: 'approve', fingerprint: 7 },
+      { userId: MODEL, action: 'approve', fingerprint: 'x'.repeat(129) },
       null,
     ].forEach(body =>
       expect(validateActionRequest(body)).toMatchObject({ ok: false, status: 400 })
@@ -298,6 +321,14 @@ const plan = (action, target, extra = {}, access = reviewer) =>
       checklist: [],
       reason: null,
       note: '',
+      fingerprint:
+        action === 'approve' && target?.user
+          ? computeReviewFingerprint({
+              kind: target.kind,
+              user: target.user,
+              listing: target.listing,
+            })
+          : null,
       ...extra,
     },
     access,
@@ -372,6 +403,44 @@ describe('planAction', () => {
       already: false,
     });
     expect(getRequiredChecklist('client', 'limited_company')).toEqual(CHECKLISTS.company);
+  });
+
+  it('approve needs the fingerprint the page was loaded with (finding 6)', () => {
+    const target = clientTarget({}, 'limited_company');
+    expect(plan('approve', target, { checklist: CHECKLISTS.company, fingerprint: null })).toEqual({
+      ok: false,
+      status: 409,
+      body: { error: 'profile-changed', status: 409 },
+    });
+    expect(
+      plan('approve', target, { checklist: CHECKLISTS.company, fingerprint: 'v1.stale' })
+    ).toMatchObject({ status: 409, body: { error: 'profile-changed' } });
+    expect(plan('approve', target, { checklist: CHECKLISTS.company })).toMatchObject({ ok: true });
+    // Also on a re-sent approve (switching booking rights on again).
+    expect(
+      plan('approve', clientTarget({ reviewDecision: 'approved' }, 'limited_company'), {
+        checklist: CHECKLISTS.company,
+        fingerprint: 'v1.stale',
+      })
+    ).toMatchObject({ status: 409, body: { error: 'profile-changed' } });
+  });
+
+  it('a model who swaps a photo after the page loaded cannot be approved; nothing is written', async () => {
+    const listing = {
+      ...modelListing(),
+      relationships: { images: { data: [{ id: { uuid: 'img-1' } }] } },
+    };
+    const sdk = makeSdk({ user: modelUser(), listings: [listing] });
+    const seen = currentPrint(sdk);
+    sdk.state.listings[0].relationships.images.data = [{ id: { uuid: 'img-2' } }];
+    const res = await run(sdk, reviewer, {
+      userId: MODEL,
+      action: 'approve',
+      checklist: CHECKLISTS.model,
+      fingerprint: seen,
+    });
+    expect(res).toEqual({ status: 409, body: { error: 'profile-changed', status: 409 } });
+    expect(sdk.users.updateProfile).not.toHaveBeenCalled();
   });
 
   it('approve refuses anyone whose ID check showed they are under 18, retries included (finding 4)', () => {
