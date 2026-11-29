@@ -9,9 +9,7 @@ Last updated: 29/11/2026 16:30 (CEO report session). Owed for the 30/11 report: 
 
 - **Near term:** a safe, honest public launch on roguetalent.co, then the first real booking (first GBP 1).
 - **Strategy (board, 29/11/2026):** models only; grow by rapid international expansion to become the leading global platform for booking models.
-- **Long term:** Neil's target is about GBP 10m a year within about three years of mid-2026, on a
-  business that does not need Neil to run it. The plan must be able to scale several times over,
-  not just reach "launched".
+- **Financial objective (board, 29/11/2026, replaces the GBP 10m revenue target):** free cash flow is the key metric. First milestone: **GBP 1m free cash flow a year**. Next level to be set once reached (most likely GBP 3m a year). Must not need Neil to run it.
 
 ## Where we are (29/11/2026)
 
@@ -76,6 +74,9 @@ Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the sol
 
 ## Board decisions
 
+- 29/11/2026: **financial objective** - free cash flow is the key metric; first milestone GBP 1m a year, next level probably GBP 3m (Neil: "I want to change the initial financial objective for the business - it is currently £10m in revenue but free cash flow is actually the most important metric and the initial milestone for this is £1m per year. Once we achieve that we can define the next level we are aiming for (mostly likely £3m free cash flow per year).").
+- 29/11/2026: **first clients** - LGDG brands, on standard terms (Neil: "Yes, LGDG brands will be the first clients.").
+
 - 29/11/2026: **strategy** - models only, dominate the space; growth = rapid international expansion to become the leading global platform for booking models. No whole-shoot expansion (Neil: "No. I want to stay models only and dominate that space. The plan for growth is to rapidly expand internationally and become the leading global platform for booking models.").
 
 - 29/11/2026: **launch shape** - invite-only London, public after 4-6 clean weeks (Neil: "Yes, invite-only").
@@ -111,7 +112,7 @@ Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the sol
 | B6 | Contract a part-time operations and safety reviewer before go-live | DECIDED 29/11/2026, Neil: "No. Either I will fulfil this role at launch or I might ask Felix (Lucy's brother) to fulfil this role" No contractor. At launch the reviewer/safety lead is Neil, or possibly Felix. CEO follow-ups: keep the review tool fast so the daily load is small (target under 15 minutes a day at launch volumes); write a one-page reviewer guide; whoever is chosen gets the reviewer role on live and a walk-through on test first. | 29/11/2026 |
 | B7 | Launch shape | DECIDED 29/11/2026, Neil: "Yes, invite-only" (card: invite-only London, public after 4-6 clean weeks). Hand-picked about 25 models and 10 clients; date depends on the solicitor (B4 not yet). | 29/11/2026 |
 | B8 | Path to GBP 10m | DECIDED 29/11/2026, Neil: "No. I want to stay models only and dominate that space. The plan for growth is to rapidly expand internationally and become the leading global platform for booking models." Whole-shoot expansion rejected. Strategy: models only, rapid international expansion, aim to be the leading global platform for booking models. CEO follow-ups: advisor review of the international plan (market order, per-country legal/tax/age rules, payments and currency limits on Sharetribe/Stripe); keep the build ready for more than one country and currency; drop whole-shoot items from the plan. | 29/11/2026 |
-| B9 | LGDG brands as first clients, on standard terms (intercompany flag) | Yes | 29/11/2026 |
+| B9 | LGDG brands as first clients | DECIDED 29/11/2026, Neil: "Yes, LGDG brands will be the first clients." Standard terms (full 15% fee, through the platform, no side deals); report LGDG bookings separately; intercompany: LGDG pays Uncommon Enterprises Ltd as an ordinary client. | 29/11/2026 |
 | B10 | Sharetribe plan | DONE 29/11/2026: Neil sent the Console Subscription page. Plan: Build (monthly), USD 39/month, next renewal 10/12/2026; already on the new pricing, so the 01/12 legacy deadline does not affect us. Live plan shows USD 259/month billed monthly (20% off yearly); the page also mentions a "Live Lite" tier to price later. CEO recommendation: stay on Build until about 3 weeks before go-live, then Live on monthly billing (board decides at the go-live decision). No annual credit commitment (67,758 of 1,000,000 credits used in November). | 29/11/2026 |
 | B11 | Standing approval for one templated outreach sequence (wording approved once) | Yes, once the wording is ready | 29/11/2026 |
 | B13 | Safety policy for flagged cases (R08): (1) no email on decline for suspected under-18 or coercion, standard email only for stolen photos; (2) after a no-email decline the person sees a neutral message, no reason, no resubmit, a contact route; (3) safety leads = Neil plus one deputy, alert if a case is open more than 24 hours; (5) clear a suspected under-18 only if Stripe identity is Verified or the lead records what they checked; (6) a flag after approval with live bookings: handled by hand, no automatic cancel or refund | Approve all five as the designer recommends | 29/11/2026 |
