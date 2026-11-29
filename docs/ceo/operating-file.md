@@ -3,7 +3,7 @@
 The company's working memory. **Every CEO session reads this first and updates it before it ends.**
 Rules for who decides what: `docs/governance.md`. Full decision history: `docs/team-decision-log.md`.
 
-Last updated: 29/11/2026 16:30 (CEO report session). Owed for the 30/11 report: the secret-rotation and repo-private script for Neil (B12).
+Last updated: 29/11/2026 16:30 (CEO report session). Owed for the 30/11 report: the secret-rotation and repo-private script for Neil (B12); put the B13 safety policy pack to Neil first (he chose 29/11: "Let's leave it for tomorrow."). Queued work from 29/11 board answers: replace "Rogue Talent Ltd" with Uncommon Enterprises Ltd in the briefs and draft legal texts; international expansion plan + free-cash-flow model, advisor-reviewed; reviewer guide and low-effort review tool.
 
 ## Objective
 
