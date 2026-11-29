@@ -36,7 +36,7 @@
 
 const crypto = require('crypto');
 
-const CASE_METADATA_KEY = 'reviewCase';
+const { REVIEW_CASE_METADATA_KEY: CASE_METADATA_KEY } = require('./reviewDecision');
 const CASE_FORMAT_PREFIX = 'rtc1';
 const KEY_ID_DEDICATED = 'k';
 const KEY_ID_DERIVED = 'i';

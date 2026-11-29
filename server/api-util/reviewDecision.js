@@ -42,6 +42,14 @@ const REJECTION_REASON_PRIVATE_DATA_KEY = 'rejectionReason';
 // the decision-email job cannot email them, even if a decision is set by hand in Console.
 const REVIEW_HOLD_METADATA_KEY = 'reviewHold';
 
+// The sealed case record of a flag (api-util/reviewCaseStore.js). Its presence ALSO counts as a
+// hold (Fable review 29/11/2026, finding 15), so a hold typed by hand in Console as the string
+// "true", or a hold removed by hand while the case record is still there, fails CLOSED.
+// Stage 2b (closing a case) must therefore move a closed record out of this key (or remove it)
+// AND write reviewDecision explicitly in the same write (finding 1; see
+// reviewActions.buildClearHoldMetadata).
+const REVIEW_CASE_METADATA_KEY = 'reviewCase';
+
 const USER_STATE_ACTIVE = 'active';
 
 /**
@@ -52,14 +60,22 @@ const isAccountStatusFlowEnabled = () =>
   process.env.REACT_APP_ACCOUNT_STATUS_FLOW_ENABLED === 'true';
 
 /**
- * Is a safety concern open on this person (metadata reviewHold === true)?
- * Anything other than exactly true is "no hold".
+ * Is a safety concern open on this person? FAILS CLOSED (finding 15): held when metadata
+ * `reviewHold` holds ANY value other than false/null (true, "true", "yes", 1 ...) OR any
+ * `reviewCase` record is present (readable or not). Only "no hold key, false or null, and no
+ * case record" is "not held".
  *
  * @param {Object} user - a user / currentUser resource
  * @returns {boolean}
  */
-const isReviewHeld = user =>
-  user?.attributes?.profile?.metadata?.[REVIEW_HOLD_METADATA_KEY] === true;
+const isReviewHeld = user => {
+  const metadata = user?.attributes?.profile?.metadata || {};
+  const hold = metadata[REVIEW_HOLD_METADATA_KEY];
+  const holdSet = hold !== undefined && hold !== null && hold !== false && hold !== 'false';
+  const caseRecord = metadata[REVIEW_CASE_METADATA_KEY];
+  const casePresent = caseRecord !== undefined && caseRecord !== null && caseRecord !== '';
+  return holdSet || casePresent;
+};
 
 /**
  * The review decision on a Sharetribe user resource (Marketplace or Integration API shape).
@@ -127,5 +143,6 @@ module.exports = {
   REVIEW_DECISION_EMAILED_METADATA_KEY,
   REJECTION_REASON_PRIVATE_DATA_KEY,
   REVIEW_HOLD_METADATA_KEY,
+  REVIEW_CASE_METADATA_KEY,
   USER_STATE_ACTIVE,
 };

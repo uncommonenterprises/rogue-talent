@@ -51,7 +51,8 @@ describe('the review hold (a flag) blocks everything that reads the decision', (
     expect(isReviewHeld(held)).toBe(true);
     expect(getReviewDecision(held)).toBeNull();
     expect(isUserGateAPassed(held, { flowEnabled: true })).toBe(false);
-    expect(isReviewHeld(user('u2', { reviewHold: 'true' }))).toBe(false);
+    // Finding 15: a hand-typed "true" string now fails closed (held).
+    expect(isReviewHeld(user('u2', { reviewHold: 'true' }))).toBe(true);
   });
 
   it('the decision-email job cannot email a flagged person', () => {

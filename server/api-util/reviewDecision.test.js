@@ -3,6 +3,7 @@
 const {
   isAccountStatusFlowEnabled,
   getReviewDecision,
+  isReviewHeld,
   isGateAPassed,
   isUserGateAPassed,
 } = require('./reviewDecision');
@@ -44,6 +45,36 @@ describe('getReviewDecision', () => {
       expect(getReviewDecision(user({ reviewDecision: value }))).toBe(null);
     });
     expect(getReviewDecision(undefined)).toBe(null);
+  });
+});
+
+describe('isReviewHeld (fails closed, finding 15)', () => {
+  const withMeta = metadata => ({
+    attributes: {
+      state: 'active',
+      profile: { metadata: { reviewDecision: 'approved', ...metadata } },
+    },
+  });
+  it('any hold value other than false/null counts as held, and hides the decision', () => {
+    [true, 'true', 'yes', 1, {}].forEach(reviewHold => {
+      expect(isReviewHeld(withMeta({ reviewHold }))).toBe(true);
+      expect(getReviewDecision(withMeta({ reviewHold }))).toBe(null);
+      expect(isUserGateAPassed(withMeta({ reviewHold }), { flowEnabled: true })).toBe(false);
+    });
+  });
+  it('any case record counts as held, even with the hold removed by hand', () => {
+    expect(isReviewHeld(withMeta({ reviewHold: false, reviewCase: 'rtc1.k.a.b.c' }))).toBe(true);
+    expect(isReviewHeld(withMeta({ reviewCase: 'not-even-a-record' }))).toBe(true);
+    expect(getReviewDecision(withMeta({ reviewCase: 'rtc1.k.a.b.c' }))).toBe(null);
+  });
+  it('no hold, false or null, and no case record is not held', () => {
+    [{}, { reviewHold: false }, { reviewHold: null, reviewCase: null }, { reviewCase: '' }].forEach(
+      metadata => {
+        expect(isReviewHeld(withMeta(metadata))).toBe(false);
+        expect(getReviewDecision(withMeta(metadata))).toBe('approved');
+      }
+    );
+    expect(isReviewHeld(undefined)).toBe(false);
   });
 });
 

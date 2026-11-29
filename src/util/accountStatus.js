@@ -21,6 +21,25 @@ export const REVIEW_DECISION_APPROVED = 'approved';
 export const REVIEW_DECISION_DECLINED = 'declined';
 // Review tool stage 2: neutral boolean set by the server while a safety concern is open.
 export const REVIEW_HOLD_METADATA_KEY = 'reviewHold';
+// The sealed case record of a flag. Its presence also counts as a hold.
+export const REVIEW_CASE_METADATA_KEY = 'reviewCase';
+
+/**
+ * Is a safety concern open on this account (any hold value other than false/null, or any case
+ * record)?
+ *
+ * @param {Object} currentUser - a user/currentUser API entity
+ * @returns {boolean}
+ */
+export const isReviewHeld = currentUser => {
+  // Fails closed (Fable review 29/11/2026, finding 15): any hold value other than false/null, or
+  // any case record at all, counts as held. Mirrors server/api-util/reviewDecision.js.
+  const metadata = currentUser?.attributes?.profile?.metadata || {};
+  const hold = metadata[REVIEW_HOLD_METADATA_KEY];
+  const holdSet = hold !== undefined && hold !== null && hold !== false && hold !== 'false';
+  const caseRecord = metadata[REVIEW_CASE_METADATA_KEY];
+  return holdSet || (caseRecord !== undefined && caseRecord !== null && caseRecord !== '');
+};
 
 /**
  * The operator's review decision for an account: 'approved', 'declined', or null (no decision
@@ -31,9 +50,9 @@ export const REVIEW_HOLD_METADATA_KEY = 'reviewHold';
  * @returns {'approved'|'declined'|null}
  */
 export const getReviewDecision = currentUser => {
-  // Review tool stage 2: while a safety concern is open (neutral metadata `reviewHold: true`)
-  // there is no decision, whatever is stored. Mirrors server/api-util/reviewDecision.js.
-  if (currentUser?.attributes?.profile?.metadata?.[REVIEW_HOLD_METADATA_KEY] === true) {
+  // Review tool stage 2: while a safety concern is open there is no decision, whatever is
+  // stored. Mirrors server/api-util/reviewDecision.js.
+  if (isReviewHeld(currentUser)) {
     return null;
   }
   const decision = currentUser?.attributes?.profile?.metadata?.[REVIEW_DECISION_METADATA_KEY];

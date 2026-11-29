@@ -12,6 +12,7 @@ import {
   isAccountStatusFlowEnabled,
   getReviewDecision,
   isReviewDeclined,
+  isReviewHeld,
   REVIEW_DECISION_METADATA_KEY,
   REVIEW_DECISION_APPROVED,
   REVIEW_DECISION_DECLINED,
@@ -136,6 +137,28 @@ describe('getReviewDecision / isReviewDeclined', () => {
       expect(getReviewDecision(user({ reviewDecision: value }))).toBe(null);
     });
     expect(getReviewDecision(undefined)).toBe(null);
+  });
+  it('a hold fails closed: any hold value but false/null, or any case record, means no decision', () => {
+    const withMeta = metadata => {
+      const u = user({ reviewDecision: 'approved' });
+      u.attributes.profile.metadata = { reviewDecision: 'approved', ...metadata };
+      return u;
+    };
+    [true, 'true', 'yes', 1, {}].forEach(reviewHold => {
+      expect(isReviewHeld(withMeta({ reviewHold }))).toBe(true);
+      expect(getReviewDecision(withMeta({ reviewHold }))).toBe(null);
+    });
+    expect(isReviewHeld(withMeta({ reviewHold: false, reviewCase: 'rtc1.k.x.y.z' }))).toBe(true);
+    expect(getReviewDecision(withMeta({ reviewCase: 'rtc1.k.x.y.z' }))).toBe(null);
+    [
+      {},
+      { reviewHold: false },
+      { reviewHold: null },
+      { reviewHold: 'false', reviewCase: '' },
+    ].forEach(metadata => {
+      expect(isReviewHeld(withMeta(metadata))).toBe(false);
+      expect(getReviewDecision(withMeta(metadata))).toBe('approved');
+    });
   });
   it('does not read the decision from anywhere but metadata', () => {
     const u = user();
