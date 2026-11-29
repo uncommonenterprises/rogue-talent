@@ -12,6 +12,10 @@
  *   2. No client holding initiateTransactions without an approved decision. Their right is set
  *      to DENY. (Enquiries are not privileged, so this permission is the only thing that stops
  *      an unapproved client starting one.)
+ *   3. (finding 9) No open safety case whose safety@ alert was never sent: for a held person
+ *      whose sealed case record has no alertSentAt, the alert is sent again (marked as delayed,
+ *      with the bookings in progress) and alertSentAt is recorded. A record the server cannot
+ *      open is counted (alertsUnreadable) and logged, never guessed at.
  *
  * Each candidate is RE-READ inside the same per-user lock the review actions use (userLock.js),
  * immediately before anything is changed, so the sweep never undoes an approval that landed
@@ -24,12 +28,16 @@
 const {
   isAccountStatusFlowEnabled,
   getReviewDecision,
+  isReviewHeld,
   isUserGateAPassed,
   REVIEW_DECISION_APPROVED,
 } = require('./reviewDecision');
-const { getIntegrationSdk, scanPages, indexIncluded } = require('./reviewQueue');
+const { getIntegrationSdk, scanPages, scanModelListings, indexIncluded } = require('./reviewQueue');
 const { reconcileModelListingVisibility } = require('./modelVisibility');
 const { withUserLock } = require('./userLock');
+const { readCase, buildAlertSentUpdate, CASE_STATUS_OPEN } = require('./reviewCaseStore');
+const { sendSafeguardingAlert, ALERT_REVIEW_FLAG } = require('./safeguardingAlert');
+const { listOpenTransactions } = require('./openTransactions');
 const log = require('../log');
 
 const MODEL_LISTING_TYPE = 'model-profile';
@@ -79,6 +87,10 @@ let sweepInProgress = false;
  * @param {boolean} [params.flowEnabled]
  * @param {Function} [params.reconcile] - reconcileModelListingVisibility (tests)
  * @param {Function} [params.lock] - withUserLock (tests)
+ * @param {Function} [params.sendAlert] - sendSafeguardingAlert (tests)
+ * @param {Function} [params.listOpenTx] - listOpenTransactions (tests)
+ * @param {Function} [params.now] - () => Date
+ * @param {Object} [params.env]
  * @returns {Promise<Object>}
  */
 const runInvariantSweep = ({
@@ -86,6 +98,10 @@ const runInvariantSweep = ({
   flowEnabled = isAccountStatusFlowEnabled(),
   reconcile = reconcileModelListingVisibility,
   lock = withUserLock,
+  sendAlert = sendSafeguardingAlert,
+  listOpenTx = listOpenTransactions,
+  now = () => new Date(),
+  env = process.env,
 } = {}) => {
   const summary = {
     configured: false,
@@ -95,7 +111,12 @@ const runInvariantSweep = ({
     clientsChecked: 0,
     rightsDenied: 0,
     rightsDenyFailed: 0,
+    alertsMissing: 0,
+    alertsResent: 0,
+    alertsResendFailed: 0,
+    alertsUnreadable: 0,
   };
+  const heldSeen = new Map(); // id -> user, for step 3
   if (!flowEnabled || !integrationSdk) {
     summary.reason = !flowEnabled ? 'account-status-flow-disabled' : 'not-configured';
     return Promise.resolve(summary);
@@ -156,6 +177,9 @@ const runInvariantSweep = ({
     }).then(scan => {
       const candidates = (scan.data || []).filter(user => {
         summary.clientsChecked += 1;
+        if (isReviewHeld(user)) {
+          heldSeen.set(getId(user), user);
+        }
         return clientHasRightsWithoutApproval(user);
       });
       return candidates.reduce(
@@ -182,7 +206,81 @@ const runInvariantSweep = ({
       );
     });
 
-  // Each part runs even if the other failed.
+  // 3. Open safety cases whose alert never went (finding 9). Held clients come from step 2's
+  // scan; held models from the model-profile listings (a held model's profile is hidden, so it
+  // is not among the published ones).
+  const resendOne = userId =>
+    lock(userId, () =>
+      showUser(integrationSdk, userId).then(fresh => {
+        if (!fresh || !isReviewHeld(fresh)) {
+          return null;
+        }
+        const { readable, record } = readCase(fresh, env);
+        if (!readable) {
+          summary.alertsUnreadable += 1;
+          log.error(
+            new Error('[SAFETY] A held case record cannot be opened; its alert cannot be checked'),
+            'review-invariant-case-unreadable'
+          );
+          return null;
+        }
+        if (!record || record.status !== CASE_STATUS_OPEN || record.alertSentAt) {
+          return null;
+        }
+        summary.alertsMissing += 1;
+        return listOpenTx({ integrationSdk, userId })
+          .then(openTransactions =>
+            sendAlert({
+              kind: ALERT_REVIEW_FLAG,
+              userId,
+              userType: record.userType,
+              category: record.category,
+              note: record.note,
+              flaggedBy: record.flaggedBy,
+              caseId: record.caseId,
+              openTransactions,
+              isRetry: true,
+            })
+          )
+          .then(sent => {
+            if (!sent) {
+              summary.alertsResendFailed += 1;
+              return null;
+            }
+            summary.alertsResent += 1;
+            return integrationSdk.users
+              .updateProfile(
+                buildAlertSentUpdate({ userId, record, sentAt: now().toISOString(), env })
+              )
+              .catch(err => log.error(err, 'review-invariant-alert-stamp-failed'));
+          });
+      })
+    ).catch(err => {
+      summary.alertsResendFailed += 1;
+      log.error(err, 'review-invariant-alert-failed');
+    });
+
+  const resendMissingAlerts = () =>
+    scanModelListings(integrationSdk)
+      .then(scan => {
+        (scan.included || []).forEach(r => {
+          if (r?.type === 'user' && isReviewHeld(r)) {
+            heldSeen.set(getId(r), r);
+          }
+        });
+      })
+      .catch(err => {
+        summary.modelScanFailed = true;
+        log.error(err, 'review-invariant-model-scan-failed');
+      })
+      .then(() =>
+        [...heldSeen.keys()].reduce(
+          (chain, userId) => chain.then(() => resendOne(userId)),
+          Promise.resolve()
+        )
+      );
+
+  // Each part runs even if another failed.
   return closeUnapprovedListings()
     .catch(err => {
       summary.listingsScanFailed = true;
@@ -192,6 +290,10 @@ const runInvariantSweep = ({
     .catch(err => {
       summary.clientsScanFailed = true;
       log.error(err, 'review-invariant-client-scan-failed');
+    })
+    .then(() => resendMissingAlerts())
+    .catch(err => {
+      log.error(err, 'review-invariant-alert-step-failed');
     })
     .then(() => {
       log.info('Review invariant sweep finished', 'review-invariant-sweep', summary);

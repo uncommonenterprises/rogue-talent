@@ -1859,6 +1859,7 @@
   "ReviewPanel.age18FromId": "18+ from ID check",
   "ReviewPanel.age18No": "Not yet",
   "ReviewPanel.age18Yes": "Confirmed",
+  "ReviewPanel.alertNotSent": "The safety alert for this concern has NOT been sent yet. It's retried every 10 minutes. If this message stays, email safety@roguetalent.co with a link to this page.",
   "ReviewPanel.approveClient": "Approve client",
   "ReviewPanel.approveModel": "Approve profile",
   "ReviewPanel.bank": "Bank",

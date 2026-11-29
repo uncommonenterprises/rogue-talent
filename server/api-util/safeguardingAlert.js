@@ -145,6 +145,7 @@ const buildBody = ({ kind, userId, userType, source }) => {
  * @param {string} [args.flaggedBy] - review-flag only: reviewer user id
  * @param {string} [args.caseId] - review-flag only
  * @param {Object} [args.openTransactions] - review-flag only: listOpenTransactions result
+ * @param {boolean} [args.isRetry] - review-flag only: re-sent by the cron (finding 9)
  * @returns {Promise<boolean>}
  */
 const sendSafeguardingAlert = ({
@@ -157,11 +158,14 @@ const sendSafeguardingAlert = ({
   flaggedBy,
   caseId,
   openTransactions,
+  isRetry = false,
 } = {}) => {
   if (kind === ALERT_REVIEW_FLAG) {
     return sendMail({
       to: SAFETY_ALERT_EMAIL,
-      subject: `[Safeguarding] Safety concern flagged at review (${userType || 'user'})`,
+      subject: `[Safeguarding] Safety concern flagged at review (${userType || 'user'})${
+        isRetry ? ' - delayed alert' : ''
+      }`,
       textBody: buildReviewFlagBody({
         userId,
         userType,

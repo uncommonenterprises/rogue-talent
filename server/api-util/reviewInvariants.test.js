@@ -4,6 +4,7 @@ jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() 
 jest.mock('sharetribe-flex-integration-sdk', () => ({ createInstance: () => ({}) }));
 
 const log = require('../log');
+const { sealCase, buildOpenCaseRecord, openCase } = require('./reviewCaseStore');
 const {
   runInvariantSweep,
   clientHasRightsWithoutApproval,
@@ -60,6 +61,10 @@ const makeSdk = ({ people = [], listings = [], failDeny = false } = {}) => {
           ? Promise.resolve({ data: { data: byId.get(id) } })
           : Promise.reject({ status: 404 })
       ),
+      updateProfile: jest.fn(({ id, metadata }) => {
+        Object.assign(byId.get(id).attributes.profile.metadata, metadata);
+        return Promise.resolve({});
+      }),
       updatePermissions: jest.fn(({ id, initiateTransactions }) => {
         if (failDeny) {
           return Promise.reject({ status: 500 });
@@ -230,5 +235,104 @@ describe('runInvariantSweep', () => {
       reason: 'not-configured',
     });
     expect(sdk.listings.query).not.toHaveBeenCalled();
+  });
+});
+
+describe('runInvariantSweep: safety alerts that never went (finding 9)', () => {
+  const ENV = { SHARETRIBE_INTEGRATION_CLIENT_SECRET: 'integration-secret-for-tests' };
+  const NOW = new Date('2026-11-29T18:00:00.000Z');
+  const sealedFor = (userId, userType, extra = {}) =>
+    sealCase(
+      {
+        ...buildOpenCaseRecord({
+          userId,
+          userType,
+          category: 'under-18',
+          note: 'Looks young.',
+          flaggedBy: 'r-1',
+          flaggedAt: '2026-11-29T17:00:00.000Z',
+          decisionBefore: null,
+          newId: () => `case-${userId}`,
+        }),
+        ...extra,
+      },
+      userId,
+      ENV
+    );
+  const heldClient = (id, extra) =>
+    person(id, { metadata: { reviewHold: true, reviewCase: sealedFor(id, 'client', extra) } });
+  const run = (sdk, overrides = {}) =>
+    runInvariantSweep({
+      integrationSdk: sdk,
+      flowEnabled: true,
+      reconcile: okReconcile(),
+      env: ENV,
+      now: () => NOW,
+      sendAlert: jest.fn(() => Promise.resolve(true)),
+      listOpenTx: jest.fn(() => Promise.resolve({ ok: true, items: [], truncated: false })),
+      ...overrides,
+    });
+
+  it('re-sends the alert for an open case without alertSentAt, then records it', async () => {
+    const sdk = makeSdk({ people: [heldClient('c-held')] });
+    const sendAlert = jest.fn(() => Promise.resolve(true));
+    const openTransactions = { ok: true, items: [{ state: 'inquiry' }], truncated: false };
+    const listOpenTx = jest.fn(() => Promise.resolve(openTransactions));
+    const summary = await run(sdk, { sendAlert, listOpenTx });
+    expect(sendAlert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'review-flag',
+        userId: 'c-held',
+        userType: 'client',
+        category: 'under-18',
+        note: 'Looks young.',
+        caseId: 'case-c-held',
+        openTransactions,
+        isRetry: true,
+      })
+    );
+    expect(summary).toMatchObject({ alertsMissing: 1, alertsResent: 1, alertsResendFailed: 0 });
+    const stored = sdk.byId.get('c-held').attributes.profile.metadata.reviewCase;
+    expect(openCase(stored, 'c-held', ENV)).toMatchObject({
+      caseId: 'case-c-held',
+      alertSentAt: NOW.toISOString(),
+    });
+    // Next run: nothing more to send.
+    sendAlert.mockClear();
+    await run(sdk, { sendAlert });
+    expect(sendAlert).not.toHaveBeenCalled();
+  });
+
+  it('finds held models through the model profiles (their profile is hidden)', async () => {
+    const model = person('m-held', {
+      userType: 'model',
+      metadata: { reviewHold: true, reviewCase: sealedFor('m-held', 'model') },
+    });
+    const sdk = makeSdk({ people: [model] });
+    const sendAlert = jest.fn(() => Promise.resolve(true));
+    await run(sdk, { sendAlert });
+    expect(sendAlert).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'm-held', userType: 'model' })
+    );
+  });
+
+  it('leaves alone a case already alerted, and counts one it cannot open', async () => {
+    const sdk = makeSdk({
+      people: [
+        heldClient('c-done', { alertSentAt: '2026-11-29T17:00:05.000Z' }),
+        person('c-unreadable', { metadata: { reviewHold: true, reviewCase: 'rtc1.k.a.b.c' } }),
+      ],
+    });
+    const sendAlert = jest.fn(() => Promise.resolve(true));
+    const summary = await run(sdk, { sendAlert });
+    expect(sendAlert).not.toHaveBeenCalled();
+    expect(summary).toMatchObject({ alertsMissing: 0, alertsUnreadable: 1 });
+  });
+
+  it('a send that fails again is counted and NOT recorded (tried again next run)', async () => {
+    const sdk = makeSdk({ people: [heldClient('c-held')] });
+    const summary = await run(sdk, { sendAlert: jest.fn(() => Promise.resolve(false)) });
+    expect(summary).toMatchObject({ alertsMissing: 1, alertsResent: 0, alertsResendFailed: 1 });
+    expect(sdk.users.updateProfile).not.toHaveBeenCalled();
   });
 });

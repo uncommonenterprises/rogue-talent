@@ -948,6 +948,7 @@ module.exports = {
   buildClientRow,
   sortQueue,
   scanPages,
+  scanModelListings,
   buildQueue,
   getQueue,
   resetQueueCache,

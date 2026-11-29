@@ -42,6 +42,7 @@ describe('reviewCaseStore', () => {
       flaggedBy: 'reviewer-1',
       flaggedAt: '2026-11-29T10:00:00.000Z',
       decisionBefore: null,
+      alertSentAt: null,
       entries: [],
       outcome: null,
       closedBy: null,

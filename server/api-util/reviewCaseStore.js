@@ -246,10 +246,25 @@ const buildOpenCaseRecord = ({
   flaggedBy,
   flaggedAt,
   decisionBefore: decisionBefore || null,
+  // When the safety@ alert was accepted for sending (finding 9). Null until then; the
+  // 10-minute cron re-sends the alert for open cases where it is still null.
+  alertSentAt: null,
   entries: [],
   outcome: null,
   closedBy: null,
   closedAt: null,
+});
+
+/**
+ * The metadata write that records the safety@ alert as sent: the same record, re-sealed with
+ * alertSentAt (finding 9). Only the case key is written.
+ *
+ * @param {Object} params - { userId, record, sentAt, env }
+ * @returns {Object} users.updateProfile params
+ */
+const buildAlertSentUpdate = ({ userId, record, sentAt, env = process.env }) => ({
+  id: userId,
+  metadata: { [CASE_METADATA_KEY]: sealCase({ ...record, alertSentAt: sentAt }, userId, env) },
 });
 
 /**
@@ -279,5 +294,6 @@ module.exports = {
   sealCase,
   openCase,
   buildOpenCaseRecord,
+  buildAlertSentUpdate,
   readCase,
 };

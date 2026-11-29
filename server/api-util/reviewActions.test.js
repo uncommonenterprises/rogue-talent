@@ -960,7 +960,14 @@ describe('applyReviewAction', () => {
       'listings.query',
       'reconcile:false',
       'alert',
+      'updateProfile:payload', // finding 9: alertSentAt recorded in the sealed case
     ]);
+    const stamp = sdk.calls.filter(c => c[0] === 'updateProfile')[1][1];
+    expect(Object.keys(stamp.metadata)).toEqual(['reviewCase']);
+    expect(openCase(stamp.metadata.reviewCase, MODEL, ENV)).toMatchObject({
+      caseId: 'case-1',
+      alertSentAt: NOW_ISO,
+    });
     const written = sdk.calls.find(c => c[0] === 'updateProfile')[1];
     expect(Object.keys(written.metadata).sort()).toEqual([
       'reviewCase',
@@ -1019,7 +1026,7 @@ describe('applyReviewAction', () => {
     expect(sdk.users.updatePermissions).not.toHaveBeenCalled();
   });
 
-  it('flag: an alert failure is reported (the flag itself stands)', async () => {
+  it('flag: an alert failure is reported (the flag itself stands); no alertSentAt is recorded', async () => {
     const sdk = makeSdk({ user: clientUser() });
     const res = await run(
       sdk,
@@ -1029,6 +1036,27 @@ describe('applyReviewAction', () => {
     );
     expect(res.body).toMatchObject({ ok: true, alertSent: false });
     expect(sdk.users.updateProfile).toHaveBeenCalledTimes(1);
+    const stored = sdk.state.user.attributes.profile.metadata.reviewCase;
+    expect(openCase(stored, CLIENT, ENV).alertSentAt).toBeNull();
+  });
+
+  it('flag: if recording alertSentAt fails, the flag still stands (the cron re-sends)', async () => {
+    const sdk = makeSdk({ user: clientUser() });
+    const original = sdk.users.updateProfile.getMockImplementation();
+    let writes = 0;
+    sdk.users.updateProfile.mockImplementation(params => {
+      writes += 1;
+      return writes === 2 ? Promise.reject({ status: 500 }) : original(params);
+    });
+    const res = await run(sdk, reviewer, {
+      userId: CLIENT,
+      action: 'flag',
+      reason: 'other',
+      note: 'Odd.',
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ alertSent: true });
+    expect(isReviewHeld(sdk.state.user)).toBe(true);
   });
 
   it('flag re-sent on an open flag: no second write and no second alert', async () => {

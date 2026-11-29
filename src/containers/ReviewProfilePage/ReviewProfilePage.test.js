@@ -263,6 +263,19 @@ describe('ReviewProfilePage', () => {
     expect(screen.queryByText(/cannot be approved or booked/)).toBeNull();
   });
 
+  it('flagged: a red banner while the safety alert has not been sent (finding 9)', () => {
+    const hold = { readable: true, category: 'other', note: 'n', flaggedByName: 'Sam Okafor' };
+    const { unmount } = renderPage({
+      profile: { ...clientProfile(), review: { held: true, hold: { ...hold, alertSent: false } } },
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('has NOT been sent yet');
+    unmount();
+    renderPage({
+      profile: { ...clientProfile(), review: { held: true, hold: { ...hold, alertSent: true } } },
+    });
+    expect(screen.queryByText(/has NOT been sent yet/)).toBeNull();
+  });
+
   it('flagged: says when bookings in progress could not be checked', () => {
     renderPage({
       profile: {

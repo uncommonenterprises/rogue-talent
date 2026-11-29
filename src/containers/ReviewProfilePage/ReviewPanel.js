@@ -563,6 +563,12 @@ const FlaggedSection = ({ profile, firstName }) => {
   const hold = profile?.review?.hold || {};
   return (
     <div className={css.sec}>
+      {hold.readable && hold.alertSent === false ? (
+        // Finding 9: the safety@ alert has not gone yet (the cron retries every 10 minutes).
+        <Notice variant="error" role="alert">
+          <FormattedMessage id="ReviewPanel.alertNotSent" />
+        </Notice>
+      ) : null}
       {hold.readable ? (
         <dl className={css.kv}>
           <div>

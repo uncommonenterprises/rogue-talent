@@ -65,6 +65,7 @@ const {
   isCaseStoreConfigured,
   sealCase,
   buildOpenCaseRecord,
+  buildAlertSentUpdate,
 } = require('./reviewCaseStore');
 const { reconcileModelListingVisibility, computeModelVerified } = require('./modelVisibility');
 const { getStripeAccountFlags } = require('./stripeConnectStatus');
@@ -919,13 +920,27 @@ const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
               )
               .then(alertSent => {
                 if (!alertSent) {
+                  // Finding 9: the record has no alertSentAt, so the 10-minute cron re-sends it,
+                  // and the review panel shows a red banner until then.
                   log.error(
                     new Error('[SAFETY] Review flag recorded but the safety@ alert was not sent'),
                     'review-flag-alert-not-sent',
                     { ...ctx, caseId: record.caseId }
                   );
+                  return done({ already, alertSent: false });
                 }
-                return done({ already, alertSent: alertSent === true });
+                // Record it in the sealed case. If this write fails, the cron re-sends (a
+                // duplicate alert is better than none).
+                return writeProfile(
+                  buildAlertSentUpdate({ userId, record, sentAt: now().toISOString(), env })
+                )
+                  .catch(err => {
+                    log.error(err, 'review-flag-alert-stamp-failed', {
+                      ...ctx,
+                      caseId: record.caseId,
+                    });
+                  })
+                  .then(() => done({ already, alertSent: true }));
               }),
           mainWriteFailed
         );

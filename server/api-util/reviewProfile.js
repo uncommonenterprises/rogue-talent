@@ -349,6 +349,8 @@ const buildReviewFacts = (user, { transactionRights, env = process.env } = {}) =
             note: record.note || null,
             flaggedAt: validDateIso(record.flaggedAt),
             flaggedById: record.flaggedBy || null,
+            // Finding 9: false = the safety@ alert has not gone yet (red banner; cron retries).
+            alertSent: !!validDateIso(record.alertSentAt),
           }
         : { readable: false };
     return facts;

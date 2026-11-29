@@ -357,6 +357,25 @@ describe('review page facts', () => {
     });
   });
 
+  it('a held person: whether the safety alert has gone yet (finding 9)', () => {
+    const record = buildOpenCaseRecord({
+      userId: 'h2',
+      userType: 'client',
+      category: 'other',
+      note: 'n',
+      flaggedBy: 'r1',
+      flaggedAt: '2026-11-29T11:00:00.000Z',
+      decisionBefore: null,
+    });
+    const notSent = user('h2', { reviewHold: true, reviewCase: sealCase(record, 'h2', ENV) });
+    expect(buildReviewFacts(notSent, { env: ENV }).hold).toMatchObject({ alertSent: false });
+    const sent = user('h2', {
+      reviewHold: true,
+      reviewCase: sealCase({ ...record, alertSentAt: '2026-11-29T11:00:02.000Z' }, 'h2', ENV),
+    });
+    expect(buildReviewFacts(sent, { env: ENV }).hold).toMatchObject({ alertSent: true });
+  });
+
   it('a held person whose record cannot be opened is shown as unreadable, still held', () => {
     const facts = buildReviewFacts(user('h1', { reviewHold: true, reviewCase: 'rtc1.i.a.b.c' }), {
       env: ENV,
