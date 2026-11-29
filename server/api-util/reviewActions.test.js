@@ -749,6 +749,19 @@ describe('applyReviewAction', () => {
     );
   });
 
+  it('flag with a REVIEW_CASE_KEY under 32 characters is refused (503) and writes nothing (finding 8)', async () => {
+    const sdk = makeSdk({ user: modelUser(), listings: [modelListing()] });
+    const res = await run(
+      sdk,
+      reviewer,
+      { userId: MODEL, action: 'flag', reason: 'other', note: 'Concern.' },
+      { env: { ...ENV, REVIEW_CASE_KEY: 'too-short-key' } }
+    );
+    expect(res).toMatchObject({ status: 503, body: { error: 'not-configured' } });
+    expect(sdk.users.updateProfile).not.toHaveBeenCalled();
+    expect(sdk.users.updatePermissions).not.toHaveBeenCalled();
+  });
+
   it('flag: an alert failure is reported (the flag itself stands)', async () => {
     const sdk = makeSdk({ user: clientUser() });
     const res = await run(

@@ -21,9 +21,10 @@
  * remove or change it, and GCM detects any tampering (an altered record will not open). The user
  * id is bound into the seal, so a record cannot be copied onto another account.
  *
- * KEY: REVIEW_CASE_KEY (Railway / gitignored .env only; any long random string) when set. Until
- * Neil sets it, the key is derived from SHARETRIBE_INTEGRATION_CLIENT_SECRET, which the tool needs
- * anyway, and records say which key sealed them. If that secret is ever rotated, records sealed
+ * KEY: REVIEW_CASE_KEY (Railway / gitignored .env only; a random string of at least 32
+ * characters; see KEY RULES below for the minimum and REVIEW_CASE_KEY_PREVIOUS). Until Neil sets
+ * it, the key is derived from SHARETRIBE_INTEGRATION_CLIENT_SECRET, which the tool needs anyway
+ * (with a warning in the log), and records say which key sealed them. If that secret is ever rotated, records sealed
  * with the derived key no longer open (the review page then says the details are unavailable
  * and points to the safety@ email, which carries the same details). The hold itself keeps
  * working either way, because it is the plain boolean, not the sealed record.
@@ -35,6 +36,7 @@
  */
 
 const crypto = require('crypto');
+const log = require('../log');
 
 const { REVIEW_CASE_METADATA_KEY: CASE_METADATA_KEY } = require('./reviewDecision');
 const CASE_FORMAT_PREFIX = 'rtc1';
@@ -49,32 +51,98 @@ const CASE_STATUS_OPEN = 'open';
 const b64url = buf => Buffer.from(buf).toString('base64url');
 const fromB64url = str => Buffer.from(str, 'base64url');
 
-const deriveKey = ikm =>
-  Buffer.from(crypto.hkdfSync('sha256', Buffer.from(ikm, 'utf8'), HKDF_SALT, HKDF_INFO, 32));
+// KEY RULES (Fable review 29/11/2026, finding 8):
+//   - REVIEW_CASE_KEY must be at least 32 characters. A shorter one is REFUSED (fail closed):
+//     nothing new is sealed or signed with it and nothing sealed under kid "k" opens with it, so
+//     flags and declines answer 503 not-configured until it is fixed. Never silently weaker.
+//   - REVIEW_CASE_KEY_PREVIOUS (same rule) opens records sealed before a rotation. To rotate:
+//     move the old value to _PREVIOUS, set a new REVIEW_CASE_KEY. New records use the new key.
+//   - Without REVIEW_CASE_KEY the key is still derived from SHARETRIBE_INTEGRATION_CLIENT_SECRET
+//     (kept for the test site) with a warning in the log. Set REVIEW_CASE_KEY before real users
+//     and before the B12 secret rotation, or every derived record stops opening.
+const MIN_KEY_LENGTH = 32;
+
+const KEY_STATUS_DEDICATED = 'dedicated';
+const KEY_STATUS_TOO_SHORT = 'too-short';
+const KEY_STATUS_DERIVED = 'derived';
+const KEY_STATUS_NONE = 'none';
+
+const strongEnough = value => typeof value === 'string' && value.length >= MIN_KEY_LENGTH;
+
+const deriveKey = (ikm, info = HKDF_INFO) =>
+  Buffer.from(crypto.hkdfSync('sha256', Buffer.from(ikm, 'utf8'), HKDF_SALT, info, 32));
 
 /**
- * The key to seal NEW records with: the dedicated key when set, else the derived one.
+ * Which key would seal a new record right now.
  * @param {Object} [env]
- * @returns {{kid: string, key: Buffer}|null} null when no secret is available
+ * @returns {'dedicated'|'too-short'|'derived'|'none'}
  */
-const getSealingKey = (env = process.env) => {
-  if (env.REVIEW_CASE_KEY) {
-    return { kid: KEY_ID_DEDICATED, key: deriveKey(env.REVIEW_CASE_KEY) };
+const getCaseKeyStatus = (env = process.env) => {
+  const dedicated = env.REVIEW_CASE_KEY;
+  if (typeof dedicated === 'string' && dedicated.length > 0) {
+    return strongEnough(dedicated) ? KEY_STATUS_DEDICATED : KEY_STATUS_TOO_SHORT;
   }
-  if (env.SHARETRIBE_INTEGRATION_CLIENT_SECRET) {
-    return { kid: KEY_ID_DERIVED, key: deriveKey(env.SHARETRIBE_INTEGRATION_CLIENT_SECRET) };
+  return env.SHARETRIBE_INTEGRATION_CLIENT_SECRET ? KEY_STATUS_DERIVED : KEY_STATUS_NONE;
+};
+
+// Each warning once per process, so the log is not flooded on every request.
+const warned = new Set();
+const warnOnce = (code, message) => {
+  if (!warned.has(code)) {
+    warned.add(code);
+    log.warn(message, code);
+  }
+};
+
+/**
+ * The key to seal (or sign) NEW data with. `info` separates uses of the same secret (HKDF), so
+ * the case-record key and the decline-note key are different keys.
+ * @param {Object} [env]
+ * @param {string} [info]
+ * @returns {{kid: string, key: Buffer}|null} null = refused or no secret (fail closed)
+ */
+const getSealingKey = (env = process.env, info = HKDF_INFO) => {
+  const status = getCaseKeyStatus(env);
+  if (status === KEY_STATUS_DEDICATED) {
+    return { kid: KEY_ID_DEDICATED, key: deriveKey(env.REVIEW_CASE_KEY, info) };
+  }
+  if (status === KEY_STATUS_TOO_SHORT) {
+    warnOnce(
+      'review-case-key-too-short',
+      `REVIEW_CASE_KEY is shorter than ${MIN_KEY_LENGTH} characters, so it is refused: flags and declines are switched off until it is replaced with a long random value.`
+    );
+    return null;
+  }
+  if (status === KEY_STATUS_DERIVED) {
+    warnOnce(
+      'review-case-key-fallback',
+      'REVIEW_CASE_KEY is not set, so the review case key is derived from the Integration secret. Fine on test; set REVIEW_CASE_KEY before real users or any Integration secret rotation.'
+    );
+    return {
+      kid: KEY_ID_DERIVED,
+      key: deriveKey(env.SHARETRIBE_INTEGRATION_CLIENT_SECRET, info),
+    };
   }
   return null;
 };
 
-const getKeyById = (kid, env = process.env) => {
-  if (kid === KEY_ID_DEDICATED && env.REVIEW_CASE_KEY) {
-    return deriveKey(env.REVIEW_CASE_KEY);
+/**
+ * Every key that may open data stamped with this key id, newest first.
+ * @param {string} kid
+ * @param {Object} [env]
+ * @param {string} [info]
+ * @returns {Array<Buffer>}
+ */
+const getOpeningKeys = (kid, env = process.env, info = HKDF_INFO) => {
+  if (kid === KEY_ID_DEDICATED) {
+    return [env.REVIEW_CASE_KEY, env.REVIEW_CASE_KEY_PREVIOUS]
+      .filter(strongEnough)
+      .map(k => deriveKey(k, info));
   }
   if (kid === KEY_ID_DERIVED && env.SHARETRIBE_INTEGRATION_CLIENT_SECRET) {
-    return deriveKey(env.SHARETRIBE_INTEGRATION_CLIENT_SECRET);
+    return [deriveKey(env.SHARETRIBE_INTEGRATION_CLIENT_SECRET, info)];
   }
-  return null;
+  return [];
 };
 
 const aadFor = userId => Buffer.from(`rogue-talent-review-case:${userId}`, 'utf8');
@@ -129,20 +197,20 @@ const openCase = (sealed, userId, env = process.env) => {
     return null;
   }
   const [, kid, ivPart, tagPart, ctPart] = parts;
-  const key = getKeyById(kid, env);
-  if (!key) {
-    return null;
-  }
-  try {
-    const decipher = crypto.createDecipheriv('aes-256-gcm', key, fromB64url(ivPart));
-    decipher.setAAD(aadFor(userId));
-    decipher.setAuthTag(fromB64url(tagPart));
-    const plain = Buffer.concat([decipher.update(fromB64url(ctPart)), decipher.final()]);
-    const record = JSON.parse(plain.toString('utf8'));
-    return record && typeof record === 'object' ? record : null;
-  } catch (e) {
-    return null;
-  }
+  const tryKey = key => {
+    try {
+      const decipher = crypto.createDecipheriv('aes-256-gcm', key, fromB64url(ivPart));
+      decipher.setAAD(aadFor(userId));
+      decipher.setAuthTag(fromB64url(tagPart));
+      const plain = Buffer.concat([decipher.update(fromB64url(ctPart)), decipher.final()]);
+      const record = JSON.parse(plain.toString('utf8'));
+      return record && typeof record === 'object' ? record : null;
+    } catch (e) {
+      return null;
+    }
+  };
+  // The current key first, then the previous one (GCM rejects the wrong key, so this is safe).
+  return getOpeningKeys(kid, env).reduce((found, key) => found || tryKey(key), null);
 };
 
 /**
@@ -203,6 +271,10 @@ const readCase = (user, env = process.env) => {
 module.exports = {
   CASE_METADATA_KEY,
   CASE_STATUS_OPEN,
+  MIN_KEY_LENGTH,
+  getCaseKeyStatus,
+  getSealingKey,
+  getOpeningKeys,
   isCaseStoreConfigured,
   sealCase,
   openCase,
