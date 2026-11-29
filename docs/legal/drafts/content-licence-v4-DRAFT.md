@@ -2,9 +2,9 @@
 
 **Status:** DRAFT v4.1, prepared 29/11/2026 and revised the same day with Fable's four fixes
 (`docs/ceo/advisor-2026-11-29-reg8-and-draft-review.md`, "Release v4: ready after four fixes"). Not in use
-with real users. Not legal advice. **Ready for the board**, with one open point: the payment mechanics in
-clause 1A(e) stay in [brackets] until the regulation 8 decision. After the board, a fixed-fee
-light-touch wording review by a solicitor, done after the specialist's regulation 8 advice
+with real users. Not legal advice. **Ready for the board.** The payment mechanics in clause 1A(e) were
+completed on 29/11/2026 to match the payment structure the board confirmed that day and Terms of Service
+v2.1 clauses 14, 17 and 23. After the board, a fixed-fee light-touch wording review by a solicitor
 (`docs/ceo/packs/solicitor-brief-v2.md`). Nothing here goes live until the board approves it.
 
 **Supersedes:** v3, `docs/legal/rogue-talent-content-licence-DRAFT.md`.
@@ -15,6 +15,15 @@ quoted as it stands, except that long dashes are shown as normal dashes and v3's
 are moved to the review list at the end.
 
 ---
+
+## Change log (v4.1 second revision, 29/11/2026: payment mechanics)
+
+| # | Where | Change | Why |
+| --- | --- | --- | --- |
+| 1 | Status block | Open point on clause 1A(e) closed. | Board decision, 29/11/2026: proceed with the current payment structure. |
+| 2 | Clause 1A(e) | **[ON HOLD] placeholder replaced** with the payment mechanics: the Client pays through the Platform in one card payment when the Model accepts; the Model's rate is held by Stripe in the Model's own Stripe account until released after the shoot; the Client's duty to pay is met by paying through the Platform, except for any amount refunded; refunds and disputes follow the Terms; VAT for VAT-registered Models. | Matches Terms v2.1 clauses 14, 17 and 23. Says what happens, without legal labels on the Platform's role. |
+| 3 | Plain-English summary | First bullet adds how and when the Model is paid. | Summaries must match the binding text (Fable L2). |
+| 4 | Record of Fable's answers, row 4; review point 9 | Updated: the Terms now describe the Platform as arranging the booking contract; 1A(e) is drafted. | Consequential. |
 
 ## Change log (v4 to v4.1, Fable's review of 29/11/2026)
 
@@ -67,9 +76,11 @@ on the booking form changes in Terms clause 15; and strings for clause 1A.
 
 ## The key terms, in plain English (this box is a summary; the clauses below are what's binding)
 - **The booking is on the terms you both agreed in the booking request** - the date, hours, location
-  and type of work. If the Client cancels 48 hours or more before the shoot starts, the Model is not
-  paid; if the Client cancels later than that, the Model is paid in full. If the Model cancels, the Model
-  is not paid. The Model can enforce these booking terms directly against the Client.
+  and type of work. The Client pays the Model's rate through Rogue Talent when the Model accepts; it is
+  held in the Model's own Stripe account and released to the Model after the shoot. If the Client cancels
+  48 hours or more before the shoot starts, the Model is not paid; if the Client cancels later than that,
+  the Model is paid in full. If the Model cancels, the Model is not paid. The Model can enforce these
+  booking terms directly against the Client.
 - **You (the Client) can use the photos and video from this shoot however you reasonably want - for
   any commercial or marketing purpose, on any media, worldwide, forever.** No usage period, no
   re-licensing fees, no coming back to re-clear.
@@ -140,10 +151,22 @@ These are the same rules as clause 16 of the Rogue Talent Terms of Service. If t
 is owed between the Client and the Model, this clause applies.
 
 (e) **Payment.** The Client will pay the Model's rate stated in the Schedule. The Client owes that payment
-to the Model. [ON HOLD - payment mechanics pending regulation 8 advice. Placeholder only, not settled
-wording: how and when the Client pays (for example, through the Platform before the shoot, or charged
-directly to the Model's own payment account near the shoot date); when the Model receives it; and VAT
-where the Model is VAT-registered. To be completed once the board has decided the payment structure.]
+to the Model.
+- **How and when the Client pays.** The Client pays the Model's rate through the Platform, together with
+  Rogue Talent's booking fee, in one card payment taken when the Model accepts the Booking.
+- **Where it is held.** The Model's rate goes into the Model's own Stripe account and is held there by
+  Stripe until it is released to the Model after the shoot, on the timetable in the Rogue Talent Terms of
+  Service.
+- **When the Client has paid.** The Client's obligation to pay the Model's rate is met when it is paid
+  through the Platform, except for any amount that is later refunded to the Client.
+- **Refunds and disputes.** If the Booking is cancelled under clause 1A(d), or a dispute about the payment
+  is decided under the Rogue Talent Terms of Service, the money held for the Booking is released or
+  refunded accordingly. That decision covers the payment made through the Platform only; it does not
+  affect either party's other rights under this agreement.
+- **VAT.** The Model's rate stated in the Schedule does not include VAT. If the Model is registered for
+  VAT, VAT is added to it, paid through the Platform and shown on the invoice issued to the Client in the
+  Model's name. [DEVELOPER: the VAT line for VAT-registered Models is not built yet (Terms of Service
+  clause 14).]
 
 **2. Release and permission to use.** The Model:
 
@@ -271,7 +294,7 @@ user account and the agreement version accepted, and keeps a copy of every versi
 | 2A. No-transfer carve-out (cl. 2A) | Kept. The portfolio right must be granted or procured by the Client, for released images (v4 clause 2A). |
 | 2B. Licence vs Terms split (cl. 9) | Kept; clause 9 now uses Fable's entity wording. |
 | 3. Clickwrap | Valid if the text is shown first; the model should tick a box at acceptance (v4 clause 12). |
-| 4. Agent vs principal | Was handled in the Terms of Service v2 (disclosed agent for collecting payment only). **Updated 29/11/2026:** that wording is on hold pending regulation 8 advice (Fable: it could read as a written admission that we arrange the model's pay). Payment mechanics in clause 1A(e) are bracketed for the same reason. |
+| 4. Agent vs principal | **Updated 29/11/2026:** the Terms of Service v2.1 (clause 22) now say that the Platform arranges the booking contract between Client and Model, that the Model supplies her services to the Client, and that the Platform has no authority to bind the Model. The "disclosed agent for collecting payment" wording was removed. Payment mechanics are in clause 1A(e). |
 | 5. Liability and consumer law | Cap at the Model's rate, with 2A, 5, 5A and injunctions carved out (v4 clause 10). Clients are businesses only (Terms v2). |
 | 6. Data protection | Client relies on contract or legitimate interests, not consent; "irrevocable" cannot remove UK GDPR rights (v4 clause 4A). |
 | 7. As short as it can be | No change proposed. |
@@ -293,8 +316,8 @@ user account and the agreement version accepted, and keeps a copy of every versi
 7. **Clause 4A** - is the data protection wording accurate?
 8. **Plain-English summary** - is it accurate and safe to show next to the binding clauses (L2)?
 9. **Clause 1A** - do the booking terms, incorporated from the booking, give the Model an enforceable
-   right to the 48-hour cancellation payment? (Payment mechanics in 1A(e) will be drafted once the
-   regulation 8 advice is in.)
+   right to the 48-hour cancellation payment? Does 1A(e) work: in particular, the Client's obligation to
+   pay being met when it pays through the Platform, except for any amount later refunded?
 10. **Title** - now that the agreement carries booking terms, should it be called "Booking Agreement,
     Model Release and Content Permission"?
 

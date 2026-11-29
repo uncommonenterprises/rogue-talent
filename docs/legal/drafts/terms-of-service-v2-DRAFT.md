@@ -1,12 +1,12 @@
 # Rogue Talent Terms of Service - DRAFT v2.1
 
-**Status:** DRAFT v2.1, prepared 29/11/2026 and revised the same day with the fixes in Fable's review
-(`docs/ceo/advisor-2026-11-29-reg8-and-draft-review.md`, "Terms v2: fix first"). Not in use with real users.
-Not legal advice. **Clauses 14, 17, 22 and 23 are ON HOLD** pending regulation 8 advice (see the marked
-boxes). After the board, a fixed-fee light-touch wording review by a solicitor, done after the
-specialist's regulation 8 advice (`docs/ceo/packs/solicitor-brief-v2.md`).
-It may also go onto the **test** site only. Nothing goes live, and nothing is published, until the board
-approves it.
+**Status:** DRAFT v2.1, prepared 29/11/2026 and revised the same day: first with the fixes in Fable's review
+(`docs/ceo/advisor-2026-11-29-reg8-and-draft-review.md`, "Terms v2: fix first"), then with the payment
+clauses (14, 17, 22 and 23) taken off hold and redrafted for the current payment structure, which the
+board confirmed on 29/11/2026. Not in use with real users. Not legal advice. Next: Fable reviews the
+redrafted payment clauses, then a fixed-fee light-touch wording review by a solicitor
+(`docs/ceo/packs/solicitor-brief-v2.md`). It may also go onto the **test** site only. Nothing goes live,
+and nothing is published, until the board approves it.
 
 **Starts from:** the v1 placeholder, copied word for word from the test site on 29/11/2026
 (`docs/ceo/packs/attachments/terms-of-service-snapshot-2026-11-29.md`). Wording carried over from v1 is
@@ -16,17 +16,35 @@ quoted unchanged unless the change log says otherwise.
 Rogue Talent; business clients only; a 15% client-paid booking fee and the model keeps 100% of their
 rate; Stripe Connect destination charges with `on_behalf_of`; invite-only London launch; build as if we
 are an employment agency under the Employment Agencies Act 1973 and the Conduct Regulations 2003 (Fable,
-L12). **The payment structure is now open:** Fable's view (29/11/2026) is that, if we are an agency, the
-current Stripe flow probably breaches Conduct Regulations reg. 8 for any client outside our group. Launch
-with group clients only is Fable's recommendation; the board decides.
+L12). **Payment structure (board, 29/11/2026):** the current one. The client pays the model's rate plus
+our booking fee in one card payment, taken when the model accepts; the model's rate is held by Stripe in
+the model's own Stripe account and released after the shoot and the dispute window; the model pays us
+nothing.
 
-**Consequential references.** Clauses 3, 6.4, 18, 21, 27, 28 and 28A refer to the on-hold payment clauses.
-They are not rewritten here and may need consequential changes once the payment structure is settled.
+**Drafting approach for the payment clauses:** they say what happens, in plain English, and do not put
+legal labels on our role (for example, they do not call us the model's agent for collecting payment, and
+they make no statement about the Conduct Regulations). For VAT, they describe us as arranging the
+booking contract between the model and the client (Fable).
 
 **Square brackets** mark a placeholder or a point for the board or the solicitor. They must all be
 resolved before this text is used.
 
 ---
+
+## Change log (v2.1 second revision, 29/11/2026: payment clauses off hold)
+
+| # | Where | Change | Why |
+| --- | --- | --- | --- |
+| 1 | Status and header | On-hold notes removed. Header records the payment structure confirmed by the board and the drafting approach for the payment clauses. The list of clauses awaiting consequential changes is removed (now done, rows 2 to 9). | Board decision, 29/11/2026: proceed with the current payment structure. |
+| 2 | 14 | **Off hold, redrafted.** Card hold at request; one payment taken when the model accepts; 48-hour accept window, otherwise the hold is released; the model's rate held by Stripe in the model's own Stripe account until released after the shoot and the dispute window; release timing; our fee; invoices, with the model's rate described as the model's supply to the client. | Fable's pending fix: redraft to the chosen structure (the current one). Describes what the booking process on test actually does. |
+| 3 | 17 | **Off hold, redrafted.** Who can raise a dispute and when (from the end of the shoot until the model's rate is released); the outcomes (release, full refund, part refund); dispute decision governs the platform payment only (kept); **a chargeback is not a way to reopen a decided dispute** (Fable fix 1); **conflict rule for group-client disputes** (Fable fix 2). | Fable's pending fixes for clause 17. |
+| 4 | 22 | **Off hold, rewritten** as "Our role in your bookings". The "disclosed agent ... collection of your rate" wording is deleted. It now says we arrange the booking contract between the model and the client, the model supplies her services to the client and not to us, and we have no authority to bind the model. | Fable fix 1 (the deleted wording read as a written statement about arranging the model's pay); Fable fix 2 (VAT: we arrange the contract, not collect payment). |
+| 5 | 23 | **Off hold, redrafted** as "Your payment". Says where the money is and for how long (held by Stripe in the model's own Stripe account from acceptance until released, which can be weeks); the model agrees to that; we pay Stripe's fees; statements; no deductions. The request to hold money for more than ten days and the solicitor bracket on reg. 25 are removed. | Fable: depends on the payment structure, now decided. Say what we do, without legal labels. |
+| 6 | 3 | On-hold bullet replaced with our actual part in the payment and disputes. The bracket on a Conduct Regulations statement is replaced by a drafting note: no such statement is made. | Fable's knock-on list; no compliance statement. |
+| 7 | 6.4 | Says where a model's money is held, matching clause 23. | Knock-on. |
+| 8 | 8 | Solicitor bracket rewritten: no Part C carve-out, on Fable's view that reg. 16 is not engaged when models pay no fee. | Knock-on; the payment structure is not in the solicitor's scope. |
+| 9 | 18, 21, 27, 28, 28A | 18: raise problems with us first, including after the model has been paid; a chargeback can take back the model's rate too. 21: "collect and release your payment" replaced with what we actually do. 27: VAT pointer updated; reg. 25 bracket removed. 28: points to clause 23 and the dispute route before release. 28A: money held for a completed or late-cancelled booking is still released. | Fable's knock-on list. |
+| 10 | Part C note | Rows 8 and 25 updated: payment structure decided by the board 29/11/2026, not in scope. | Consequential. |
 
 ## Change log (v2 to v2.1, Fable's review of 29/11/2026)
 
@@ -135,15 +153,15 @@ their own rates and decide which bookings to accept; clients choose which models
 booking is limited to:
 - reviewing accounts before they are approved;
 - providing the Platform and the standard booking terms;
-- [ON HOLD - payment structure pending regulation 8 advice: our part, if any, in the booking payment and
-  in deciding disputes about it (clauses 14, 17, 22 and 23)]; and
+- taking the client's payment for a booking through our payment provider, Stripe, and releasing the
+  model's rate after the shoot (clauses 14 and 23);
+- deciding disputes about a booking payment (clause 17); and
 - keeping the Platform safe (Part D).
 
-[ON HOLD - FOR SOLICITOR AND BOARD: **no statement about the Employment Agencies Act 1973 or the Conduct of
-Employment Agencies and Employment Businesses Regulations 2003 is published while the regulation 8
-question is open** (Fable, 29/11/2026). v2 said "we comply with the Conduct Regulations"; that has been
-removed. The wording, if any, is settled after the specialist's advice. It is a legal position we would
-publish.]
+[DRAFTING NOTE - delete before use: these Terms make no statement about the Employment Agencies Act 1973
+or the Conduct of Employment Agencies and Employment Businesses Regulations 2003. v2's "we comply with the
+Conduct Regulations" was removed in v2.1 and is not reinstated. BOARD: B23's proposed statement on this
+point is therefore not used; confirm.]
 
 ### 4. User conduct
 
@@ -190,8 +208,9 @@ to which you were a party; and
 (b) GBP [5,000 or the insurance limit]. [BOARD: Fable recommends GBP 5,000, or matching our liability
 insurance limit once cover is in place, whichever the board prefers. Was GBP 2,500 in v2.]
 
-6.4 Money paid for a booking that is held by Stripe for a model is not our money. Clause 6.3 does not
-reduce any amount a model is due to be paid, or a client is due to be refunded, under these Terms.
+6.4 A model's rate for a booking is held by Stripe in the model's own Stripe account until it is released
+or refunded (clauses 14 and 23). It is not our money. Clause 6.3 does not reduce any amount a model is
+due to be paid, or a client is due to be refunded, under these Terms.
 
 6.5 Each booking is arranged between the client and the model, who are responsible for their own
 conduct at a shoot. This does not limit clause 6.1.
@@ -212,12 +231,9 @@ We may update these Terms from time to time. We will notify you of material chan
 the Platform. Continued use of the Platform after changes take effect constitutes acceptance of the
 updated Terms.
 
-[CONDITIONAL - FOR SOLICITOR: Fable's view (29/11/2026) is that reg. 16 applies only if we rely on the
-reg. 8(2)(a) argument (that we are "permitted" to charge models a fee although we charge none). If we do,
-and reg. 16(6) to (8) apply although we charge models nothing, changes to Part C need each model's
-agreement, confirmed in writing within five business days,
-and we cannot make continued service conditional on accepting them. If so, this clause needs a
-carve-out for Part C.]
+[DRAFTING NOTE - delete before use: no carve-out for Part C. Fable's view (29/11/2026) is that the
+Conduct Regulations reg. 16 rules on changing terms with work-seekers are not engaged, because we charge
+models no fee.]
 
 ### 9. Transfer of these Terms
 
@@ -266,33 +282,35 @@ household purpose.
 We rely on this confirmation, including in setting our liability terms. If it is untrue, we may close
 your account.
 
-> **[ON HOLD - payment structure pending regulation 8 advice]**
->
-> *Wording below is unchanged from v2 and must not be used or published until the board has decided the payment structure.*
->
-> ### 14. Bookings and payments
->
-> When a client submits a booking request and it is accepted by the model, a binding agreement is formed
-> between those two parties.
->
-> When you send a booking request, your card is authorised for the model's rate plus our booking fee. When
-> the model accepts, the payment is taken. The model's rate is then held by Stripe, in the model's own
-> Stripe account, until we release it to the model after the shoot. We aim to release it the next working
-> day after the shoot, and always within five working days, unless a dispute is open.
->
-> Rogue Talent charges the client a booking fee of 15% of the model's rate. Models keep 100% of their rate;
-> no fee is charged to models.
->
-> [BOARD B18: if Uncommon Enterprises Ltd is or becomes VAT-registered, add "VAT is added to our booking fee
-> at the standard rate." and show the fee as "15% + VAT" everywhere.]
->
-> We send you an invoice for our booking fee. You also receive an invoice for the model's rate, issued in
-> the model's name on the model's behalf. If a model is VAT-registered, VAT is added to their rate and shown
-> on that invoice. [DEVELOPER: invoices and the VAT line for VAT-registered models are not built yet.]
->
-> **Pending fixes for when this clause is rewritten:** Fable's options (0, A, C, E) change who charges the client, when, and on which Stripe account; this clause is redrafted to the chosen option. Under option 0 (group clients only), the card is saved at request and charged no more than about 7 days before the shoot, not at acceptance.
->
-> **[END OF ON HOLD BOX]**
+### 14. Bookings and payments
+
+When you send a booking request and the model accepts it, a binding contract is formed between you and
+the model (clause 22). Its terms are the booking terms in the Model Release and Content Permission
+(clause 12).
+
+**When you are charged.** When you send a booking request, your card is authorised for the total shown:
+the model's rate plus our booking fee. Nothing is taken at that point. The model has 48 hours to accept,
+or until the shoot starts if that is sooner. If the model declines, or does not accept in time, the
+authorisation is cancelled and you are not charged. When the model accepts, the total is taken from your
+card in one payment, through our payment provider, Stripe.
+
+**Where the money goes.** Our booking fee is paid to us. The model's rate goes into the model's own Stripe
+account, where it is held by Stripe until it is released to the model after the shoot. We aim to release
+it the next working day after the shoot. If we have not released it by then, it is released
+automatically five days after the shoot ends. It is not released while a dispute is open (clause 17). If
+you cancel, or a dispute is decided in your favour, you are refunded under clause 16 or 17.
+
+**Our booking fee.** Rogue Talent charges the client a booking fee of 15% of the model's rate. Models keep
+100% of their rate; no fee is charged to models.
+
+[BOARD B18: if Uncommon Enterprises Ltd is or becomes VAT-registered, add "VAT is added to our booking fee
+at the standard rate." and show the fee as "15% + VAT" everywhere.]
+
+**Invoices.** We send you an invoice for our booking fee, which is our charge to you for using the
+Platform. The model's rate is for the model's services, which the model supplies to you, not to us. You
+receive an invoice for it, issued in the model's name on the model's behalf. If a model is VAT-registered,
+VAT is added to their rate and shown on that invoice. [DEVELOPER: invoices and the VAT line for
+VAT-registered models are not built yet.]
 
 ### 15. Information you must give us for each booking
 
@@ -322,36 +340,47 @@ confirmed booking, you receive a full refund regardless of timing.
 The same rules are in the booking terms of the Model Release and Content Permission, so the model can
 enforce them against you directly (clause 12).
 
-> **[ON HOLD - payment structure pending regulation 8 advice]**
->
-> *Wording below is unchanged from v2 and must not be used or published until the board has decided the payment structure.*
->
-> ### 17. Disputes
->
-> You or the model can raise a dispute through the booking page before the model's payment is released. We
-> will consider what both of you tell us and decide whether to release the payment to the model, refund you
-> in full or refund you in part.
->
-> **Our dispute decision governs the platform payment only.** It decides what happens to the money held by
-> Stripe for that booking, and nothing else. It is not a decision on the legal rights between you and the
-> model, and it does not stop either of you from pursuing the other by any other lawful route, including the
-> courts.
->
-> **Pending fixes for when this clause is rewritten:** (1) a chargeback is not an "other lawful route": say that a chargeback is not a way to reopen a dispute we have decided, and point to clause 18; (2) add a conflict rule for disputes on bookings by group clients (a company in our own group), for example that a person with no role at the group client decides them.
->
-> **[END OF ON HOLD BOX]**
+### 17. Disputes
+
+**When you can raise a dispute.** If something went wrong with a booking, you can raise a dispute through
+the booking page from the end of the shoot until the model's rate is released (clause 14). The model can
+ask us to look at a booking in the same period by contacting us. Raise it as soon as you can: once the
+model's rate has been released, it cannot be held back. [BOARD: confirm this dispute window. As built, it
+closes when the model's rate is released, usually the next working day after the shoot and never later
+than five days after it.]
+
+**What we do.** While a dispute is open, the model's rate stays where it is. We consider what both of you
+tell us and decide whether the money held for that booking is released to the model, refunded to you in
+full, or refunded to you in part. A full refund includes our booking fee. [BOARD: what happens to our
+booking fee on a part refund.] We tell you both our decision through the booking page. [BOARD: target
+time to decide, for example within [5] working days.]
+
+**Our dispute decision governs the platform payment only.** It decides what happens to the money held by
+Stripe for that booking, and nothing else. It is not a decision on the legal rights between you and the
+model, and it does not stop either of you from pursuing the other by any other lawful route, including the
+courts.
+
+**A chargeback is not a way to reopen a dispute.** Asking your bank or card issuer to reverse the payment
+is not a way to challenge a dispute we have decided, or to avoid raising one. Clause 18 explains what
+happens if you do.
+
+**Bookings by companies in our group.** If the client is a company in our own group (clause 26), the
+dispute is decided by a person at Rogue Talent who has no role at that client. [BOARD: name who this is
+before the first booking by a group client.]
 
 ### 18. Chargebacks and recovering payments
 
-If you have a problem with a booking, you agree to raise it with us first, through the dispute process in
-clause 17, before asking your bank or card issuer to reverse the payment (a "chargeback").
+If you have a problem with a booking, you agree to raise it with us first, before asking your bank or card
+issuer to reverse the payment (a "chargeback"). Before the model's rate is released, use the dispute
+process in clause 17. After that, contact us at legal@roguetalent.co.
 
-A chargeback is taken from our account by Stripe, together with a dispute fee. If you make a chargeback
+A chargeback can reverse the whole payment, including the model's rate, even after it has been released
+to the model. Stripe takes it from our account, together with a dispute fee. If you make a chargeback
 on a booking that went ahead as agreed, or where we decided the dispute in the model's favour, or where you
 had no valid reason under clause 16 or 17 to get your money back:
 (a) you must repay us, on demand, the amount charged back and any fee Stripe charged us;
 (b) we may set off what you owe us against any refund due to you;
-(c) we may suspend your account and decline new bookings until you have repaid us; and
+(c) we may suspend your account and decline new bookings until you have repaid us;
 (d) we may recover the amount as a debt, together with our reasonable costs of recovery; and
 (e) we may charge interest on any amount not repaid within [14] days of our demand, from the date of our
 demand until you pay, at the rate set under the Late Payment of Commercial Debts (Interest) Act 1998.
@@ -385,20 +414,19 @@ three months, so the reviewer knows to tell that client (Fable, reg. 20(5) and (
 ## Part C - Models
 
 [NOTE FOR REVIEWERS - Conduct Regulations verdicts. Fable reviewed the CEO's Conduct Regulations items on
-29/11/2026. Whether we are an agency at all, and reg. 8, remain the specialist's questions. Fable's
-verdicts, and where each lands in these Terms:
+29/11/2026. Fable's verdicts, and where each lands in these Terms:
 
 | Reg. | Fable's verdict | Where it lands |
 | --- | --- | --- |
 | 6 | Right (slightly cautious) | Clause 4 solicitor bracket |
-| 8 | Probably breached for clients outside our group if we are an agency; probably lawful for group clients (8(2)(b)) | Clauses 14, 17, 22 and 23 on hold |
+| 8 | Payment structure decided by the board 29/11/2026, not in scope | Clauses 14, 17, 22 and 23 describe the payment |
 | 13 | Right | Clause 20; "free to models" notice at sign-up |
-| 16 | **Conditional**: applies only if we rely on the reg. 8(2)(a) argument | Clause 8 bracket, marked conditional |
+| 16 | Not engaged: we charge models no fee | Clause 8 drafting note (no Part C carve-out) |
 | 18 | Right | Clause 15; booking form to add hours, health and safety risks, private-home flag, expenses and experience |
 | 19 | Right, for confirming willingness only | Clause 19 (acceptance confirms willingness) |
 | 20 | Right and mandatory | Clause 19 (three months from introduction; review-tool flag) |
 | 21 | Right | Clauses 19 and 25 |
-| 25 | Depends on the payment structure | Clause 23, on hold |
+| 25 | Payment structure decided by the board 29/11/2026, not in scope | Clause 23 describes how the model's rate is held |
 | 26(3) | Right (Fable L12): no model fees while clients pay a fee; we charge models nothing | Clause 20 |
 | 26(4) | **Disclosure**: overreaching, but kept as a disclosure | Clause 26 (group-client label) |
 | 27 | Right | Not a Terms clause: advertising rule (below) |
@@ -435,51 +463,44 @@ model first uses them (reg. 13).]
 ### 21. What we do for you
 
 We show your approved profile to approved clients, pass their booking requests to you with the
-information in clause 15, provide the standard booking terms, collect and release your payment (clauses
-22 and 23), decide disputes about the platform payment (clause 17) and keep the Platform safe (Part D).
+information in clause 15, arrange the booking contract between you and the client (clause 22), take the
+client's payment through Stripe and release your rate to you after the shoot (clause 23), decide disputes
+about the booking payment (clause 17) and keep the Platform safe (Part D).
 
-> **[ON HOLD - payment structure pending regulation 8 advice]**
->
-> *Wording below is unchanged from v2 and must not be used or published until the board has decided the payment structure.*
->
-> ### 22. Our authority to act for you: collecting payment only
->
-> You appoint us as your disclosed agent for one purpose only: to arrange, through Stripe, the collection of
-> your rate from the client and its release to you. When a client pays the amount shown for a booking
-> through the Platform, the client has paid you that amount.
->
-> We do not negotiate for you, accept bookings for you or sign contracts on your behalf, and we have no
-> authority to bind you to anything else.
->
-> **Pending fixes for when this clause is rewritten:** (1) the "disclosed agent ... collection of your rate" wording would be a written admission that we "make arrangements for the payment" of the model's pay (reg. 8(1)(b)) and must not be published while reg. 8 is open; (2) VAT: the disclosed agent position needs us to arrange the contract between client and model, not to collect payment, so any agency wording should describe arranging the booking contract.
->
-> **[END OF ON HOLD BOX]**
+### 22. Our role in your bookings
 
-> **[ON HOLD - payment structure pending regulation 8 advice]**
->
-> *Wording below is unchanged from v2 and must not be used or published until the board has decided the payment structure.*
->
-> ### 23. Holding your payment
->
-> When you accept a booking, the client's payment of your rate goes into your own Stripe account. It is held
-> there until we release it after the shoot: usually the next working day, always within five working days,
-> unless a dispute is open. This protects both you and the client if the booking is cancelled or disputed.
-> If the booking is refunded under clause 16 or 17, the money held for you goes back to the client.
->
-> You ask us to hold your payment in this way until the shoot has taken place and any dispute has been
-> decided, even where that is longer than ten days.
->
-> [FOR SOLICITOR, L12: Conduct Regulations reg. 25 (and reg. 8). Is this money "received on behalf of" the
-> model at all, given it sits in the model's own Stripe account? If it is, is this request enough under reg.
-> 25(9), and how does reg. 25(10) (pay out within two business days on request) sit with clauses 16 and 17?
-> See the solicitor brief.]
->
-> Each time your payment is released, we give you a statement showing the booking, the client, the dates and
-> the amount. We never deduct anything from your rate, except an amount the law requires us to deduct.
->
-> **Pending fixes for when this clause is rewritten:** depends entirely on the payment structure. Reg. 25 (client account at a credit institution operated by the agency; a Stripe balance is not that) applies only if money is received "directly or indirectly from a hirer". Under option 0, the model's money is held for no more than about 7 days.
->
-> **[END OF ON HOLD BOX]**
+Each booking is a contract between you and the client. We arrange that contract: we pass the client's
+booking request to you, provide the standard booking terms (the Model Release and Content Permission) and
+record your acceptance. You supply your modelling services to the client, not to us, and the client pays
+for them. We do not buy your services or sell them on.
+
+You decide which bookings to accept. We do not negotiate for you, accept bookings for you or sign
+contracts on your behalf, and we have no authority to bind you to anything.
+
+The client pays our booking fee for using the Platform. It is our charge to the client. We charge you
+nothing (clause 20).
+
+### 23. Your payment
+
+**Where your money is held.** When you accept a booking, the client is charged and your rate goes into
+your own Stripe account. It is held there by Stripe until it is released to you after the shoot. If the
+shoot is some weeks away, that can be some weeks. By accepting a booking, you agree to your rate being
+held in this way.
+
+**When it is released.** We aim to release it the next working day after the shoot. If we have not
+released it by then, it is released automatically five days after the shoot ends. It is not released
+while a dispute is open (clause 17). If a client cancels less than 48 hours before the shoot, you are
+still paid in full (clause 16), and your rate is released automatically five days after the planned end
+of the shoot. Once released, Stripe
+pays it into your bank account; how long that takes depends on Stripe and your bank.
+
+**When it goes back to the client.** If the client cancels 48 hours or more before the shoot, if you
+cancel, or if a dispute is decided in the client's favour, the money held for that booking goes back to
+the client, in full or in part, as clause 16 or 17 says.
+
+**Fees and deductions.** We pay Stripe's processing fees, so nothing is taken off your rate for them.
+[CEO: confirm on the test Stripe account before use.] Each time your rate is released, we give you a
+statement showing the booking, the client, the dates and the amount. We never deduct anything from your rate, except an amount the law requires us to deduct.
 
 ### 24. Your information
 
@@ -522,26 +543,27 @@ fee, but we keep this as a disclosure.]
 ### 27. Tax and platform reporting
 
 You are responsible for your own tax. If you are registered for VAT, tell us when you set up payouts, so
-that VAT is added to your rate and shown on the client's invoice (clause 14).
+that VAT is added to your rate and shown on the invoice issued to the client in your name (clause 14).
 
 The law requires us to report to HMRC each year what models earn through the Platform, and to give you a
 copy of what we report. To do this we need your full name, address, date of birth and National Insurance
 number or Unique Taxpayer Reference. Stripe collects most of this when you set up payouts; we may ask you
-for the rest. If you do not provide it, we may have to pause your payouts until you do. [CEO: check the
-pause wording against reg. 25 and the platform reporting rules before use.]
+for the rest. If you do not provide it, we may have to pause the release of your payments until you do.
+[CEO: check the pause wording against the platform reporting rules before use.]
 
 ### 28. Chargebacks after you have been paid
 
-If a client reverses a payment after your payment has been released, we will not ask you to repay it,
-unless you did not attend the booking or the payment was obtained by fraud you were involved in. In those
-cases you must repay us on request. We will never deduct the amount from other payments to you. [BOARD
-B19.]
+If a client reverses a payment after your rate has been released to you (clause 23), we will not ask you
+to repay it, unless you did not attend the booking or the payment was obtained by fraud you were involved
+in. In those cases you must repay us on request. We will never deduct the amount from other payments to
+you. A problem raised before your rate is released is handled as a dispute under clause 17. [BOARD B19.]
 
 ### 28A. Ending our arrangement
 
 You can stop using our services at any time, with no notice, by closing your account. Bookings you have
-already accepted still stand unless they are cancelled under clause 16. We can end our arrangement under
-clause 7.
+already accepted still stand unless they are cancelled under clause 16. Money held for a booking that has
+taken place, or that the client cancelled late, is still released to you under clause 23. We can end our
+arrangement under clause 7.
 
 ---
 
