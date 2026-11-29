@@ -25,7 +25,7 @@ const STEPS = [
   {
     n: '01',
     title: 'Discover',
-    text: 'Search verified talent by city, category and availability.',
+    text: 'Search reviewed talent by city, category and availability.',
   },
   {
     n: '02',
@@ -189,10 +189,11 @@ export const GeneralLandingPage = () => {
             <div className={css.featureRow}>
               <div className={css.featureMedia} />
               <div className={css.featureText}>
-                <div className={css.eyebrow}>Verified both sides</div>
-                <h3 className={css.featureTitle}>Everyone is checked before they book.</h3>
+                <div className={css.eyebrow}>Reviewed on both sides</div>
+                <h3 className={css.featureTitle}>Everyone is reviewed before they book.</h3>
                 <p className={css.featureBody}>
-                  Models and businesses are verified, so every booking starts from trust.
+                  Models and businesses are reviewed by our team, so every booking starts from
+                  trust.
                 </p>
               </div>
             </div>
@@ -235,7 +236,7 @@ export const GeneralLandingPage = () => {
               <div className={`${css.pathCard} ${css.pathCardAccent}`}>
                 <div className={css.pathTitle}>I'm a business</div>
                 <p className={css.pathText}>
-                  Search, book and pay verified models directly. Faster casting, one flat 15%
+                  Search, book and pay reviewed models directly. Faster casting, one flat 15%
                   booking fee - no agency markup.
                 </p>
                 <NamedLink name="SignupPage" className={css.btnPathAccent}>

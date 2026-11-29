@@ -17,17 +17,17 @@ const VALUE = [
     text: 'No commission. You keep 100% of your day rate - the business pays the platform fee.',
   },
   { glyph: 'You', title: 'Set your own rates', text: 'You decide your day rate and which work you take on.' },
-  { glyph: '↗', title: 'Get discovered', text: 'Verified brands search Rogue for talent like you every day.' },
+  { glyph: '↗', title: 'Get discovered', text: 'Reviewed brands search Rogue for talent like you every day.' },
   {
     glyph: '✓',
-    title: 'Verified businesses only',
-    text: "Every business is verified before they can book - you're never dealing with random strangers.",
+    title: 'Reviewed businesses only',
+    text: "Every business is reviewed by our team before they can book - you're never dealing with random strangers.",
   },
 ];
 
 const STEPS = [
   { n: '01', title: 'Create your profile', text: 'Add your portfolio, stats, categories and day rate.' },
-  { n: '02', title: 'Get booked direct', text: 'Approve requests from verified brands on your terms.' },
+  { n: '02', title: 'Get booked direct', text: 'Approve requests from reviewed brands on your terms.' },
   { n: '03', title: 'Get paid, protected', text: 'Contracts and secure payment handled by Rogue.' },
 ];
 

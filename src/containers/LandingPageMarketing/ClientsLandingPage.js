@@ -64,7 +64,7 @@ export const ClientsLandingPage = () => {
           <div className={css.heroOverlay} />
           <div className={`${css.inner} ${css.heroInner}`}>
             <div className={css.eyebrowLight}>For businesses</div>
-            <h1 className={css.heroTitle}>Book verified models. Directly.</h1>
+            <h1 className={css.heroTitle}>Book reviewed models. Directly.</h1>
             <p className={css.heroIngress}>
               Search, book and pay talent without an agency in the loop. Faster casting, transparent
               rates, contracts handled.
@@ -157,11 +157,11 @@ export const ClientsLandingPage = () => {
             <div className={css.featureRow}>
               <div className={css.featureMedia} />
               <div className={css.featureText}>
-                <div className={css.eyebrow}>Verified &amp; protected</div>
-                <h3 className={css.featureTitle}>Every model checked. Every contract handled.</h3>
+                <div className={css.eyebrow}>Reviewed &amp; protected</div>
+                <h3 className={css.featureTitle}>Every model reviewed. Every contract handled.</h3>
                 <p className={css.featureBody}>
-                  Verified profiles, a standard licence and release agreed in-platform, and secure
-                  payment - all inside Rogue.
+                  Profiles reviewed by our team, a standard licence and release agreed in-platform,
+                  and secure payment - all inside Rogue.
                 </p>
               </div>
             </div>
