@@ -169,6 +169,8 @@ Target launch: invite-only London, early 2027. The date depends on how much lega
 
 ## Approvals queue (actions needing Neil's yes)
 
+- **Railway: check REVIEW_CASE_KEY.** If set, it must be at least 32 characters, or flags and declines in the review tool return 503. If unset, set a long random value (32+ characters) before any real flag, and never rotate it. (Raised 29/11/2026.)
+
 - None yet.
 
 ## Who is doing what
@@ -179,7 +181,7 @@ Target launch: invite-only London, early 2027. The date depends on how much lega
 | developer | F8 follow-ups (flaky test, Next free chips, identity gate check) | Done 29/11 (5a2267fc3, 42c53b739, 3d57726bd); chips verified live as Ben |
 | developer | Review tool stage 2 (approve, decline, flag, reopen, audit) | Done 29/11 (7ba7c6740, 137aa3667); CEO verified approve, flag, decline live on Mia |
 | advisor | Fable code review of review tool stage 2 | Done 29/11 (docs/ceo/reviews/2026-11-29-review-tool-stage2-fable.md): safe on test, fix before real users |
-| developer | Stage 2 hardening (Fable findings) | Started 29/11 night |
+| developer | Stage 2 hardening (Fable findings) | Done 29/11 (to 6d877eacb); process v6 on test; verified |
 | ux-designer | R08 flagged-case outcome screen | Done 29/11 (bbe5b7d41) |
 | advisor | Launch critical path + go-to-market review | Done 29/11 (docs/ceo/advisor-2026-11-29-launch-and-gtm.md) |
 | product-manager | External packs (solicitor, accountant, human reviewer, Stripe DAC7) + runbook v3 | Done 29/11 (a50693581, ad151d47d); packs in docs/ceo/packs/ |
