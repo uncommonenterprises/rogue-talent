@@ -63,7 +63,6 @@ Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the sol
    - The branch `rt-fb-03-verified-id-age-check` (74e480c9a) is held. It was waiting on Felix's Stripe step for a presence-only DOB check.
    - Stop waiting on Felix: run the check against any test model that has finished Stripe, then merge.
    - Highest-severity safety item on the path. Brief after stage 2 merges, to avoid conflicts.
-4. **F8 follow-ups** (developer, in progress): the flaky test, the Next free chips, the identity-gate check.
 5. **Rewrite `docs/live-launch-runbook.md`.** It is stale and contradicts decisions D2 and Gate A. Update it for the Sharetribe plan change and the advisor's critical path.
 6. **Go-to-market groundwork:**
    - a waitlist page on roguetalent.co (the board approves publishing);
@@ -115,7 +114,7 @@ Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the sol
 | Agent | Task | Status |
 | --- | --- | --- |
 | developer | Free-dates privacy follow-up | Done 29/11/2026 (638afc78a), verified live |
-| developer | F8 follow-ups (flaky test, Next free chips, identity gate check) | Started 29/11 evening |
+| developer | F8 follow-ups (flaky test, Next free chips, identity gate check) | Done 29/11 (5a2267fc3, 42c53b739, 3d57726bd); chips verified live as Ben |
 | developer | Review tool stage 2 (approve, decline, flag, reopen, audit) | Started 29/11 evening |
 | ux-designer | R06 flagged-case outcome screen | Started 29/11 evening |
 | advisor | Launch critical path + go-to-market review | Done 29/11 (docs/ceo/advisor-2026-11-29-launch-and-gtm.md) |
