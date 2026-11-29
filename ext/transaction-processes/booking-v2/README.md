@@ -31,3 +31,9 @@ Validated locally (36 transitions, 19 states). **Not pushed.** Neil runs the pus
 **Cleanup:** the throwaway `booking-v2-validation` process is left on `ndstealth1-test`
 (flex-cli has no delete; remove it in Console → Build → Transaction processes if desired —
 harmless, no transactions use it).
+
+**Update (29/11/2026, Fable finding 3):** `transition/accept` is now `:privileged? true`, so the
+model's Accept only works through our server (`server/api/transition-privileged.js`), which
+refuses a model with an open safety concern. Pushed to `ndstealth1-test` as default-booking
+**version 6** and `release-1` moved 5 -> 6. No money change (same actions; the server sends accept
+with no params). Rollback: `update-alias` to version 5. See `docs/team-decision-log.md`.
