@@ -788,10 +788,48 @@ const resetQueueCache = () => {
 let stampSweepInProgress = false;
 
 /**
+ * The stamp to write for someone already waiting (Fable review 29/11/2026, finding 5: the sweep
+ * used to stamp "now", so a person who had been waiting 24 days showed as "Just now"). Pure.
+ *   1. the best-known submitted date (the same fallback the queue shows: accuracyConfirmedAt or
+ *      listing createdAt for models, businessDetailsSubmittedAt or user createdAt for clients);
+ *   2. clamped between the account's createdAt and now (a user-written date can be neither
+ *      before the account existed nor in the future);
+ *   3. "now" only if that date is older than their last review action (reviewedAt): then it is
+ *      from an earlier round and they re-entered the queue since, without a stamp.
+ *
+ * @param {Object} params
+ * @param {Object} params.user
+ * @param {Object} [params.listing] - models: their model-profile listing
+ * @param {number} params.nowMs
+ * @returns {string} ISO time
+ */
+const bestKnownQueuedAt = ({ user, listing, nowMs }) => {
+  const { submittedAt } = listing ? getModelSubmittedAt(listing, user) : getClientSubmittedAt(user);
+  let at = submittedAt ? Date.parse(submittedAt) : NaN;
+  if (!Number.isFinite(at)) {
+    at = nowMs;
+  }
+  const createdIso = validDateIso(user?.attributes?.createdAt);
+  const created = createdIso ? Date.parse(createdIso) : NaN;
+  if (Number.isFinite(created) && at < created) {
+    at = created;
+  }
+  if (at > nowMs) {
+    at = nowMs;
+  }
+  const reviewedIso = validDateIso(getMetadata(user)[REVIEWED_AT_METADATA_KEY]);
+  if (reviewedIso && at < Date.parse(reviewedIso)) {
+    at = nowMs;
+  }
+  return new Date(at).toISOString();
+};
+
+/**
  * Stamp `metadata.reviewQueuedAt` on everyone waiting who has no stamp for the current wait, so
- * the queue's "submitted" date and amber timing come from the server's own clock rather than
- * user-written dates. Runs from the 10-minute cron (server/api/review-decision-emails.js), so a
- * new submission is stamped within about 10 minutes of arriving. Resubmit and Reopen stamp at
+ * the queue's "submitted" date and amber timing come from a server-written value rather than
+ * dates the user can write. The value is the best-known submitted date (bestKnownQueuedAt), not
+ * the time of the sweep. Runs from the 10-minute cron (server/api/review-decision-emails.js), so
+ * a new submission is stamped within about 10 minutes of arriving. Resubmit and Reopen stamp at
  * once themselves. GETs never write; this is the only queue code that writes, and it writes only
  * this one key. Sequential; never rejects; one failure never stops the sweep.
  *
@@ -817,23 +855,30 @@ const runQueueStampSweep = ({
     return Promise.resolve(summary);
   }
   stampSweepInProgress = true;
-  const nowIso = now().toISOString();
+  const nowMs = now().getTime();
   return scanModelListings(integrationSdk)
     .then(modelScan =>
       scanClients(integrationSdk).then(clientScan => {
-        const models = selectPendingModels(modelScan).map(m => m.user);
+        const models = selectPendingModels(modelScan).map(m => ({
+          user: m.user,
+          listing: m.listing,
+        }));
         const modelIds = new Set(selectModelPeople(modelScan).map(p => getId(p.user)));
-        const clients = selectPendingClients(clientScan).filter(u => !modelIds.has(getId(u)));
+        const clients = selectPendingClients(clientScan)
+          .filter(u => !modelIds.has(getId(u)))
+          .map(user => ({ user, listing: null }));
         const waiting = [...models, ...clients];
         summary.waiting = waiting.length;
-        const toStamp = waiting.filter(user => !getValidQueuedAt(user));
+        const toStamp = waiting.filter(({ user }) => !getValidQueuedAt(user));
         return toStamp.reduce(
-          (chain, user) =>
+          (chain, { user, listing }) =>
             chain.then(() =>
               integrationSdk.users
                 .updateProfile({
                   id: getId(user),
-                  metadata: { [REVIEW_QUEUED_AT_METADATA_KEY]: nowIso },
+                  metadata: {
+                    [REVIEW_QUEUED_AT_METADATA_KEY]: bestKnownQueuedAt({ user, listing, nowMs }),
+                  },
                 })
                 .then(() => {
                   summary.stamped += 1;
@@ -897,6 +942,7 @@ module.exports = {
   getEmailState,
   buildRecentlyDecided,
   resolveUserNames,
+  bestKnownQueuedAt,
   runQueueStampSweep,
   buildModelRow,
   buildClientRow,

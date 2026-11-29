@@ -15,6 +15,7 @@ const {
   runQueueStampSweep,
   resolveUserNames,
   isResubmission,
+  bestKnownQueuedAt,
 } = require('./reviewQueue');
 const { buildReviewFacts } = require('./reviewProfile');
 const { buildDeclineSeal } = require('./reviewDeclineText');
@@ -133,9 +134,81 @@ describe('reviewQueuedAt', () => {
     });
     expect(summary).toEqual({ configured: true, waiting: 2, stamped: 1, failed: 0 });
     expect(updateProfile).toHaveBeenCalledTimes(1);
+    // Finding 5: the best-known submitted date, not the time of the sweep.
     expect(updateProfile).toHaveBeenCalledWith({
       id: 'c1',
-      metadata: { reviewQueuedAt: NOW.toISOString() },
+      metadata: { reviewQueuedAt: '2026-11-28T10:00:00.000Z' },
+    });
+  });
+
+  describe('bestKnownQueuedAt (finding 5)', () => {
+    const nowMs = NOW.getTime();
+    const client = (privateData = {}, metadata = {}) =>
+      user('c9', metadata, { privateData: { ...privateData } });
+
+    it('someone waiting 24 days keeps their submitted date (the Felix case), not "now"', () => {
+      expect(
+        bestKnownQueuedAt({
+          user: client({ businessDetailsSubmittedAt: '2026-11-05T18:18:09Z' }),
+          nowMs,
+        })
+      ).toBe('2026-11-05T18:18:09.000Z');
+    });
+
+    it('models use accuracyConfirmedAt, then the listing createdAt', () => {
+      const model = user('m9', {}, { publicData: { userType: 'model' } });
+      const listing = (privateData = {}) => ({
+        attributes: { createdAt: new Date('2026-11-02T08:00:00Z'), privateData },
+      });
+      expect(
+        bestKnownQueuedAt({
+          user: model,
+          listing: listing({ accuracyConfirmedAt: '2026-11-03T10:00:00Z' }),
+          nowMs,
+        })
+      ).toBe('2026-11-03T10:00:00.000Z');
+      expect(bestKnownQueuedAt({ user: model, listing: listing(), nowMs })).toBe(
+        '2026-11-02T08:00:00.000Z'
+      );
+    });
+
+    it('is clamped between the account createdAt and now', () => {
+      // user() accounts are created 2026-11-01T09:00Z.
+      expect(
+        bestKnownQueuedAt({
+          user: client({ businessDetailsSubmittedAt: '2020-01-01T00:00:00Z' }),
+          nowMs,
+        })
+      ).toBe('2026-11-01T09:00:00.000Z');
+      expect(
+        bestKnownQueuedAt({
+          user: client({ businessDetailsSubmittedAt: '2030-01-01T00:00:00Z' }),
+          nowMs,
+        })
+      ).toBe(NOW.toISOString());
+      // No usable date at all: the account createdAt.
+      expect(bestKnownQueuedAt({ user: client({}), nowMs })).toBe('2026-11-01T09:00:00.000Z');
+    });
+
+    it('uses now only when the best-known date is older than their last review action', () => {
+      expect(
+        bestKnownQueuedAt({
+          user: client(
+            { businessDetailsSubmittedAt: '2026-11-05T10:00:00Z' },
+            { reviewedAt: '2026-11-20T10:00:00Z' }
+          ),
+          nowMs,
+        })
+      ).toBe(NOW.toISOString());
+      expect(
+        bestKnownQueuedAt({
+          user: client(
+            { businessDetailsSubmittedAt: '2026-11-25T10:00:00Z' },
+            { reviewedAt: '2026-11-20T10:00:00Z' }
+          ),
+          nowMs,
+        })
+      ).toBe('2026-11-25T10:00:00.000Z');
     });
   });
 
