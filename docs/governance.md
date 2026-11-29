@@ -64,6 +64,8 @@ the UX proposal approval gate, the pre-launch human review list, no em dashes, U
 - **Daily report:** every day at 16:00 (`rogue-talent-ceo-report`), saved to
   `docs/ceo/reports/YYYY-MM-DD.md`. Sections: progress in the last 24 hours, key decisions made,
   input needed from the board/CFO (each with a recommendation), approvals and actions for Neil.
+- **Report channel (board, 29/11/2026):** the report is a Claude app session with a phone push, and Neil replies in that session.
+- **Company email (board, 29/11/2026):** hi@roguetalent.co is the CEO's working inbox (read and draft; sends need Neil's yes).
 - **Tokens:** this is the only active project, so use as much of the subscription as is useful to
   move the business forward (Neil, 29/11/2026). Revisit when other projects start.
 - **Advisor use:** strategy and plan changes; the launch go/no-go; reviews of safety-critical builds;
