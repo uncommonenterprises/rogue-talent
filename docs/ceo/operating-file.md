@@ -75,6 +75,8 @@ Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the sol
 
 ## Board decisions
 
+- 29/11/2026: **launch shape** - invite-only London, public after 4-6 clean weeks (Neil: "Yes, invite-only").
+
 - 29/11/2026: **operations and safety reviewer** - no contractor; Neil does it at launch, or may ask Felix (Lucy's brother) (Neil: "No. Either I will fulfil this role at launch or I might ask Felix (Lucy's brother) to fulfil this role").
 
 - 29/11/2026: **code review** - no outside developers; Fable reviews any code (Neil: "No, we will not be engaging outside developers. Please use fable to review any code.").
@@ -104,7 +106,7 @@ Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the sol
 | B4 | Engage a solicitor this week on a fixed fee for tranche A (the advisor guesses GBP 3k-8k; get 3 quotes) | 29/11/2026 Neil: "Not yet" (no reason given). Not approved: no quotes sought. CEO keeps finishing the brief so it is ready to send; re-raise once the brief is final, with the launch-date impact (each week of delay moves the earliest launch by about a week). | 29/11/2026 |
 | B5 | Pay a human developer reviewer | DECIDED 29/11/2026, Neil: "No, we will not be engaging outside developers. Please use fable to review any code." No outside developers. The advisor (Fable) reviews code instead, starting with every flow in docs/pre-launch-human-review.md before go-live. | 29/11/2026 |
 | B6 | Contract a part-time operations and safety reviewer before go-live | DECIDED 29/11/2026, Neil: "No. Either I will fulfil this role at launch or I might ask Felix (Lucy's brother) to fulfil this role" No contractor. At launch the reviewer/safety lead is Neil, or possibly Felix. CEO follow-ups: keep the review tool fast so the daily load is small (target under 15 minutes a day at launch volumes); write a one-page reviewer guide; whoever is chosen gets the reviewer role on live and a walk-through on test first. | 29/11/2026 |
-| B7 | Launch shape: invite-only London, public after 4-6 clean weeks | Yes | 29/11/2026 |
+| B7 | Launch shape | DECIDED 29/11/2026, Neil: "Yes, invite-only" (card: invite-only London, public after 4-6 clean weeks). Hand-picked about 25 models and 10 clients; date depends on the solicitor (B4 not yet). | 29/11/2026 |
 | B8 | Restate the target: models-only will not reach GBP 10m. Commit to whole-shoot expansion, decided on 90 days of live data | Yes | 29/11/2026 |
 | B9 | LGDG brands as first clients, on standard terms (intercompany flag) | Yes | 29/11/2026 |
 | B10 | Sharetribe plan | DONE 29/11/2026: Neil sent the Console Subscription page. Plan: Build (monthly), USD 39/month, next renewal 10/12/2026; already on the new pricing, so the 01/12 legacy deadline does not affect us. Live plan shows USD 259/month billed monthly (20% off yearly); the page also mentions a "Live Lite" tier to price later. CEO recommendation: stay on Build until about 3 weeks before go-live, then Live on monthly billing (board decides at the go-live decision). No annual credit commitment (67,758 of 1,000,000 credits used in November). | 29/11/2026 |
