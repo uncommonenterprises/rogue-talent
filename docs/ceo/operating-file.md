@@ -8,6 +8,7 @@ Last updated: 29/11/2026 16:30 (CEO report session). Owed for the 30/11 report: 
 ## Objective
 
 - **Near term:** a safe, honest public launch on roguetalent.co, then the first real booking (first GBP 1).
+- **Strategy (board, 29/11/2026):** models only; grow by rapid international expansion to become the leading global platform for booking models.
 - **Long term:** Neil's target is about GBP 10m a year within about three years of mid-2026, on a
   business that does not need Neil to run it. The plan must be able to scale several times over,
   not just reach "launched".
@@ -75,6 +76,8 @@ Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the sol
 
 ## Board decisions
 
+- 29/11/2026: **strategy** - models only, dominate the space; growth = rapid international expansion to become the leading global platform for booking models. No whole-shoot expansion (Neil: "No. I want to stay models only and dominate that space. The plan for growth is to rapidly expand internationally and become the leading global platform for booking models.").
+
 - 29/11/2026: **launch shape** - invite-only London, public after 4-6 clean weeks (Neil: "Yes, invite-only").
 
 - 29/11/2026: **operations and safety reviewer** - no contractor; Neil does it at launch, or may ask Felix (Lucy's brother) (Neil: "No. Either I will fulfil this role at launch or I might ask Felix (Lucy's brother) to fulfil this role").
@@ -107,7 +110,7 @@ Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the sol
 | B5 | Pay a human developer reviewer | DECIDED 29/11/2026, Neil: "No, we will not be engaging outside developers. Please use fable to review any code." No outside developers. The advisor (Fable) reviews code instead, starting with every flow in docs/pre-launch-human-review.md before go-live. | 29/11/2026 |
 | B6 | Contract a part-time operations and safety reviewer before go-live | DECIDED 29/11/2026, Neil: "No. Either I will fulfil this role at launch or I might ask Felix (Lucy's brother) to fulfil this role" No contractor. At launch the reviewer/safety lead is Neil, or possibly Felix. CEO follow-ups: keep the review tool fast so the daily load is small (target under 15 minutes a day at launch volumes); write a one-page reviewer guide; whoever is chosen gets the reviewer role on live and a walk-through on test first. | 29/11/2026 |
 | B7 | Launch shape | DECIDED 29/11/2026, Neil: "Yes, invite-only" (card: invite-only London, public after 4-6 clean weeks). Hand-picked about 25 models and 10 clients; date depends on the solicitor (B4 not yet). | 29/11/2026 |
-| B8 | Restate the target: models-only will not reach GBP 10m. Commit to whole-shoot expansion, decided on 90 days of live data | Yes | 29/11/2026 |
+| B8 | Path to GBP 10m | DECIDED 29/11/2026, Neil: "No. I want to stay models only and dominate that space. The plan for growth is to rapidly expand internationally and become the leading global platform for booking models." Whole-shoot expansion rejected. Strategy: models only, rapid international expansion, aim to be the leading global platform for booking models. CEO follow-ups: advisor review of the international plan (market order, per-country legal/tax/age rules, payments and currency limits on Sharetribe/Stripe); keep the build ready for more than one country and currency; drop whole-shoot items from the plan. | 29/11/2026 |
 | B9 | LGDG brands as first clients, on standard terms (intercompany flag) | Yes | 29/11/2026 |
 | B10 | Sharetribe plan | DONE 29/11/2026: Neil sent the Console Subscription page. Plan: Build (monthly), USD 39/month, next renewal 10/12/2026; already on the new pricing, so the 01/12 legacy deadline does not affect us. Live plan shows USD 259/month billed monthly (20% off yearly); the page also mentions a "Live Lite" tier to price later. CEO recommendation: stay on Build until about 3 weeks before go-live, then Live on monthly billing (board decides at the go-live decision). No annual credit commitment (67,758 of 1,000,000 credits used in November). | 29/11/2026 |
 | B11 | Standing approval for one templated outreach sequence (wording approved once) | Yes, once the wording is ready | 29/11/2026 |
