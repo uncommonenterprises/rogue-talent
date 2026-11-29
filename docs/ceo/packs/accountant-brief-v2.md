@@ -1,6 +1,20 @@
 # Accountant brief v2 - Rogue Talent: three confirmations
 
-Prepared 29/11/2026. Status: DRAFT, not sent. Supersedes `docs/ceo/packs/accountant-brief.md`.
+> **ON HOLD until the payment structure is decided.** Fable's review of 29/11/2026
+> (`docs/ceo/advisor-2026-11-29-reg8-and-draft-review.md`, "Accountant brief v2: hold") found that our
+> Stripe payment flow may breach Conduct Regulations reg. 8 for clients outside the group. The payment
+> structure, and with it the VAT agent position in question 1, may change. Do not send this until the
+> board has decided the structure and question 1 has been rewritten to match it.
+
+Prepared 29/11/2026. Status: DRAFT, not sent, ON HOLD. Supersedes `docs/ceo/packs/accountant-brief.md`.
+
+## Change log
+
+| # | Where | Change | Why |
+| --- | --- | --- | --- |
+| 1 | Top | **ON HOLD** box added. | Fable: "Accountant brief v2: hold until the payment structure is decided". |
+| 2 | Question 1 | **Chargeback point** added as a fourth counter-indicator: chargebacks and Stripe's dispute fees are debited from our Stripe balance, not the model's, and we bear them. | Fable: "add the chargeback point". |
+| 3 | Question 1 | Note that Terms clauses 17 and 22, quoted in the question, are on hold pending reg. 8 advice. | Consequential on the Terms v2.1 on-hold boxes. |
 
 **Scope:** the minimum residual scope from Fable's accounting pass
 (`docs/ceo/advisor-2026-11-29-legal-accounting.md`, "Minimum residual scope"). For the group's existing
@@ -36,8 +50,11 @@ cancellations, platform reporting, which entity, group bookings) has been settle
 
 Our view (from our own adviser) is that we are the model's **disclosed agent**: the model contracts with
 the client, sets her price and bears the delivery risk, so our VAT turnover is the 15% fee only. Our
-adviser noted three counter-indicators: we provide the standard contract, we control refunds and disputes,
-and the charge is created on our Stripe account.
+adviser noted four counter-indicators: we provide the standard contract, we control refunds and disputes,
+the charge is created on our Stripe account, and **we bear chargebacks**: if a client reverses a payment
+through their card issuer, Stripe debits the amount and its dispute fee from our Stripe balance, not the
+model's, and under our draft terms we do not ask the model to repay it once she has been paid (except for
+non-attendance or fraud).
 
 Our draft Terms of Service v2 (attachment) say, in clause 22:
 
@@ -46,7 +63,9 @@ Our draft Terms of Service v2 (attachment) say, in clause 22:
 > through the Platform, the client has paid you that amount."
 
 and, in clause 3: "Each booking is a contract between the client and the model. We are not a party to it".
-Clause 17 limits our dispute decision to "the platform payment only".
+Clause 17 limits our dispute decision to "the platform payment only". [CEO, before sending: clauses 17 and
+22 are on hold in Terms v2.1 pending reg. 8 advice. Re-quote them from the final Terms, or rewrite this
+question to the chosen payment structure.]
 
 **Please confirm** that, on these Terms, only the 15% fee is our supply for VAT, or tell us what must
 change. If you think it is close, should we ask HMRC for a non-statutory clearance?
