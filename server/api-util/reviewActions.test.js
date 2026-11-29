@@ -10,6 +10,7 @@ const en = require('../../src/translations/en.json');
 const {
   CHECKLISTS,
   DECLINE_SENTENCES,
+  DECLINE_REASONS,
   DECLINE_REASONS_NEEDING_NOTE,
   FLAG_CATEGORIES,
   DECLINE_NOTE_MAX,
@@ -220,6 +221,15 @@ describe('validateActionRequest', () => {
     });
     expect(v.request.note).toBe('Photo 2\nis blurry');
   });
+
+  it('strips C1 controls and invisible direction overrides from notes (finding 18)', () => {
+    const v = validateActionRequest({
+      userId: MODEL,
+      action: 'flag',
+      note: 'Says‮ she is 21⁦\u0085‏.',
+    });
+    expect(v.request.note).toBe('Says she is 21.');
+  });
 });
 
 // ================ The rules ================ //
@@ -376,6 +386,27 @@ describe('planAction', () => {
         rejectionReason: `${DECLINE_SENTENCES.model['photo-quality']} Photo 2.`,
       }
     );
+  });
+
+  it('reason codes must be in the contract list; inherited object keys never pass (finding 13)', () => {
+    expect(DECLINE_REASONS).toEqual(contract.declineReasons);
+    ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf'].forEach(reason => {
+      expect(plan('decline', modelTarget({}), { reason, note: 'x' })).toMatchObject({
+        status: 400,
+        body: { error: 'invalid-reason' },
+      });
+      expect(plan('decline', clientTarget({}), { reason, note: 'x' })).toMatchObject({
+        body: { error: 'invalid-reason' },
+      });
+      expect(plan('flag', modelTarget({}), { reason, note: 'x' })).toMatchObject({
+        body: { error: 'invalid-reason' },
+      });
+      expect(buildRejectionReasonText('model', reason, 'x')).toBeNull();
+    });
+    // A client reason is not valid for a model, and vice versa.
+    expect(plan('decline', modelTarget({}), { reason: 'company-not-found' })).toMatchObject({
+      body: { error: 'invalid-reason' },
+    });
   });
 
   it('flag: never on a declined person; needs a category and a note; works on approved people', () => {

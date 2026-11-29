@@ -141,6 +141,16 @@ const DECLINE_SENTENCES = {
     'not-suitable': "Your business isn't a fit for Rogue Talent at the moment.",
   },
 };
+// The reason codes, as plain lists (finding 13): a reason is valid only if it is IN this list, so
+// an inherited object key such as "constructor" or "__proto__" can never pass as a reason.
+const DECLINE_REASONS = {
+  model: Object.keys(DECLINE_SENTENCES.model),
+  client: Object.keys(DECLINE_SENTENCES.client),
+};
+const isDeclineReason = (kind, reason) =>
+  typeof reason === 'string' &&
+  Array.isArray(DECLINE_REASONS[kind]) &&
+  DECLINE_REASONS[kind].includes(reason);
 const DECLINE_REASONS_NEEDING_NOTE = ['not-suitable'];
 const FLAG_CATEGORIES = ['under-18', 'stolen-photos', 'coercion', 'other'];
 const DECLINE_NOTE_MAX = 300;
@@ -158,9 +168,12 @@ const cleanText = value =>
   typeof value === 'string'
     ? value
         .replace(/\r\n?/g, '\n')
-        // Control characters other than line breaks and tabs never belong in a note.
+        // Control characters other than line breaks and tabs never belong in a note, nor do
+        // the C1 controls or the invisible direction overrides that can make a note read
+        // differently from what was typed (finding 18).
         // eslint-disable-next-line no-control-regex
-        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g, '')
+        .replace(/[‎‏‪-‮⁦-⁩]/g, '')
         .trim()
     : '';
 
@@ -232,10 +245,10 @@ const isChecklistComplete = (ticked, required) =>
  * @returns {string|null} null for an unknown reason
  */
 const buildRejectionReasonText = (kind, reasonCode, note) => {
-  const sentence = DECLINE_SENTENCES[kind]?.[reasonCode];
-  if (!sentence) {
+  if (!isDeclineReason(kind, reasonCode)) {
     return null;
   }
+  const sentence = DECLINE_SENTENCES[kind][reasonCode];
   return note ? `${sentence} ${note}` : sentence;
 };
 
@@ -345,7 +358,7 @@ const planAction = ({ request, access, target, caseStoreReady = true }) => {
     if (decision === REVIEW_DECISION_DECLINED) {
       return { ok: true, already: true };
     }
-    if (!DECLINE_SENTENCES[target.kind]?.[reason]) {
+    if (!isDeclineReason(target.kind, reason)) {
       return fail(400, 'invalid-reason');
     }
     if (note.length > DECLINE_NOTE_MAX) {
@@ -748,6 +761,7 @@ module.exports = {
   ACTIONS,
   CHECKLISTS,
   DECLINE_SENTENCES,
+  DECLINE_REASONS,
   DECLINE_REASONS_NEEDING_NOTE,
   FLAG_CATEGORIES,
   DECLINE_NOTE_MAX,
