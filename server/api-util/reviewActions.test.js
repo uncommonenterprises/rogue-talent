@@ -23,11 +23,14 @@ const {
   buildDeclineUpdate,
   buildFlagUpdate,
   buildReopenUpdate,
+  buildClearHoldMetadata,
   buildRejectionReasonText,
   applyReviewAction,
 } = require('./reviewActions');
 const { openCase } = require('./reviewCaseStore');
 const log = require('../log');
+const { isReviewHeld } = require('./reviewDecision');
+const { lockedCount } = require('./userLock');
 
 const REVIEWER = 'aaaaaaaa-0000-4000-8000-00000000000a';
 const ADMIN = 'aaaaaaaa-0000-4000-8000-00000000000b';
@@ -83,32 +86,75 @@ const modelListing = (state = 'pendingApproval') => ({
   },
 });
 
-// A fake Integration SDK that records every call in order.
-const makeSdk = ({ user, listings = [], failPermissions = false, failUpdate = false } = {}) => {
+// A STATEFUL fake Integration SDK: records every call in order, and applies profile and
+// permission writes to the stored person, so a re-read after a write sees the write (as the real
+// API does). `delay` (optional) is awaited before every call, to interleave concurrent actions.
+const clone = value => JSON.parse(JSON.stringify(value));
+const applyData = (target, patch) => {
+  Object.keys(patch || {}).forEach(key => {
+    if (patch[key] === null) {
+      delete target[key];
+    } else {
+      target[key] = patch[key];
+    }
+  });
+};
+const makeSdk = ({
+  user,
+  listings = [],
+  failPermissions = false,
+  failUpdate = false,
+  delay = () => Promise.resolve(),
+} = {}) => {
   const calls = [];
+  const state = { user: user ? clone(user) : null, listings: clone(listings) };
   return {
     calls,
+    state,
     users: {
-      show: jest.fn(() => {
-        calls.push('users.show');
-        return user
-          ? Promise.resolve({ data: { data: user, included: [] } })
-          : Promise.reject({ status: 404 });
-      }),
-      updateProfile: jest.fn(params => {
-        calls.push(['updateProfile', params]);
-        return failUpdate ? Promise.reject({ status: 500 }) : Promise.resolve({});
-      }),
-      updatePermissions: jest.fn(params => {
-        calls.push(['updatePermissions', params.initiateTransactions]);
-        return failPermissions ? Promise.reject({ status: 500 }) : Promise.resolve({});
-      }),
+      show: jest.fn(() =>
+        delay().then(() => {
+          calls.push('users.show');
+          return state.user
+            ? { data: { data: clone(state.user), included: [] } }
+            : Promise.reject({ status: 404 });
+        })
+      ),
+      updateProfile: jest.fn(params =>
+        delay().then(() => {
+          calls.push(['updateProfile', params]);
+          if (failUpdate) {
+            return Promise.reject({ status: 500 });
+          }
+          const profile = state.user.attributes.profile;
+          profile.metadata = profile.metadata || {};
+          profile.privateData = profile.privateData || {};
+          applyData(profile.metadata, params.metadata);
+          applyData(profile.privateData, params.privateData);
+          return {};
+        })
+      ),
+      updatePermissions: jest.fn(params =>
+        delay().then(() => {
+          calls.push(['updatePermissions', params.initiateTransactions]);
+          if (failPermissions) {
+            return Promise.reject({ status: 500 });
+          }
+          state.user.attributes.permissions = {
+            ...(state.user.attributes.permissions || {}),
+            initiateTransactions: params.initiateTransactions,
+          };
+          return {};
+        })
+      ),
     },
     listings: {
-      query: jest.fn(() => {
-        calls.push('listings.query');
-        return Promise.resolve({ data: { data: listings } });
-      }),
+      query: jest.fn(() =>
+        delay().then(() => {
+          calls.push('listings.query');
+          return { data: { data: clone(state.listings) } };
+        })
+      ),
     },
   };
 };
@@ -117,8 +163,18 @@ const makeDeps = (sdk, overrides = {}) => ({
   now: () => NOW,
   env: ENV,
   newCaseId: () => 'case-1',
+  // Applies the visibility change to the fake listing, like the real reconcile.
   reconcile: jest.fn(args => {
     sdk.calls.push(['reconcile', args.verified]);
+    const listing = sdk.state.listings[0];
+    if (listing) {
+      const from = listing.attributes.state;
+      if (args.verified && (from === 'pendingApproval' || from === 'closed')) {
+        listing.attributes.state = 'published';
+      } else if (!args.verified && from === 'published') {
+        listing.attributes.state = 'closed';
+      }
+    }
     return Promise.resolve({ reconciled: true });
   }),
   getStripeFlags: jest.fn(() => Promise.resolve({ charges_enabled: true, payouts_enabled: true })),
@@ -545,11 +601,16 @@ describe('applyReviewAction', () => {
       status: 200,
       body: { ok: true, action: 'approve', complete: true, pending: [], already: false },
     });
+    // Re-read after the write; grant only from that fresh read; re-read again to confirm.
     expect(callNames(sdk)).toEqual([
       'users.show',
       'listings.query',
       'updateProfile:payload',
+      'users.show',
+      'listings.query',
       'updatePermissions:permission/allow',
+      'users.show',
+      'listings.query',
     ]);
   });
 
@@ -583,7 +644,11 @@ describe('applyReviewAction', () => {
     expect(callNames(retrySdk)).toEqual([
       'users.show',
       'listings.query',
+      'users.show',
+      'listings.query',
       'updatePermissions:permission/allow',
+      'users.show',
+      'listings.query',
     ]);
   });
 
@@ -611,7 +676,11 @@ describe('applyReviewAction', () => {
       'users.show',
       'listings.query',
       'updateProfile:payload',
+      'users.show',
+      'listings.query',
       'reconcile:true',
+      'users.show',
+      'listings.query',
     ]);
 
     const unknownSdk = makeSdk({ user: modelUser(), listings: [modelListing()] });
@@ -654,6 +723,8 @@ describe('applyReviewAction', () => {
       'listings.query',
       'updatePermissions:permission/deny',
       'updateProfile:payload',
+      'users.show',
+      'listings.query',
       'reconcile:false',
     ]);
     const written = sdk.calls.find(c => c[0] === 'updateProfile')[1];
@@ -699,7 +770,13 @@ describe('applyReviewAction', () => {
     });
     const retry = await run(retrySdk, reviewer, { userId: MODEL, action: 'decline' });
     expect(retry.body).toMatchObject({ complete: true, already: true });
-    expect(callNames(retrySdk)).toEqual(['users.show', 'listings.query', 'reconcile:false']);
+    expect(callNames(retrySdk)).toEqual([
+      'users.show',
+      'listings.query',
+      'users.show',
+      'listings.query',
+      'reconcile:false',
+    ]);
   });
 
   it('flag: revoke, sealed hold, hide, alert safety@; nothing readable in public data', async () => {
@@ -720,6 +797,8 @@ describe('applyReviewAction', () => {
       'listings.query',
       'updatePermissions:permission/deny',
       'updateProfile:payload',
+      'users.show',
+      'listings.query',
       'reconcile:false',
       'alert',
     ]);
@@ -803,6 +882,8 @@ describe('applyReviewAction', () => {
       'listings.query',
       'updatePermissions:permission/deny',
       'updateProfile:payload',
+      'users.show',
+      'listings.query',
     ]);
     expect(deps.sendAlert).not.toHaveBeenCalled();
   });
@@ -828,5 +909,218 @@ describe('applyReviewAction', () => {
     });
     expect(res).toEqual({ status: 503, body: { error: 'busy', status: 503 } });
     expect(sdk.users.updateProfile).not.toHaveBeenCalled();
+  });
+});
+
+// ================ Concurrency (Fable review 29/11/2026, finding 1) ================ //
+
+// Deterministic pseudo-random numbers, so a failing interleaving can be replayed by its seed.
+const mulberry32 = seed => () => {
+  let t = (seed += 0x6d2b79f5);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const hops = n =>
+  n <= 0
+    ? Promise.resolve()
+    : new Promise(resolve => setImmediate(resolve)).then(() => hops(n - 1));
+const randomDelay = rand => () => hops(Math.floor(rand() * 4));
+
+const rightsOf = sdk => sdk.state.user.attributes.permissions?.initiateTransactions;
+const listingStateOf = sdk => sdk.state.listings[0]?.attributes?.state;
+const NO_LOCK = (key, fn) => fn();
+
+const approveClient = { userId: CLIENT, action: 'approve', checklist: CHECKLISTS.company };
+const approveModel = { userId: MODEL, action: 'approve', checklist: CHECKLISTS.model };
+const flagBody = userId => ({ userId, action: 'flag', reason: 'under-18', note: 'Looks young.' });
+
+// Run an approve (reviewer) and a flag (admin) at the same moment, in a random start order.
+const raceApproveAndFlag = async ({ sdk, approveBody, flagUserId, rand, lock }) => {
+  const extra = lock ? { lock } : {};
+  const approve = () => run(sdk, reviewer, approveBody, extra);
+  const flag = () => run(sdk, admin, flagBody(flagUserId), extra);
+  const [first, second] = rand() < 0.5 ? [approve, flag] : [flag, approve];
+  return Promise.all([first(), second()]);
+};
+
+describe('concurrent approve and flag (finding 1)', () => {
+  const SEEDS = Array.from({ length: 60 }, (_, i) => i + 1);
+
+  it('with the per-user lock, a client always ends held with no booking rights', async () => {
+    for (const seed of SEEDS) {
+      const rand = mulberry32(seed);
+      const sdk = makeSdk({ user: clientUser(), delay: randomDelay(rand) });
+      const results = await raceApproveAndFlag({
+        sdk,
+        approveBody: approveClient,
+        flagUserId: CLIENT,
+        rand,
+      });
+      results.forEach(r => expect([200, 409]).toContain(r.status));
+      expect(isReviewHeld(sdk.state.user)).toBe(true);
+      expect(rightsOf(sdk)).not.toBe('permission/allow');
+    }
+    expect(lockedCount()).toBe(0);
+  });
+
+  it('with the per-user lock, a model always ends held and hidden', async () => {
+    for (const seed of SEEDS) {
+      const rand = mulberry32(seed);
+      const sdk = makeSdk({
+        user: modelUser(),
+        listings: [modelListing('pendingApproval')],
+        delay: randomDelay(rand),
+      });
+      await raceApproveAndFlag({ sdk, approveBody: approveModel, flagUserId: MODEL, rand });
+      expect(isReviewHeld(sdk.state.user)).toBe(true);
+      expect(listingStateOf(sdk)).not.toBe('published');
+    }
+  });
+
+  it('the lock makes the second action start from a fresh read: approve after a flag is refused', async () => {
+    const sdk = makeSdk({ user: clientUser(), delay: () => hops(2) });
+    const [flag, approve] = await Promise.all([
+      run(sdk, admin, flagBody(CLIENT)),
+      run(sdk, reviewer, approveClient),
+    ]);
+    expect(flag.status).toBe(200);
+    expect(approve).toMatchObject({ status: 409, body: { error: 'flag-open' } });
+    expect(sdk.users.updatePermissions).not.toHaveBeenCalledWith(
+      expect.objectContaining({ initiateTransactions: 'permission/allow' })
+    );
+  });
+
+  it('even WITHOUT the lock (e.g. a second instance), the re-reads never leave a held client able to book', async () => {
+    for (const seed of Array.from({ length: 200 }, (_, i) => i + 1)) {
+      const rand = mulberry32(seed);
+      const sdk = makeSdk({ user: clientUser(), delay: randomDelay(rand) });
+      await raceApproveAndFlag({
+        sdk,
+        approveBody: approveClient,
+        flagUserId: CLIENT,
+        rand,
+        lock: NO_LOCK,
+      });
+      if (isReviewHeld(sdk.state.user)) {
+        expect(rightsOf(sdk)).not.toBe('permission/allow');
+      }
+    }
+  });
+
+  it('even WITHOUT the lock, the re-reads never leave a held model published', async () => {
+    for (const seed of Array.from({ length: 200 }, (_, i) => i + 1)) {
+      const rand = mulberry32(seed);
+      const sdk = makeSdk({
+        user: modelUser(),
+        listings: [modelListing('pendingApproval')],
+        delay: randomDelay(rand),
+      });
+      await raceApproveAndFlag({
+        sdk,
+        approveBody: approveModel,
+        flagUserId: MODEL,
+        rand,
+        lock: NO_LOCK,
+      });
+      if (isReviewHeld(sdk.state.user)) {
+        expect(listingStateOf(sdk)).not.toBe('published');
+      }
+    }
+  });
+
+  // A write from outside this process lands at a chosen moment.
+  const injectAfter = (mockFn, effect) => {
+    const original = mockFn.getMockImplementation();
+    mockFn.mockImplementation(params =>
+      original(params).then(result => {
+        effect(params);
+        return result;
+      })
+    );
+  };
+  const holdFromElsewhere = sdk => () => {
+    sdk.state.user.attributes.profile.metadata.reviewHold = true;
+  };
+
+  it('approve: a hold that lands right after the decision write means no rights, 409', async () => {
+    const sdk = makeSdk({ user: clientUser() });
+    injectAfter(sdk.users.updateProfile, holdFromElsewhere(sdk));
+    const res = await run(sdk, reviewer, approveClient, { lock: NO_LOCK });
+    expect(res).toEqual({
+      status: 409,
+      body: { error: 'changed-during-action', status: 409, written: true },
+    });
+    expect(rightsOf(sdk)).toBe('permission/deny');
+    expect(sdk.users.updatePermissions).not.toHaveBeenCalled();
+  });
+
+  it('approve: a hold that lands right after the grant is caught by the confirming re-read', async () => {
+    const sdk = makeSdk({ user: clientUser() });
+    injectAfter(sdk.users.updatePermissions, params => {
+      if (params.initiateTransactions === 'permission/allow') {
+        holdFromElsewhere(sdk)();
+      }
+    });
+    const res = await run(sdk, reviewer, approveClient, { lock: NO_LOCK });
+    expect(res.status).toBe(409);
+    expect(callNames(sdk).filter(c => c.startsWith('updatePermissions'))).toEqual([
+      'updatePermissions:permission/allow',
+      'updatePermissions:permission/deny',
+    ]);
+    expect(rightsOf(sdk)).toBe('permission/deny');
+  });
+
+  it('approve model: a hold after the write means the profile is hidden, never published', async () => {
+    const sdk = makeSdk({ user: modelUser(), listings: [modelListing('pendingApproval')] });
+    injectAfter(sdk.users.updateProfile, holdFromElsewhere(sdk));
+    const res = await run(sdk, reviewer, approveModel, { lock: NO_LOCK });
+    expect(res.status).toBe(409);
+    expect(callNames(sdk)).not.toContain('reconcile:true');
+    expect(callNames(sdk)).toContain('reconcile:false');
+  });
+
+  it('approve: if the re-read fails, nothing is granted (fail closed) and it reports pending', async () => {
+    const sdk = makeSdk({ user: clientUser() });
+    const original = sdk.users.show.getMockImplementation();
+    let reads = 0;
+    sdk.users.show.mockImplementation(params => {
+      reads += 1;
+      return reads === 2 ? Promise.reject({ status: 500 }) : original(params);
+    });
+    const res = await run(sdk, reviewer, approveClient);
+    expect(res.body).toMatchObject({ complete: false, pending: ['transaction-rights'] });
+    expect(sdk.users.updatePermissions).not.toHaveBeenCalled();
+  });
+
+  it('decline: rights granted elsewhere between the revoke and the write are revoked again', async () => {
+    const sdk = makeSdk({ user: clientUser({}, 'permission/allow') });
+    injectAfter(sdk.users.updateProfile, () => {
+      sdk.state.user.attributes.permissions = { initiateTransactions: 'permission/allow' };
+    });
+    const res = await run(sdk, reviewer, {
+      userId: CLIENT,
+      action: 'decline',
+      reason: 'missing-info',
+    });
+    expect(res.body).toMatchObject({ complete: true });
+    expect(rightsOf(sdk)).toBe('permission/deny');
+  });
+});
+
+describe('buildClearHoldMetadata (finding 1)', () => {
+  it('clearing a hold always writes the review decision explicitly', () => {
+    expect(buildClearHoldMetadata(null)).toEqual({
+      reviewHold: null,
+      reviewCase: null,
+      reviewDecision: null,
+    });
+    expect(buildClearHoldMetadata('declined')).toMatchObject({ reviewDecision: 'declined' });
+    expect(buildClearHoldMetadata('approved')).toMatchObject({ reviewDecision: 'approved' });
+  });
+  it('refuses to clear a hold without an explicit decision', () => {
+    [undefined, 'Approved', '', true].forEach(value => {
+      expect(() => buildClearHoldMetadata(value)).toThrow();
+    });
   });
 });

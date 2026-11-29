@@ -143,8 +143,27 @@ beforeEach(() => {
       id === CLIENT_ID ? Promise.resolve(target) : Promise.reject({ status: 404 })
     );
   mockListingsQuery.mockReset().mockResolvedValue({ data: { data: [], included: [], meta: {} } });
-  mockUpdateProfile.mockReset().mockResolvedValue({});
-  mockUpdatePermissions.mockReset().mockResolvedValue({});
+  // Writes land on the stored person, so the re-read after a write sees them (as in Sharetribe).
+  const applyData = (into, patch) =>
+    Object.keys(patch || {}).forEach(key => {
+      if (patch[key] === null) {
+        delete into[key];
+      } else {
+        into[key] = patch[key];
+      }
+    });
+  mockUpdateProfile.mockReset().mockImplementation(params => {
+    const profile = target.data.data.attributes.profile;
+    profile.metadata = { ...(profile.metadata || {}) };
+    profile.privateData = { ...(profile.privateData || {}) };
+    applyData(profile.metadata, params.metadata);
+    applyData(profile.privateData, params.privateData);
+    return Promise.resolve({});
+  });
+  mockUpdatePermissions.mockReset().mockImplementation(params => {
+    target.data.data.attributes.permissions = { initiateTransactions: params.initiateTransactions };
+    return Promise.resolve({});
+  });
   // jest resetMocks is on, so the mailer fake needs its behaviour back before each test.
   sendMail.mockImplementation(() => Promise.resolve({ sent: true }));
 });

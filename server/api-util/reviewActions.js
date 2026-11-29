@@ -65,6 +65,7 @@ const {
 const { reconcileModelListingVisibility, computeModelVerified } = require('./modelVisibility');
 const { getStripeAccountFlags } = require('./stripeConnectStatus');
 const { sendSafeguardingAlert } = require('./safeguardingAlert');
+const { withUserLock } = require('./userLock');
 const log = require('../log');
 
 const ACTION_APPROVE = 'approve';
@@ -493,6 +494,33 @@ const buildReopenUpdate = ({ user, reviewerId, nowIso }) => ({
   },
 });
 
+// ================ Clearing a hold (finding 1) ================ //
+
+/**
+ * The metadata to write when a hold is cleared. The ONLY way code may clear a hold (stage 2b's
+ * case close will use it): it insists on an EXPLICIT review decision in the same write, because
+ * a decision written while the person was held (e.g. an approve that raced a flag) is hidden by
+ * the hold and would otherwise silently reappear the moment the hold is removed.
+ *
+ * @param {('approved'|'declined'|null)} decision - required; null = back to the queue
+ * @returns {Object} metadata for users.updateProfile
+ * @throws {Error} when the decision is missing or not one of the three values
+ */
+const buildClearHoldMetadata = decision => {
+  if (
+    decision !== null &&
+    decision !== REVIEW_DECISION_APPROVED &&
+    decision !== REVIEW_DECISION_DECLINED
+  ) {
+    throw new Error('Clearing a review hold needs an explicit reviewDecision');
+  }
+  return {
+    [REVIEW_HOLD_METADATA_KEY]: null,
+    [CASE_METADATA_KEY]: null,
+    [REVIEW_DECISION_METADATA_KEY]: decision,
+  };
+};
+
 // ================ Steps ================ //
 
 const setRights = (integrationSdk, target, value) => {
@@ -507,14 +535,41 @@ const setRights = (integrationSdk, target, value) => {
 const reconcileOk = result => result && result.why !== 'error' && result.why !== 'not-configured';
 
 /**
+ * Does this (freshly read) person hold an approval right now? A hold, a ban or a deletion means
+ * no, whatever is stored (getReviewDecision is null while held).
+ * @param {Object} user
+ * @returns {boolean}
+ */
+const isApprovedNow = user =>
+  !!user && !isBlockedUser(user) && getReviewDecision(user) === REVIEW_DECISION_APPROVED;
+
+const changedDuringAction = () => ({
+  status: 409,
+  body: { error: 'changed-during-action', status: 409, written: true },
+});
+
+/**
  * Apply one review action. Never throws; resolves { status, body } for the endpoint.
+ *
+ * CONCURRENCY (finding 1): the whole action runs inside a per-user in-process lock
+ * (userLock.js), so two reviewers acting on the same person run one after the other and the
+ * second starts from a fresh read (e.g. an approve after a flag is refused with flag-open). We
+ * run ONE Railway instance, so the lock covers every review action today. As a second line,
+ * after every main write the person is RE-READ and access is decided from that fresh read:
+ *   - approve grants rights / goes live only if getReviewDecision(fresh) is still 'approved',
+ *     then re-reads once more; if the person is no longer approved at either read (a flag,
+ *     reopen or Console change landed in between), it revokes rights and hides the profile
+ *     and answers 409 changed-during-action.
+ *   - decline, flag and reopen re-read after their write and make sure rights are denied and the
+ *     profile hidden (unless the fresh read shows an approval made since, which they leave).
+ * The 10-minute invariant sweep (reviewInvariants.js) is the third line.
  *
  * @param {Object} params
  * @param {Object} params.integrationSdk
  * @param {Object} params.access - from resolveReviewer ({ userId, isAdmin })
  * @param {Object} params.body - the request body
  * @param {Object} [params.deps] - injectable: reconcile, getStripeFlags, computeVerified,
- *   sendAlert, now (() => Date), env, newCaseId, onWritten
+ *   sendAlert, now (() => Date), env, newCaseId, onWritten, lock
  * @returns {Promise<{status: number, body: Object}>}
  */
 const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
@@ -527,6 +582,7 @@ const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
     env = process.env,
     newCaseId,
     onWritten = () => {},
+    lock = withUserLock,
   } = deps;
 
   const validated = validateActionRequest(body);
@@ -557,8 +613,10 @@ const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
     };
   };
 
-  return loadTarget(integrationSdk, request.userId)
-    .then(target => {
+  const reload = () => loadTarget(integrationSdk, request.userId);
+
+  const runLocked = () =>
+    reload().then(target => {
       const plan = planAction({
         request,
         access,
@@ -603,6 +661,52 @@ const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
               }
             });
 
+      // From a FRESH read: booking rights denied and (models) the profile hidden. A failed step
+      // is reported in `pending` (and the invariant sweep retries it).
+      const enforceNoAccess = fresh => {
+        if (!fresh?.user) {
+          return hideModel();
+        }
+        return setRights(integrationSdk, fresh, PERMISSION_DENY)
+          .then(
+            r => {
+              if (r.changed) {
+                onWritten();
+              }
+            },
+            err => {
+              log.error(err, 'review-action-revoke-failed', ctx);
+              if (!pending.includes(STEP_TRANSACTION_RIGHTS)) {
+                pending.push(STEP_TRANSACTION_RIGHTS);
+              }
+            }
+          )
+          .then(() => hideModel());
+      };
+
+      // After decline / flag / reopen: re-read, then make sure access is really gone.
+      const settleRemoval = () =>
+        reload().then(
+          fresh => {
+            if (fresh && isApprovedNow(fresh.user)) {
+              // Approved again since our write (only possible from Console or another
+              // instance): leave their decision alone, but say so loudly.
+              log.error(
+                new Error('Review state changed during a review action'),
+                'review-action-state-changed',
+                ctx
+              );
+              return null;
+            }
+            return enforceNoAccess(fresh);
+          },
+          err => {
+            log.error(err, 'review-action-reread-failed', ctx);
+            // Rights were already revoked before the write; hiding reads the listing itself.
+            return hideModel();
+          }
+        );
+
       const mainWriteFailed = err => {
         log.error(err, 'review-action-write-failed', ctx);
         return {
@@ -612,47 +716,89 @@ const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
       };
 
       if (request.action === ACTION_APPROVE) {
+        // Grant rights (clients) or reconcile visibility (models) from a FRESH read.
+        const grant = fresh => {
+          if (kind === KIND_CLIENT) {
+            return setRights(integrationSdk, fresh, PERMISSION_ALLOW)
+              .then(r => {
+                if (r.changed) {
+                  onWritten();
+                }
+              })
+              .catch(err => {
+                log.error(err, 'review-action-grant-failed', ctx);
+                pending.push(STEP_TRANSACTION_RIGHTS);
+              })
+              .then(() => ({}));
+          }
+          // Model: goes live now only if Stripe is already complete (existing rules).
+          return getStripeFlags(fresh.stripeAccountId).then(flags => {
+            if (!flags) {
+              return { live: false };
+            }
+            const verified = computeVerified({
+              userState: fresh.user.attributes?.state,
+              reviewDecision: getReviewDecision(fresh.user),
+              stripeAccountData: flags,
+            });
+            return reconcile({
+              userId,
+              verified,
+              reason: 'review-approve',
+              stripeAccountId: fresh.stripeAccountId,
+            }).then(r => {
+              if (!reconcileOk(r)) {
+                pending.push(STEP_PROFILE_VISIBILITY);
+              }
+              return { live: verified && reconcileOk(r) };
+            });
+          });
+        };
+
+        const superseded = fresh => {
+          log.error(
+            new Error('Approve superseded: the person is no longer approved'),
+            'review-approve-superseded',
+            ctx
+          );
+          return enforceNoAccess(fresh).then(changedDuringAction);
+        };
+
         const write = already
           ? Promise.resolve(true)
           : writeProfile(buildApproveUpdate({ user, reviewerId, nowIso })).then(() => true);
         return write.then(
-          () => {
-            if (kind === KIND_CLIENT) {
-              return setRights(integrationSdk, target, PERMISSION_ALLOW)
-                .then(r => {
-                  if (r.changed) {
-                    onWritten();
-                  }
-                })
-                .catch(err => {
-                  log.error(err, 'review-action-grant-failed', ctx);
-                  pending.push(STEP_TRANSACTION_RIGHTS);
-                })
-                .then(() => done({ already }));
-            }
-            // Model: goes live now only if Stripe is already complete (existing rules).
-            return getStripeFlags(target.stripeAccountId).then(flags => {
-              if (!flags) {
-                return done({ already, live: false });
-              }
-              const verified = computeVerified({
-                userState: user.attributes?.state,
-                reviewDecision: REVIEW_DECISION_APPROVED,
-                stripeAccountData: flags,
-              });
-              return reconcile({
-                userId,
-                verified,
-                reason: 'review-approve',
-                stripeAccountId: target.stripeAccountId,
-              }).then(r => {
-                if (!reconcileOk(r)) {
-                  pending.push(STEP_PROFILE_VISIBILITY);
+          () =>
+            reload().then(
+              fresh => {
+                if (!fresh || !isApprovedNow(fresh.user)) {
+                  return superseded(fresh);
                 }
-                return done({ already, live: verified && reconcileOk(r) });
-              });
-            });
-          },
+                return grant(fresh).then(extra =>
+                  reload().then(
+                    verify => {
+                      if (!verify || !isApprovedNow(verify.user)) {
+                        return superseded(verify);
+                      }
+                      return done({ already, ...extra });
+                    },
+                    err => {
+                      // Could not confirm; the invariant sweep re-checks within 10 minutes.
+                      log.error(err, 'review-action-reread-failed', ctx);
+                      return done({ already, ...extra });
+                    }
+                  )
+                );
+              },
+              err => {
+                // Fail closed: without a fresh read nothing is granted. Re-sending retries.
+                log.error(err, 'review-action-reread-failed', ctx);
+                pending.push(
+                  kind === KIND_CLIENT ? STEP_TRANSACTION_RIGHTS : STEP_PROFILE_VISIBILITY
+                );
+                return done({ already });
+              }
+            ),
           err => mainWriteFailed(err)
         );
       }
@@ -681,19 +827,19 @@ const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
                   rejectionReason: plan.rejectionReason,
                 })
               );
-          return write.then(() => hideModel().then(() => done({ already })), mainWriteFailed);
+          return write.then(() => settleRemoval().then(() => done({ already })), mainWriteFailed);
         }
 
         if (request.action === ACTION_REOPEN) {
           const write = already
             ? Promise.resolve()
             : writeProfile(buildReopenUpdate({ user, reviewerId, nowIso }));
-          return write.then(() => hideModel().then(() => done({ already })), mainWriteFailed);
+          return write.then(() => settleRemoval().then(() => done({ already })), mainWriteFailed);
         }
 
         // Flag.
         if (already) {
-          return hideModel().then(() => done({ already }));
+          return settleRemoval().then(() => done({ already }));
         }
         let record;
         let sealedCase;
@@ -715,7 +861,7 @@ const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
         }
         return writeProfile(buildFlagUpdate({ user, sealedCase })).then(
           () =>
-            hideModel()
+            settleRemoval()
               .then(() =>
                 sendAlert({
                   kind: 'review-flag',
@@ -740,17 +886,18 @@ const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
           mainWriteFailed
         );
       });
-    })
-    .catch(err => {
-      log.error(err, 'review-action-failed', ctx);
-      const rateLimited = (err?.status || err?.statusCode) === 429;
-      return {
-        status: rateLimited ? 503 : 500,
-        body: rateLimited
-          ? { error: 'busy', status: 503 }
-          : { error: 'review-action-failed', status: 500 },
-      };
     });
+
+  return lock(request.userId, runLocked).catch(err => {
+    log.error(err, 'review-action-failed', ctx);
+    const rateLimited = (err?.status || err?.statusCode) === 429;
+    return {
+      status: rateLimited ? 503 : 500,
+      body: rateLimited
+        ? { error: 'busy', status: 503 }
+        : { error: 'review-action-failed', status: 500 },
+    };
+  });
 };
 
 module.exports = {
@@ -786,5 +933,7 @@ module.exports = {
   buildDeclineUpdate,
   buildFlagUpdate,
   buildReopenUpdate,
+  buildClearHoldMetadata,
+  isApprovedNow,
   applyReviewAction,
 };
