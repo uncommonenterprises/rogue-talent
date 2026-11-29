@@ -75,6 +75,8 @@ Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the sol
 
 ## Board decisions
 
+- 29/11/2026: **operations and safety reviewer** - no contractor; Neil does it at launch, or may ask Felix (Lucy's brother) (Neil: "No. Either I will fulfil this role at launch or I might ask Felix (Lucy's brother) to fulfil this role").
+
 - 29/11/2026: **code review** - no outside developers; Fable reviews any code (Neil: "No, we will not be engaging outside developers. Please use fable to review any code.").
 
 - 29/11/2026: **contracting company** - Uncommon Enterprises Ltd contracts with users and takes the booking fee (Neil: "Uncommon Enterprises"). No Rogue Talent Ltd.
@@ -101,7 +103,7 @@ Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the sol
 | B3 | Permission allowlist | DONE: Neil applied it 29/11/2026 | 29/11/2026 |
 | B4 | Engage a solicitor this week on a fixed fee for tranche A (the advisor guesses GBP 3k-8k; get 3 quotes) | 29/11/2026 Neil: "Not yet" (no reason given). Not approved: no quotes sought. CEO keeps finishing the brief so it is ready to send; re-raise once the brief is final, with the launch-date impact (each week of delay moves the earliest launch by about a week). | 29/11/2026 |
 | B5 | Pay a human developer reviewer | DECIDED 29/11/2026, Neil: "No, we will not be engaging outside developers. Please use fable to review any code." No outside developers. The advisor (Fable) reviews code instead, starting with every flow in docs/pre-launch-human-review.md before go-live. | 29/11/2026 |
-| B6 | Contract a part-time operations and safety reviewer before go-live | Yes. It is the only route to not needing Neil daily | 29/11/2026 |
+| B6 | Contract a part-time operations and safety reviewer before go-live | DECIDED 29/11/2026, Neil: "No. Either I will fulfil this role at launch or I might ask Felix (Lucy's brother) to fulfil this role" No contractor. At launch the reviewer/safety lead is Neil, or possibly Felix. CEO follow-ups: keep the review tool fast so the daily load is small (target under 15 minutes a day at launch volumes); write a one-page reviewer guide; whoever is chosen gets the reviewer role on live and a walk-through on test first. | 29/11/2026 |
 | B7 | Launch shape: invite-only London, public after 4-6 clean weeks | Yes | 29/11/2026 |
 | B8 | Restate the target: models-only will not reach GBP 10m. Commit to whole-shoot expansion, decided on 90 days of live data | Yes | 29/11/2026 |
 | B9 | LGDG brands as first clients, on standard terms (intercompany flag) | Yes | 29/11/2026 |
@@ -128,7 +130,7 @@ Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the sol
 
 ## Known risks
 
-- **Neil's time.** Mitigation: batch approvals; make every board item answerable in a minute.
+- **Neil's time.** Neil (or possibly Felix) will be the reviewer and safety lead at launch, so the review tool must keep daily effort small. Mitigation: batch approvals; make every board item answerable in a minute.
 - **Legal lead time.** Nothing at the solicitor has been sent yet. Getting the brief to a solicitor is the
   single most schedule-critical external action.
 - **Leaked Sharetribe secret still not rotated.** Must happen before live.
