@@ -1,7 +1,42 @@
 {
   "permissions": {
     "allow": [
-      "mcp__playwright__*"
+      "mcp__playwright__*",
+      "mcp__Claude_Browser__*",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push origin main*)",
+      "Bash(git pull*)",
+      "Bash(git fetch*)",
+      "Bash(git worktree *)",
+      "Bash(git merge *)",
+      "Bash(git checkout *)",
+      "Bash(git branch*)",
+      "Bash(CI=true node scripts/build.js*)",
+      "Bash(node scripts/build-server.js*)",
+      "Bash(CI=true node scripts/test.js*)",
+      "Bash(npx jest *)",
+      "Bash(node *)",
+      "Bash(python3 *)",
+      "Bash(curl -s https://test.roguetalent.co*)",
+      "Bash(ls *)",
+      "Bash(cat *)",
+      "Bash(grep *)",
+      "Bash(sed -n *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(wc *)",
+      "Bash(mkdir *)",
+      "Read(//Users/neildobbins/Desktop/ClaudeOS/**)",
+      "Edit(//Users/neildobbins/Desktop/ClaudeOS/Claude_Uncommon Enterprises/Projects/Rogue Talent/rogue-talent/**)",
+      "Write(//Users/neildobbins/Desktop/ClaudeOS/Claude_Uncommon Enterprises/Projects/Rogue Talent/rogue-talent/**)",
+      "WebSearch",
+      "WebFetch",
+      "Agent"
     ]
   },
   "hooks": {
