@@ -12,7 +12,10 @@ const mockUpdatePermissions = jest.fn();
 const mockTransactionsQuery = jest.fn();
 
 jest.mock('../api-util/sdk', () => ({
-  getSdk: () => ({ currentUser: { show: mockCurrentUserShow } }),
+  getSdk: () => ({
+    authInfo: () => Promise.resolve({ isLoggedInAs: false, scopes: ['user'] }),
+    currentUser: { show: mockCurrentUserShow },
+  }),
 }));
 jest.mock('sharetribe-flex-integration-sdk', () => ({
   createInstance: () => ({

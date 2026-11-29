@@ -2,7 +2,10 @@
 // any marketplace.
 
 const mockCurrentUserShow = jest.fn();
-jest.mock('./sdk', () => ({ getSdk: () => ({ currentUser: { show: mockCurrentUserShow } }) }));
+const mockAuthInfo = jest.fn();
+jest.mock('./sdk', () => ({
+  getSdk: () => ({ authInfo: mockAuthInfo, currentUser: { show: mockCurrentUserShow } }),
+}));
 jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 
 const {
@@ -13,6 +16,8 @@ const {
   isStaffUser,
   getReviewAccess,
   resolveReviewer,
+  isLoggedInAsSession,
+  withReviewerAccess,
   NO_ACCESS_BODY,
 } = require('./reviewerRoles');
 
@@ -112,6 +117,69 @@ describe('getReviewAccess', () => {
 });
 
 describe('resolveReviewer (from the caller’s own session)', () => {
+  beforeEach(() => {
+    mockAuthInfo.mockReset().mockResolvedValue({
+      scopes: ['user'],
+      isAnonymous: false,
+      grantType: 'refresh_token',
+      isLoggedInAs: false,
+    });
+  });
+
+  it('refuses a Console "log in as" session, even of a reviewer or admin (finding 11)', async () => {
+    mockCurrentUserShow.mockResolvedValue({
+      data: { data: user(REVIEWER_ID, { roles: ['reviewer'] }) },
+    });
+    // The shape sharetribe-flex-sdk 1.24 gives for a loginAs token.
+    mockAuthInfo.mockResolvedValue({
+      scopes: ['user:limited'],
+      isAnonymous: false,
+      grantType: 'refresh_token',
+      isLoggedInAs: true,
+    });
+    const access = await resolveReviewer({}, {});
+    expect(access).toMatchObject({ allowed: false, loggedInAs: true });
+    expect(mockCurrentUserShow).not.toHaveBeenCalled();
+
+    // Through the wrapper: the same 404 as everyone else, and the handler never runs.
+    const handler = jest.fn();
+    const sent = {};
+    const res = {
+      headersSent: false,
+      status(code) {
+        sent.status = code;
+        return this;
+      },
+      set() {
+        return this;
+      },
+      send(body) {
+        sent.body = JSON.parse(body);
+        return this;
+      },
+      end() {
+        return this;
+      },
+    };
+    await withReviewerAccess(handler)({}, res);
+    expect(handler).not.toHaveBeenCalled();
+    expect(sent).toEqual({ status: 404, body: NO_ACCESS_BODY });
+  });
+
+  it('isLoggedInAsSession reads isLoggedInAs or the user:limited scope', () => {
+    expect(isLoggedInAsSession({ isLoggedInAs: true, scopes: ['user'] })).toBe(true);
+    expect(isLoggedInAsSession({ isLoggedInAs: false, scopes: ['user:limited'] })).toBe(true);
+    expect(isLoggedInAsSession({ isLoggedInAs: false, scopes: ['user'] })).toBe(false);
+    expect(isLoggedInAsSession({})).toBe(false);
+  });
+
+  it('fails closed (try again) when the session info cannot be read', async () => {
+    mockAuthInfo.mockRejectedValue(new Error('token store broken'));
+    const access = await resolveReviewer({}, {});
+    expect(access).toMatchObject({ allowed: false, failed: true });
+    expect(mockCurrentUserShow).not.toHaveBeenCalled();
+  });
+
   it('resolves a reviewer from currentUser.show', async () => {
     mockCurrentUserShow.mockResolvedValue({
       data: { data: user(REVIEWER_ID, { roles: ['reviewer'] }) },

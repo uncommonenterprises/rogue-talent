@@ -138,18 +138,55 @@ const resolveReviewer = (req, res, { getSdkFn = getSdk } = {}) => {
     log.error(e, 'review-access-sdk-failed');
     return Promise.resolve({ ...getReviewAccess(null), failed: true });
   }
-  return sdk.currentUser
-    .show()
-    .then(response => getReviewAccess(response?.data?.data || null))
-    .catch(e => {
-      const status = e?.status || e?.statusCode;
-      if (status === 401 || status === 403) {
-        return getReviewAccess(null);
+  // Finding 11: an operator using Console "log in as" holds a session of the reviewer's account,
+  // so anything done in it would be recorded as the reviewer's own decision. Such a session is
+  // refused (the same no-access answer as everyone else). sdk.authInfo() resolves
+  // { scopes, isAnonymous, grantType, isLoggedInAs } from the session token
+  // (sharetribe-flex-sdk 1.24 interceptors/auth_info.js); a "log in as" token has
+  // isLoggedInAs: true and the 'user:limited' scope. If it cannot be read, fail closed.
+  return Promise.resolve()
+    .then(() => {
+      if (typeof sdk.authInfo !== 'function') {
+        throw new Error('sdk.authInfo is not available');
       }
-      log.error(e, 'review-access-check-failed');
-      return { ...getReviewAccess(null), failed: true };
-    });
+      return sdk.authInfo();
+    })
+    .then(
+      authInfo => {
+        if (isLoggedInAsSession(authInfo)) {
+          log.warn(
+            'Review tool refused a Console "log in as" session',
+            'review-access-logged-in-as'
+          );
+          return { ...getReviewAccess(null), loggedInAs: true };
+        }
+        return sdk.currentUser
+          .show()
+          .then(response => getReviewAccess(response?.data?.data || null))
+          .catch(e => {
+            const status = e?.status || e?.statusCode;
+            if (status === 401 || status === 403) {
+              return getReviewAccess(null);
+            }
+            log.error(e, 'review-access-check-failed');
+            return { ...getReviewAccess(null), failed: true };
+          });
+      },
+      e => {
+        log.error(e, 'review-access-auth-info-failed');
+        return { ...getReviewAccess(null), failed: true };
+      }
+    );
 };
+
+/**
+ * Is this session a Console "log in as" session (finding 11)? Pure.
+ * @param {Object} authInfo - from sdk.authInfo()
+ * @returns {boolean}
+ */
+const isLoggedInAsSession = authInfo =>
+  authInfo?.isLoggedInAs === true ||
+  (Array.isArray(authInfo?.scopes) && authInfo.scopes.includes('user:limited'));
 
 /**
  * Send a JSON response with the headers every review endpoint uses: never cached (personal data),
@@ -212,6 +249,7 @@ module.exports = {
   isReviewerUser,
   isStaffUser,
   getReviewAccess,
+  isLoggedInAsSession,
   resolveReviewer,
   sendReviewJson,
   sendNoAccess,
