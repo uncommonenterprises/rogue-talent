@@ -57,6 +57,8 @@ the UX proposal approval gate, the pre-launch review list, no em dashes, UK Engl
 
 **Code review (board, 29/11/2026):** no outside developers. Neil: "No, we will not be engaging outside developers. Please use fable to review any code." The advisor agent (Fable) reviews code, including every pre-launch safety, money and identity flow, before go-live. This replaces the charter's "human developer review" rule.
 
+**Legal and accounting questions go to Fable first (board, 29/11/2026).** Neil: "Can you make sure that you ask Fable any legal and accounting questions before you include them in the brief for the solicitor and accountant. I want to limit the use of outside advisors as much as possible and I am comfortable leaning on the advice / feedback from fable." Every legal or accounting question is put to the advisor agent before it goes into a solicitor or accountant brief. Fable's answer is recorded next to the question. Only questions Fable cannot settle, or that need a professional's sign-off to be relied on, stay in the brief, each with a one-line reason why. Aim: as few outside advisors, and as small a scope, as possible.
+
 ## Operating rhythm
 
 - **Company memory:** `docs/ceo/operating-file.md` (priorities, plan, open decisions, who is doing

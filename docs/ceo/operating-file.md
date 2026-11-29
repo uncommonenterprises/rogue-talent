@@ -74,6 +74,8 @@ Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the sol
 
 ## Board decisions
 
+- 29/11/2026: **legal and accounting questions go to Fable first**; only what Fable cannot settle, or what needs professional sign-off, goes in the solicitor and accountant briefs (Neil: "Can you make sure that you ask Fable any legal and accounting questions before you include them in the brief for the solicitor and accountant. I want to limit the use of outside advisors as much as possible and I am comfortable leaning on the advice / feedback from fable."). Next work session: run every question in the solicitor list and both briefs through Fable and cut the briefs down.
+
 - 29/11/2026: **financial objective** - free cash flow is the key metric; first milestone GBP 1m a year, next level probably GBP 3m (Neil: "I want to change the initial financial objective for the business - it is currently £10m in revenue but free cash flow is actually the most important metric and the initial milestone for this is £1m per year. Once we achieve that we can define the next level we are aiming for (mostly likely £3m free cash flow per year).").
 - 29/11/2026: **first clients** - LGDG brands, on standard terms (Neil: "Yes, LGDG brands will be the first clients.").
 
