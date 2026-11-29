@@ -94,7 +94,7 @@ Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the sol
 | # | Item | CEO recommendation | Raised |
 | --- | --- | --- | --- |
 | B3 | Permission allowlist | DONE: Neil applied it 29/11/2026 | 29/11/2026 |
-| B4 | Engage a solicitor this week on a fixed fee for tranche A (the advisor guesses GBP 3k-8k; get 3 quotes) | Yes | 29/11/2026 |
+| B4 | Engage a solicitor this week on a fixed fee for tranche A (the advisor guesses GBP 3k-8k; get 3 quotes) | 29/11/2026 Neil: "Not yet" (no reason given). Not approved: no quotes sought. CEO keeps finishing the brief so it is ready to send; re-raise once the brief is final, with the launch-date impact (each week of delay moves the earliest launch by about a week). | 29/11/2026 |
 | B5 | Pay a human developer reviewer (the advisor guesses GBP 2.5k-5k; prefer the Sharetribe expert network) | Yes | 29/11/2026 |
 | B6 | Contract a part-time operations and safety reviewer before go-live | Yes. It is the only route to not needing Neil daily | 29/11/2026 |
 | B7 | Launch shape: invite-only London, public after 4-6 clean weeks | Yes | 29/11/2026 |
