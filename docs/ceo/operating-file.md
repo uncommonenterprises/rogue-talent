@@ -49,28 +49,50 @@ Last updated: 29/11/2026 16:30 (CEO report session). Owed for the 30/11 report: 
 
 ## Priorities for the next work sessions
 
-Revised 29/11/2026 evening after the advisor review (`docs/ceo/advisor-2026-11-29-launch-and-gtm.md`).
-Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the solicitor's lead time.
+Revised 29/11/2026 night, after the board's answers. In force:
+- models only, going global;
+- free cash flow is the key metric, with GBP 1m a year the first milestone;
+- invite-only London launch;
+- no outside developers, so Fable reviews code;
+- legal and accounting questions go to Fable before any outside brief;
+- Neil (or Felix) operates at launch;
+- Uncommon Enterprises Ltd is the contracting company;
+- no solicitor quotes yet.
 
-1. **External packs, so Neil only has to send them** (product-manager, started 29/11):
-   - solicitor brief, tranche A and B;
-   - accountant brief;
-   - Stripe DAC7 message.
-2. **Review tool stage 2** (developer, in progress), then an advisor safety review, then a live test on Mia only.
+Target launch: invite-only London, early 2027. The date depends on how much legal work Fable can settle.
+
+1. **Fable-first legal and accounting pass** (advisor, started 29/11 night).
+   - Put every question in docs/legal/solicitor-list.md (L1 to L15) and docs/ceo/packs/accountant-brief.md to the advisor, and record its answers.
+   - Keep in the briefs only what needs a professional, each with a one-line reason.
+   - Act on the answers that change the product or copy.
+2. **Review tool stage 2: Fable code review** (advisor, running), then fix what it finds.
+   - Stage 2 itself is built and verified live on test (29/11).
+   - Known bug: the `reviewQueuedAt` sweep stamps "now" for people who were already waiting. Felix shows "Just now" instead of 24 days.
 3. **Model 18+ check (RT-FB-03).**
-   - The branch `rt-fb-03-verified-id-age-check` (74e480c9a) is held. It was waiting on Felix's Stripe step for a presence-only DOB check.
-   - Stop waiting on Felix: run the check against any test model that has finished Stripe, then merge.
-   - Highest-severity safety item on the path. Brief after stage 2 merges, to avoid conflicts.
-5. **Rewrite `docs/live-launch-runbook.md`.** It is stale and contradicts decisions D2 and Gate A. Update it for the Sharetribe plan change and the advisor's critical path.
-6. **Go-to-market groundwork:**
+   - The branch `rt-fb-03-verified-id-age-check` (74e480c9a) is held.
+   - Run the date-of-birth presence check on any test model that has finished Stripe; don't wait on Felix.
+   - Then Fable review and merge.
+   - Highest-severity safety item. Start after the stage 2 fixes, because both touch model visibility.
+4. **Contracting company copy.** Change "Rogue Talent Ltd" to Uncommon Enterprises Ltd (trading as Rogue Talent) in en.json, the contract strings and the Console pages, with the exact wording checked by Fable.
+   - Also bring the in-app contract text up to the v3 draft, still marked DRAFT. It is an older draft that contradicts the summaries.
+5. **Review tool stage 2b** (close a flagged case, R08). Build once Neil answers the safety policy pack (in the 30/11 report).
+6. **Fable code review of every pre-launch flow** in docs/pre-launch-human-review.md (it replaces the human review). Work through the rows, safety-critical first, and record each review against its row.
+7. **Strategy and business plan rewrite** for the board's direction:
+   - models only, global expansion, the free cash flow target;
+   - what international means for the product: currencies, Stripe countries, languages, the order of cities after London;
+   - unit economics to GBP 1m free cash flow.
+
+   Advisor reviews it, then it goes to the board.
+8. **Go-to-market groundwork:**
    - a waitlist page on roguetalent.co (the board approves publishing);
    - a model "invite your client" link;
    - funnel tracking;
-   - interview scripts and outreach lists for models, brands and photographers.
-7. **Remove the ethnicity search filter for launch** (CEO decision 29/11). Keep the attribute on profiles.
-8. **Bring the in-app contract text up to the v3 draft** (CEO decision 29/11): the `Contract.*` strings in en.json are an older draft (allow sub-licensing to group companies, clients and production partners; no AI or revocation clause) and contradict the summary boxes and v3. Keep it marked DRAFT; the solicitor has the final say.
-9. **Replace the built-in Sharetribe emails that say "listing"** (ListingApproved, UserPermissionsChanged) with our own.
-10. **Ux-tester walk** of the model's own calendar preview and the F5c/F8 journeys at 1280 and 375.
+   - interview scripts;
+   - outreach lists;
+   - an LGDG brands onboarding plan, since they are the first clients.
+9. **Remove the ethnicity search filter for launch** (CEO decision 29/11). Keep the attribute on profiles.
+10. **Replace the built-in Sharetribe emails that say "listing"** (ListingApproved, UserPermissionsChanged) with our own.
+11. **Ux-tester walk** of the model's own calendar preview and the F5c/F8 journeys at 1280 and 375.
 
 ## Board decisions
 
@@ -131,8 +153,9 @@ Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the sol
 | --- | --- | --- |
 | developer | Free-dates privacy follow-up | Done 29/11/2026 (638afc78a), verified live |
 | developer | F8 follow-ups (flaky test, Next free chips, identity gate check) | Done 29/11 (5a2267fc3, 42c53b739, 3d57726bd); chips verified live as Ben |
-| developer | Review tool stage 2 (approve, decline, flag, reopen, audit) | Started 29/11 evening |
-| ux-designer | R06 flagged-case outcome screen | Started 29/11 evening |
+| developer | Review tool stage 2 (approve, decline, flag, reopen, audit) | Done 29/11 (7ba7c6740, 137aa3667); CEO verified approve, flag, decline live on Mia |
+| advisor | Fable code review of review tool stage 2 | Started 29/11 night |
+| ux-designer | R08 flagged-case outcome screen | Done 29/11 (bbe5b7d41) |
 | advisor | Launch critical path + go-to-market review | Done 29/11 (docs/ceo/advisor-2026-11-29-launch-and-gtm.md) |
 | product-manager | External packs (solicitor, accountant, human reviewer, Stripe DAC7) + runbook v3 | Done 29/11 (a50693581, ad151d47d); packs in docs/ceo/packs/ |
 
