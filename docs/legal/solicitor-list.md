@@ -19,5 +19,12 @@ Status key: **OPEN** = not yet with the solicitor. **SENT** = with the solicitor
 | L9 | **Privacy notice line on review** (added 07/11/2026) | Tell users their submission is reviewed by members of the Rogue Talent team | Review tool design, decision 3 | OPEN |
 | L10 | **Reviewer safeguarding guidance for "Flag a safety concern"** (added 07/11/2026) | What counts as a concern (suspected under-18, stolen photos, coercion), what the reviewer does, who decides next | Review tool design, decision 1 | OPEN |
 | L11 | **Model availability visible through the public API** (added 29/11/2026, CEO decision) | The profile shows free dates only to approved clients, but Sharetribe's public API still lets anyone technical fetch a model's free/busy days (no times, locations or client details). Is that acceptable under UK GDPR and our privacy notice, and does the privacy notice need to say so? | Decision log 29/11/2026; F8 developer privacy check | OPEN |
+| L12 | **Employment agency status** (added 29/11/2026, advisor flag) | Is Rogue Talent an "employment agency" or "employment business" under the Employment Agencies Act 1973 and the Conduct of Employment Agencies and Employment Businesses Regulations 2003? GOV.UK has specific rules for fashion and photographic model agencies (fees, client vetting, records). If yes, what must change before launch? | Advisor review 29/11/2026; gov.uk/entertainment-and-modelling-agencies | OPEN |
+| L13 | **Online Safety Act duties** (added 29/11/2026, advisor flag) | As a user-to-user service (profiles, messaging, bios), which Online Safety Act duties apply to us (illegal content risk assessment, reporting, children's access assessment)? Wider than L5 (age assurance) | Advisor review 29/11/2026 | OPEN |
+| L14 | **Usage licence tiers** (added 29/11/2026, advisor recommendation) | The current licence gives clients a perpetual worldwide buyout inside the day rate. Draft a tiered option too (standard term, paid extended buyout) so the board can choose; check unfair-terms risk of the current buyout | Advisor review 29/11/2026; L1 | OPEN |
 
 Accountant items (VAT agent-vs-principal, DAC7) are tracked separately in `docs/compliance-open-items.md`.
+
+**Proposed tranches (advisor, 29/11/2026):** A, the launch gate: L1, L2, L4, L5, L11, L12, L13 (and L14 drafting). B, can follow: L3, L6, L7, L8, L9, L10.
+
+Also not legal-advice items but missing before launch: ICO registration (data protection fee) and business insurance (public liability, professional indemnity, cyber). Tracked in `docs/compliance-open-items.md`.

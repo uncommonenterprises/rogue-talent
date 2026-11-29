@@ -3,7 +3,7 @@
 The company's working memory. **Every CEO session reads this first and updates it before it ends.**
 Rules for who decides what: `docs/governance.md`. Full decision history: `docs/team-decision-log.md`.
 
-Last updated: 29/11/2026 (CEO handover session).
+Last updated: 29/11/2026 evening (CEO session).
 
 ## Objective
 
@@ -50,21 +50,29 @@ Last updated: 29/11/2026 (CEO handover session).
 
 ## Priorities for the next work sessions
 
-1. **First-week plan.** Have the advisor review the launch plan and write the go-to-market strategy
-   (how we get the first 10 models and first 10 clients, and how that scales). Bring the plan
-   outline to the board in a daily report.
-2. **Review tool stage 2.**
-   - Verify the reviewer view of stage 1 first. This needs a test account with metadata
-     `roles: ["reviewer"]`, set in test Console through the built-in browser while Neil is signed in.
-   - Then brief the developer. Stage 2 is safety-critical, so it goes on the human review list
-     and gets an advisor review.
-3. **Small follow-ups from F8 (CEO, 29/11):**
-   - Fix the date-dependent test `BookingDatesForm: minimum notice is enforced in the picker` (fails on some dates; client test baseline is now 63, not 62). Restore 62.
-   - Check whether the server identity gate covers booking-state accounts with no client userType (the UI never asks them to verify; flagged by the developer). Safety-critical.
-   - Desktop "Next free" chips don't show when the visible month is empty (e.g. November now). They should offer the next free dates from later months, as in the mockup.
-4. **Replace the built-in Sharetribe emails that say "listing"** (ListingApproved,
-   UserPermissionsChanged) with our own, per the own-emails rule.
-5. **Ux-tester walk** of the model's own calendar preview and the F5c/F8 journeys at 1280 and 375.
+Revised 29/11/2026 evening after the advisor review (`docs/ceo/advisor-2026-11-29-launch-and-gtm.md`).
+Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the solicitor's lead time.
+
+1. **External packs, so Neil only has to send them** (product-manager, started 29/11):
+   - solicitor brief, tranche A and B;
+   - accountant brief;
+   - human developer reviewer scope, fixed-price brief and shortlist;
+   - Stripe DAC7 message.
+2. **Review tool stage 2** (developer, in progress), then an advisor safety review, then a live test on Mia only.
+3. **Model 18+ check (RT-FB-03).**
+   - The branch `rt-fb-03-verified-id-age-check` (74e480c9a) is held. It was waiting on Felix's Stripe step for a presence-only DOB check.
+   - Stop waiting on Felix: run the check against any test model that has finished Stripe, then merge.
+   - Highest-severity safety item on the path. Brief after stage 2 merges, to avoid conflicts.
+4. **F8 follow-ups** (developer, in progress): the flaky test, the Next free chips, the identity-gate check.
+5. **Rewrite `docs/live-launch-runbook.md`.** It is stale and contradicts decisions D2 and Gate A. Update it for the Sharetribe plan change and the advisor's critical path.
+6. **Go-to-market groundwork:**
+   - a waitlist page on roguetalent.co (the board approves publishing);
+   - a model "invite your client" link;
+   - funnel tracking;
+   - interview scripts and outreach lists for models, brands and photographers.
+7. **Remove the ethnicity search filter for launch** (CEO decision 29/11). Keep the attribute on profiles.
+8. **Replace the built-in Sharetribe emails that say "listing"** (ListingApproved, UserPermissionsChanged) with our own.
+9. **Ux-tester walk** of the model's own calendar preview and the F5c/F8 journeys at 1280 and 375.
 
 ## Board decisions
 
@@ -73,6 +81,7 @@ Last updated: 29/11/2026 (CEO handover session).
 
 ## Decisions the CEO has taken (log each in the decision log too)
 
+- 29/11/2026: **launch scope.** Remove the ethnicity search filter for launch; Google sign-in, the Team page and the casting board stay out of launch scope (advisor review).
 - 29/11/2026: **free dates privacy.**
   - Accept that time slots stay fetchable through Sharetribe's public API.
   - Stop the site loading them for viewers who cannot see them.
@@ -80,11 +89,20 @@ Last updated: 29/11/2026 (CEO handover session).
   - The alternatives (private marketplace, or rebuilding availability off Sharetribe) cost
     discovery or double-booking protection, and are not worth it for v1.
 
-## Waiting on the board / CFO
+## Waiting on the board / CFO (put to Neil in the 16:00 report on 30/11, as cards)
 
 | # | Item | CEO recommendation | Raised |
 | --- | --- | --- | --- |
-| B3 | Permission allowlist so unattended sessions don't stall (`docs/ceo/permission-allowlist-proposal.md`) | Approve and switch on | 29/11/2026 |
+| B3 | Permission allowlist | DONE: Neil applied it 29/11/2026 | 29/11/2026 |
+| B4 | Engage a solicitor this week on a fixed fee for tranche A (the advisor guesses GBP 3k-8k; get 3 quotes) | Yes | 29/11/2026 |
+| B5 | Pay a human developer reviewer (the advisor guesses GBP 2.5k-5k; prefer the Sharetribe expert network) | Yes | 29/11/2026 |
+| B6 | Contract a part-time operations and safety reviewer before go-live | Yes. It is the only route to not needing Neil daily | 29/11/2026 |
+| B7 | Launch shape: invite-only London, public after 4-6 clean weeks | Yes | 29/11/2026 |
+| B8 | Restate the target: models-only will not reach GBP 10m. Commit to whole-shoot expansion, decided on 90 days of live data | Yes | 29/11/2026 |
+| B9 | LGDG brands as first clients, on standard terms (intercompany flag) | Yes | 29/11/2026 |
+| B10 | Sharetribe plan: confirm the current plan and the live cost (pricing changed; legacy ends 01/12/2026) | Check this week; Live plan on monthly billing until the date is firm | 29/11/2026 |
+| B11 | Standing approval for one templated outreach sequence (wording approved once) | Yes, once the wording is ready | 29/11/2026 |
+| B12 | Rotate the leaked Sharetribe secret and take the repo private this week (Neil, about 15 minutes, with a script) | Yes, this week | 29/11/2026 |
 
 ## Approvals queue (actions needing Neil's yes)
 
@@ -98,7 +116,8 @@ Last updated: 29/11/2026 (CEO handover session).
 | developer | F8 follow-ups (flaky test, Next free chips, identity gate check) | Started 29/11 evening |
 | developer | Review tool stage 2 (approve, decline, flag, reopen, audit) | Started 29/11 evening |
 | ux-designer | R06 flagged-case outcome screen | Started 29/11 evening |
-| advisor | Launch critical path + go-to-market review | Started 29/11 evening |
+| advisor | Launch critical path + go-to-market review | Done 29/11 (docs/ceo/advisor-2026-11-29-launch-and-gtm.md) |
+| product-manager | External packs (solicitor, accountant, human reviewer, Stripe DAC7) + runbook rewrite | Started 29/11 evening |
 
 ## Known risks
 

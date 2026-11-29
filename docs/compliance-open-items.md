@@ -206,3 +206,9 @@ then set the timepoint to match — not the reverse.
 3. **VAT question** — gates the pricing-page claim; accountant.
 4. **Terms/Privacy/GDPR/moderation** — the big drafting job; needs 1–3 answered first so they're
    accurate, not redrafted.
+
+
+## Added 29/11/2026 (CEO, from the advisor review)
+- **ICO registration:** pay the data protection fee for the trading entity before processing real users' data. Owner: Neil (CFO), CEO to prepare the form answers.
+- **Insurance:** public liability, professional indemnity and cyber cover for a marketplace that arranges in-person shoots. Owner: Neil (CFO), CEO to prepare a broker brief.
+- **Sharetribe plan:** the pricing page now shows Build and Live plans (Live about USD 199 a month annual or 259 monthly, plus usage above 1m credits a month); legacy pricing reportedly ends 01/12/2026. Confirm the account's plan and the live-launch cost in Console. Owner: Neil (CFO).
