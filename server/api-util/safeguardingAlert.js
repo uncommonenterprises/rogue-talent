@@ -29,16 +29,67 @@ const REVIEW_FLAG_CATEGORY_LABELS = {
   other: 'Other',
 };
 
+// Plain words for each open transaction state (api-util/openTransactions.js).
+const OPEN_STATE_LABELS = {
+  inquiry: 'Enquiry (messages only)',
+  'free-inquiry': 'Enquiry (messages only)',
+  'pending-payment': 'Booking request, payment not yet confirmed',
+  preauthorized: "Booking request waiting for the model's reply (card on hold)",
+  accepted: 'Accepted booking',
+  'accepted-late': 'Accepted booking (inside 48 hours)',
+  completed: 'Booking finished, payout not yet made',
+  'disputed-hold': 'Disputed, payout on hold',
+};
+
+// Finding 3: what is already under way, with state and dates only.
+const openTransactionLines = openTransactions => {
+  if (!openTransactions || openTransactions.ok !== true) {
+    return [
+      'Bookings and enquiries already in progress: COULD NOT BE CHECKED. Look the person up in',
+      'Sharetribe Console > Transactions.',
+    ];
+  }
+  const items = openTransactions.items || [];
+  if (items.length === 0) {
+    return ['Bookings and enquiries already in progress: none.'];
+  }
+  return [
+    `Bookings and enquiries already in progress (${items.length}${
+      openTransactions.truncated ? ' or more' : ''
+    }). These are NOT stopped by the flag:`,
+    ...items.map(t => {
+      const label = OPEN_STATE_LABELS[t.state] || t.state || '(unknown)';
+      const dates = t.firstDay ? `, ${t.firstDay} to ${t.lastDay || t.firstDay}` : '';
+      return `  - ${label}${dates}`;
+    }),
+  ];
+};
+
 const getRootUrl = () =>
   (process.env.REACT_APP_MARKETPLACE_ROOT_URL || 'https://roguetalent.co').replace(/\/+$/, '');
 
 // The reviewer's note goes to the safety inbox only (internal), like the SAF-29 report text.
-const buildReviewFlagBody = ({ userId, userType, category, note, flaggedBy, caseId }) =>
+const buildReviewFlagBody = ({
+  userId,
+  userType,
+  category,
+  note,
+  flaggedBy,
+  caseId,
+  openTransactions,
+}) =>
   [
     'Rogue Talent safeguarding alert - a reviewer has flagged a safety concern.',
     '',
-    'The profile is hidden and cannot be approved or booked. The person has NOT been emailed and',
-    'their status page still says their profile is under review.',
+    'What the flag has done: the profile is hidden from search, they cannot be approved while',
+    'this is open, and no NEW booking requests or enquiries can be started with them or by them.',
+    'The person has NOT been emailed and their status page still says it is under review.',
+    '',
+    'What the flag has NOT done: bookings and conversations already in progress carry on.',
+    'Messages can still be exchanged, and an accepted booking goes ahead unless an operator',
+    'cancels it in Console.',
+    '',
+    ...openTransactionLines(openTransactions),
     '',
     `Concern:     ${REVIEW_FLAG_CATEGORY_LABELS[category] || category || '(unknown)'}`,
     `User ID:     ${userId || '(unknown)'}`,
@@ -93,6 +144,7 @@ const buildBody = ({ kind, userId, userType, source }) => {
  * @param {string} [args.note] - review-flag only: the reviewer's note (safety inbox only)
  * @param {string} [args.flaggedBy] - review-flag only: reviewer user id
  * @param {string} [args.caseId] - review-flag only
+ * @param {Object} [args.openTransactions] - review-flag only: listOpenTransactions result
  * @returns {Promise<boolean>}
  */
 const sendSafeguardingAlert = ({
@@ -104,12 +156,21 @@ const sendSafeguardingAlert = ({
   note,
   flaggedBy,
   caseId,
+  openTransactions,
 } = {}) => {
   if (kind === ALERT_REVIEW_FLAG) {
     return sendMail({
       to: SAFETY_ALERT_EMAIL,
       subject: `[Safeguarding] Safety concern flagged at review (${userType || 'user'})`,
-      textBody: buildReviewFlagBody({ userId, userType, category, note, flaggedBy, caseId }),
+      textBody: buildReviewFlagBody({
+        userId,
+        userType,
+        category,
+        note,
+        flaggedBy,
+        caseId,
+        openTransactions,
+      }),
       tag: 'safeguarding-review-flag',
     })
       .then(result => !!result?.sent)
@@ -141,4 +202,6 @@ module.exports = {
   ALERT_HELD,
   ALERT_REVIEW_FLAG,
   REVIEW_FLAG_CATEGORY_LABELS,
+  OPEN_STATE_LABELS,
+  buildReviewFlagBody,
 };

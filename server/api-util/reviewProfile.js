@@ -33,6 +33,7 @@ const {
 } = require('./reviewDecision');
 const { readCase } = require('./reviewCaseStore');
 const { getVerifiedRejectionReason } = require('./reviewDeclineText');
+const { listOpenTransactions } = require('./openTransactions');
 const { isStaffUser } = require('./reviewerRoles');
 const { isOverdue } = require('./workingDays');
 const { getStripeAccountStatus } = require('./stripeConnectStatus');
@@ -402,11 +403,21 @@ const withNames = (facts, names) => {
 const enrichPayload = ({ integrationSdk, user, payload, viewer }) => {
   const facts = buildReviewFacts(user, { transactionRights: payload.transactionRights });
   const ids = [facts.hold?.flaggedById, facts.decided?.byId, facts.lastDecision?.byId];
-  return resolveUserNames({ integrationSdk, ids }).then(names => ({
-    ...payload,
-    review: withNames(facts, names),
-    viewer: { isAdmin: viewer?.isAdmin === true },
-  }));
+  // Finding 3: for a held person, what is already under way (state and dates only), for the
+  // reviewers and the safety lead. Only read while held; never fails the page.
+  const openTx = facts.held
+    ? listOpenTransactions({ integrationSdk, userId: user?.id?.uuid })
+    : Promise.resolve(null);
+  return openTx.then(openTransactions =>
+    resolveUserNames({ integrationSdk, ids }).then(names => {
+      const review = withNames(facts, names);
+      return {
+        ...payload,
+        review: openTransactions ? { ...review, openTransactions } : review,
+        viewer: { isAdmin: viewer?.isAdmin === true },
+      };
+    })
+  );
 };
 
 /**

@@ -236,6 +236,43 @@ describe('ReviewProfilePage', () => {
     expect(screen.queryByRole('link', { name: 'Flag a safety concern' })).toBeNull();
   });
 
+  it('flagged: lists bookings and enquiries in progress, and says the flag does not stop them (finding 3)', () => {
+    renderPage({
+      profile: {
+        ...clientProfile(),
+        review: {
+          held: true,
+          hold: { readable: true, category: 'coercion', note: 'n', flaggedByName: 'Sam Okafor' },
+          openTransactions: {
+            ok: true,
+            truncated: false,
+            items: [
+              { state: 'preauthorized', firstDay: '03/12/2026', lastDay: '04/12/2026' },
+              { state: 'inquiry', firstDay: null, lastDay: null },
+            ],
+          },
+        },
+      },
+    });
+    expect(screen.getByText('Bookings and enquiries in progress')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Booking request waiting for the model's reply/).closest('li')
+    ).toHaveTextContent("Booking request waiting for the model's reply, 03/12/2026 to 04/12/2026");
+    expect(screen.getByText('Enquiry (messages only)')).toBeInTheDocument();
+    expect(screen.getByText(/A flag doesn't stop these/)).toBeInTheDocument();
+    expect(screen.queryByText(/cannot be approved or booked/)).toBeNull();
+  });
+
+  it('flagged: says when bookings in progress could not be checked', () => {
+    renderPage({
+      profile: {
+        ...clientProfile(),
+        review: { held: true, hold: { readable: false }, openTransactions: { ok: false } },
+      },
+    });
+    expect(screen.getByText(/Couldn't be checked/)).toBeInTheDocument();
+  });
+
   it('approved (reviewer): who and when, flag still offered, no Reopen', () => {
     renderPage({
       profile: {

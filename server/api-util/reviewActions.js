@@ -70,6 +70,7 @@ const { reconcileModelListingVisibility, computeModelVerified } = require('./mod
 const { getStripeAccountFlags } = require('./stripeConnectStatus');
 const { sendSafeguardingAlert } = require('./safeguardingAlert');
 const { withUserLock } = require('./userLock');
+const { listOpenTransactions } = require('./openTransactions');
 const {
   DECLINE_SENTENCES,
   DECLINE_REASONS,
@@ -595,7 +596,7 @@ const changedDuringAction = () => ({
  * @param {Object} params.access - from resolveReviewer ({ userId, isAdmin })
  * @param {Object} params.body - the request body
  * @param {Object} [params.deps] - injectable: reconcile, getStripeFlags, computeVerified,
- *   sendAlert, now (() => Date), env, newCaseId, onWritten, lock
+ *   sendAlert, now (() => Date), env, newCaseId, onWritten, lock, listOpenTx
  * @returns {Promise<{status: number, body: Object}>}
  */
 const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
@@ -609,6 +610,7 @@ const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
     newCaseId,
     onWritten = () => {},
     lock = withUserLock,
+    listOpenTx = listOpenTransactions,
   } = deps;
 
   const validated = validateActionRequest(body);
@@ -901,7 +903,9 @@ const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
         return writeProfile(buildFlagUpdate({ user, sealedCase })).then(
           () =>
             settleRemoval()
-              .then(() =>
+              // Finding 3: what is already under way (state and dates only) goes in the alert.
+              .then(() => listOpenTx({ integrationSdk, userId }))
+              .then(openTransactions =>
                 sendAlert({
                   kind: 'review-flag',
                   userId,
@@ -910,6 +914,7 @@ const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
                   note: record.note,
                   flaggedBy: reviewerId,
                   caseId: record.caseId,
+                  openTransactions,
                 })
               )
               .then(alertSent => {

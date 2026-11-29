@@ -505,6 +505,58 @@ const DecidedSection = props => {
   );
 };
 
+// Finding 3: what is already under way for a flagged person (state and dates only). A flag
+// does not stop these, so the safety lead needs to see them.
+const OpenTransactions = ({ openTransactions }) => {
+  if (!openTransactions) {
+    return null;
+  }
+  const items = openTransactions.items || [];
+  return (
+    <div className={css.caseBox}>
+      <span className={css.caseEyebrow}>
+        <FormattedMessage id="ReviewPanel.openTxTitle" />
+      </span>
+      {openTransactions.ok !== true ? (
+        <span>
+          <FormattedMessage id="ReviewPanel.openTxUnknown" />
+        </span>
+      ) : items.length === 0 ? (
+        <span>
+          <FormattedMessage id="ReviewPanel.openTxNone" />
+        </span>
+      ) : (
+        <>
+          <ul className={css.openTxList}>
+            {items.map((t, i) => (
+              <li key={`${t.state}-${t.firstDay}-${i}`}>
+                <FormattedMessage id={`ReviewPanel.txState.${t.state}`} />
+                {t.firstDay ? (
+                  <>
+                    {', '}
+                    <FormattedMessage
+                      id="ReviewPanel.openTxDates"
+                      values={{ first: t.firstDay, last: t.lastDay || t.firstDay }}
+                    />
+                  </>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          {openTransactions.truncated ? (
+            <span className={css.hint}>
+              <FormattedMessage id="ReviewPanel.openTxMore" />
+            </span>
+          ) : null}
+          <span className={css.hint}>
+            <FormattedMessage id="ReviewPanel.openTxNotStopped" />
+          </span>
+        </>
+      )}
+    </div>
+  );
+};
+
 // Flagged (R03 "Flagged - with the safety team"): no Approve, Decline or Flag; nothing that
 // implies a verdict. Closing the case is stage 2b (R08).
 const FlaggedSection = ({ profile, firstName }) => {
@@ -567,6 +619,7 @@ const FlaggedSection = ({ profile, firstName }) => {
           <FormattedMessage id="ReviewPanel.flagUnreadable" />
         </p>
       )}
+      <OpenTransactions openTransactions={profile?.review?.openTransactions} />
       <p className={css.hint}>
         <FormattedMessage id="ReviewPanel.flaggedText" values={{ name: firstName }} />
       </p>

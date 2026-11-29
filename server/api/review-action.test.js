@@ -9,6 +9,7 @@ const mockUsersQuery = jest.fn();
 const mockListingsQuery = jest.fn();
 const mockUpdateProfile = jest.fn();
 const mockUpdatePermissions = jest.fn();
+const mockTransactionsQuery = jest.fn();
 
 jest.mock('../api-util/sdk', () => ({
   getSdk: () => ({ currentUser: { show: mockCurrentUserShow } }),
@@ -22,6 +23,7 @@ jest.mock('sharetribe-flex-integration-sdk', () => ({
       updatePermissions: mockUpdatePermissions,
     },
     listings: { query: mockListingsQuery },
+    transactions: { query: mockTransactionsQuery },
   }),
 }));
 jest.mock('../api-util/mailer', () => ({
@@ -344,6 +346,62 @@ describe('review page payload (stage 2 facts)', () => {
       note: 'Worrying messages.',
     });
     expect(JSON.stringify(res.body)).not.toContain(sealed);
+  });
+
+  it('a held person: lists bookings and enquiries in progress, state and dates only (finding 3)', async () => {
+    const sealed = sealCase(
+      buildOpenCaseRecord({
+        userId: CLIENT_ID,
+        userType: 'client',
+        category: 'other',
+        note: 'n',
+        flaggedBy: REVIEWER_ID,
+        flaggedAt: '2026-11-29T10:00:00.000Z',
+        decisionBefore: null,
+      }),
+      CLIENT_ID
+    );
+    target = targetClient({ reviewHold: true, reviewCase: sealed });
+    mockTransactionsQuery.mockReset().mockResolvedValue({
+      data: {
+        data: [
+          {
+            id: { uuid: 'tx-1' },
+            type: 'transaction',
+            attributes: { state: 'state/accepted', payinTotal: { amount: 1, currency: 'GBP' } },
+            relationships: { booking: { data: { id: { uuid: 'bk-1' } } } },
+          },
+        ],
+        included: [
+          {
+            id: { uuid: 'bk-1' },
+            type: 'booking',
+            attributes: {
+              start: new Date('2026-12-03T00:00:00Z'),
+              end: new Date('2026-12-05T00:00:00Z'),
+            },
+          },
+        ],
+        meta: { totalPages: 1 },
+      },
+    });
+    asReviewer();
+    const res = await call(reviewProfile, { params: { userId: CLIENT_ID } });
+    expect(res.body.review.openTransactions).toEqual({
+      ok: true,
+      truncated: false,
+      items: [{ state: 'accepted', firstDay: '03/12/2026', lastDay: '04/12/2026' }],
+    });
+    expect(JSON.stringify(res.body.review.openTransactions)).not.toMatch(/tx-1|bk-1|GBP/);
+  });
+
+  it('nobody held: transactions are not read at all', async () => {
+    mockTransactionsQuery.mockReset();
+    asReviewer();
+    const res = await call(reviewProfile, { params: { userId: CLIENT_ID } });
+    expect(res.status).toBe(200);
+    expect(res.body.review.openTransactions).toBeUndefined();
+    expect(mockTransactionsQuery).not.toHaveBeenCalled();
   });
 });
 

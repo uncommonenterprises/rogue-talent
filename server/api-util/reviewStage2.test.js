@@ -392,4 +392,52 @@ describe('safety@ alert for a review flag', () => {
     sendMail.mockImplementation(() => Promise.reject(new Error('down')));
     expect(await sendSafeguardingAlert({ kind: 'review-flag', userId: 'u-1' })).toBe(false);
   });
+
+  it('says what the flag does NOT stop, and lists work in progress with state and dates (finding 3)', async () => {
+    sendMail.mockImplementation(() => Promise.resolve({ sent: true }));
+    await sendSafeguardingAlert({
+      kind: 'review-flag',
+      userId: 'u-1',
+      userType: 'model',
+      category: 'coercion',
+      note: 'n',
+      openTransactions: {
+        ok: true,
+        truncated: false,
+        items: [
+          { state: 'preauthorized', firstDay: '03/12/2026', lastDay: '04/12/2026' },
+          { state: 'accepted', firstDay: '10/12/2026', lastDay: '10/12/2026' },
+          { state: 'inquiry', firstDay: null, lastDay: null },
+        ],
+      },
+    });
+    const body = sendMail.mock.calls[0][0].textBody;
+    // The old, wrong claim is gone.
+    expect(body).not.toMatch(/cannot be approved or booked/);
+    expect(body).toMatch(/no NEW booking requests or enquiries/);
+    expect(body).toMatch(/already in progress carry on/);
+    expect(body).toMatch(/already in progress \(3\)/);
+    expect(body).toMatch(
+      /waiting for the model's reply \(card on hold\), 03\/12\/2026 to 04\/12\/2026/
+    );
+    expect(body).toMatch(/Accepted booking, 10\/12\/2026 to 10\/12\/2026/);
+    expect(body).toMatch(/Enquiry \(messages only\)\n/);
+    expect(body).not.toContain(String.fromCharCode(0x2014));
+  });
+
+  it('says plainly when work in progress could not be checked, or there is none', async () => {
+    sendMail.mockImplementation(() => Promise.resolve({ sent: true }));
+    await sendSafeguardingAlert({
+      kind: 'review-flag',
+      userId: 'u-1',
+      openTransactions: { ok: false },
+    });
+    expect(sendMail.mock.calls[0][0].textBody).toMatch(/COULD NOT BE CHECKED/);
+    await sendSafeguardingAlert({
+      kind: 'review-flag',
+      userId: 'u-1',
+      openTransactions: { ok: true, items: [], truncated: false },
+    });
+    expect(sendMail.mock.calls[1][0].textBody).toMatch(/already in progress: none\./);
+  });
 });

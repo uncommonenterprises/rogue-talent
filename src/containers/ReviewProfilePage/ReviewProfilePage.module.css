@@ -617,6 +617,16 @@
   color: var(--ink-400);
 }
 
+/* Bookings and enquiries in progress for a flagged person (finding 3). */
+.openTxList {
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
 /* Decline as a secondary (ink keyline) button-styled link: not red, a decline is fixable. */
 .secondaryLinkButton {
   display: inline-flex;

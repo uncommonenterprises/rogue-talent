@@ -987,6 +987,25 @@ describe('applyReviewAction', () => {
     );
   });
 
+  it('flag: the open bookings and enquiries go into the safety alert (finding 3)', async () => {
+    const sdk = makeSdk({ user: clientUser() });
+    const openTransactions = {
+      ok: true,
+      truncated: false,
+      items: [{ state: 'accepted', firstDay: '03/12/2026', lastDay: '03/12/2026' }],
+    };
+    const listOpenTx = jest.fn(() => Promise.resolve(openTransactions));
+    const deps = makeDeps(sdk, { listOpenTx });
+    await applyReviewAction({
+      integrationSdk: sdk,
+      access: reviewer,
+      body: { userId: CLIENT, action: 'flag', reason: 'other', note: 'Odd.' },
+      deps,
+    });
+    expect(listOpenTx).toHaveBeenCalledWith({ integrationSdk: sdk, userId: CLIENT });
+    expect(deps.sendAlert).toHaveBeenCalledWith(expect.objectContaining({ openTransactions }));
+  });
+
   it('flag with a REVIEW_CASE_KEY under 32 characters is refused (503) and writes nothing (finding 8)', async () => {
     const sdk = makeSdk({ user: modelUser(), listings: [modelListing()] });
     const res = await run(
