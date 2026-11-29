@@ -102,6 +102,7 @@ Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the sol
 | B9 | LGDG brands as first clients, on standard terms (intercompany flag) | Yes | 29/11/2026 |
 | B10 | Sharetribe plan: confirm the current plan and the live cost (pricing changed; legacy ends 01/12/2026) | Check this week; Live plan on monthly billing until the date is firm | 29/11/2026 |
 | B11 | Standing approval for one templated outreach sequence (wording approved once) | Yes, once the wording is ready | 29/11/2026 |
+| B13 | Safety policy for flagged cases (R08): (1) no email on decline for suspected under-18 or coercion, standard email only for stolen photos; (2) after a no-email decline the person sees a neutral message, no reason, no resubmit, a contact route; (3) safety leads = Neil plus one deputy, alert if a case is open more than 24 hours; (5) clear a suspected under-18 only if Stripe identity is Verified or the lead records what they checked; (6) a flag after approval with live bookings: handled by hand, no automatic cancel or refund | Approve all five as the designer recommends | 29/11/2026 |
 | B12 | Rotate the leaked Sharetribe secret and take the repo private this week (Neil, about 15 minutes, with a script) | Yes, this week | 29/11/2026 |
 
 ## Approvals queue (actions needing Neil's yes)

@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flagged case (R08) - Rogue Talent review tool mockups</title>
+<script>
+  /* Embedded in a phone frame: ?embed=1 hides mock chrome; &view=queue|case|resolved picks a reference section, default is the outcome screen. */
+  (function () {
+    var h = document.documentElement, q = location.search;
+    if (/[?&]embed/.test(q)) {
+      h.classList.add('is-embedded');
+      var m = q.match(/[?&]view=([a-z]+)/);
+      h.classList.add('show-' + (m ? m[1] : 'outcome'));
+    }
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Hanken+Grotesk:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="review.css">
+<style>
+  /* Local to this page only. Tokens only: no new colours, fonts, spacing or radii. */
+  .q-concern { font-size: var(--text-sm); font-weight: 600; line-height: 1.3; }
+  .oc-pane { border: var(--border-hair) solid var(--border-hairline); border-radius: var(--radius-lg); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-4); background: var(--white); }
+  .oc-pane[hidden], .fx[hidden], [data-sub][hidden] { display: none; }
+  .oc-grid-2 { display: grid; gap: var(--space-4); grid-template-columns: 1fr; }
+  @media (min-width: 640px) { .oc-grid-2 { grid-template-columns: 1fr 1fr; } }
+  .reco { display: inline-flex; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-700); background: var(--ink-100); border-radius: var(--radius-sm); padding: 3px 7px; line-height: 1.2; font-weight: 400; margin-left: var(--space-2); }
+  .fx { display: flex; flex-direction: column; gap: var(--space-4); }
+  .fx-box { border: var(--border-hair) solid var(--border-hairline); border-radius: var(--radius-lg); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); background: var(--white); font-size: var(--text-sm); color: var(--text-secondary); line-height: 1.5; }
+  .fx-box .inv-item { padding: var(--space-2) 0; }
+  .audit-line { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-700); line-height: 1.6; word-break: break-word; }
+  .tl { display: flex; flex-direction: column; }
+  .tl > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3) 0; border-top: var(--border-hair) solid var(--border-subtle); font-size: var(--text-sm); color: var(--text-secondary); line-height: 1.5; }
+  .tl > div:first-child { border-top: 0; }
+  .tl time { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); line-height: 1.7; }
+  .tl b { color: var(--text-primary); }
+  .btn-row { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+  .btn-row .rt-btn { min-height: 44px; }
+  .ref { margin-bottom: var(--space-7); }
+  .ref .view-frame__body { padding: var(--space-5); }
+  .q-frame .q-wrap { padding: 0; }
+  .q-frame .q-list + .q-list { margin-top: var(--space-4); }
+  .sub-title { font-family: var(--font-sans); font-weight: 700; font-size: var(--text-2xs); letter-spacing: var(--tracking-wider); text-transform: uppercase; color: var(--text-muted); }
+  .table-wrap { overflow-x: auto; border: var(--border-hair) solid var(--border-hairline); border-radius: var(--radius-lg); background: var(--white); }
+  table.audit { width: 100%; border-collapse: collapse; font-size: var(--text-sm); min-width: 640px; }
+  table.audit th { text-align: left; background: var(--surface-subtle); font-weight: 700; font-size: var(--text-2xs); letter-spacing: var(--tracking-wider); text-transform: uppercase; color: var(--text-muted); padding: var(--space-3) var(--space-4); border-bottom: var(--border-hair) solid var(--border-hairline); }
+  table.audit td { vertical-align: top; padding: var(--space-3) var(--space-4); border-top: var(--border-hair) solid var(--border-subtle); color: var(--text-secondary); line-height: 1.5; }
+  table.audit tr:first-child td { border-top: 0; }
+  table.audit td:first-child { color: var(--text-primary); font-weight: 700; width: 24%; }
+  .notes-sec { padding: var(--space-7) 0; border-top: var(--border-hair) solid var(--border-hairline); }
+  .notes-sec h2 { font-family: var(--font-display); font-weight: 800; font-size: var(--text-2xl); letter-spacing: var(--tracking-tight); margin-bottom: var(--space-4); }
+  .notes-sec h3 { font-family: var(--font-sans); font-weight: 700; font-size: var(--text-base); margin: var(--space-5) 0 var(--space-2); }
+  .notes-sec .plain-list { max-width: 90ch; }
+
+  /* Embedded (phone frame) views */
+  .is-embedded .ref { display: none; }
+  .is-embedded.show-queue #queue, .is-embedded.show-case #case, .is-embedded.show-resolved #resolved { display: block; }
+  .is-embedded:not(.show-outcome) #outcome { display: none; }
+  .is-embedded .view-frame { border: 0; border-radius: 0; }
+  .is-embedded .view-frame__bar { display: none; }
+  .is-embedded .view-frame__body { padding: var(--space-4) var(--space-4) var(--space-6); }
+  .is-embedded .ref { margin-bottom: 0; }
+</style>
+</head>
+<body>
+
+<div class="mock-toolbar mock-only">
+  <span class="tag">Mock</span>
+  <a href="index.html">Review tool map</a>
+  <span class="divider">·</span>
+  <span class="title">Safety lead · Flagged case (R08)</span>
+  <span class="mock-flag">Example data</span>
+  <span class="spacer"></span>
+  <a href="R03-decision-flow.html#flagged-state">← Flagged state (R03)</a>
+  <a href="index.html">Index →</a>
+</div>
+
+<header class="app-nav">
+  <a class="rt-nav__brand" href="index.html">Rogue<span>.</span></a>
+  <nav class="app-nav__links" aria-label="Main">
+    <a class="is-active" href="R01-review-queue.html">Review queue</a>
+    <a href="R06-team.html">Team</a>
+  </nav>
+  <div class="app-nav__actions">
+    <span class="rt-badge rt-badge--ink app-nav__status">Safety lead</span>
+    <a class="icon-btn" href="#" aria-label="Account menu"><span class="rt-avatar rt-avatar--sm">N</span></a>
+  </div>
+</header>
+
+<!-- =====================================================================
+     1. THE OUTCOME SCREEN (live). Admin and safety leads only.
+     A page of its own, like Decline (R03): Back works, the preview has room.
+     One cobalt action: "Review and confirm".
+     ===================================================================== -->
+<main class="page" id="outcome">
+
+  <a class="back-link" href="#case"><i class="ico ico-arrow-left"></i>Back to Zara's profile</a>
+
+  <div class="stack stack--sm" style="padding-bottom:var(--space-4);">
+    <span class="rt-eyebrow">Flagged case · open for 2 days</span>
+    <h1 class="page-title">Decide the flagged case: Zara Quinn</h1>
+    <p class="small muted" style="max-width:60ch;">Her profile is hidden and she has not been emailed. Nothing changes until you confirm on the next step. Only admins and named safety leads can see this page. <span class="draft-flag">Draft guidance</span></p>
+    <p class="mock-only" style="padding-top:var(--space-2);"><button class="mock-flag mock-btn" type="button" data-fill-example>Fill an example</button></p>
+  </div>
+
+  <div class="dc-grid">
+
+    <form id="oc-form" class="stack stack--lg" onsubmit="return false;" style="grid-area:form;">
+
+      <!-- What was flagged: read only -->
+      <div class="case-box" aria-label="What was flagged">
+        <span class="sub-title">What was flagged</span>
+        <span><b>Flagged by:</b> Sam Okafor (reviewer) · 04/11/2026, 14:31</span>
+        <span><b>Concern:</b> Suspected under 18</span>
+        <q>School uniform is visible in photo 2 and the bio mentions GCSEs. I am not certain, but she may be a child.</q>
+        <span><b>Was:</b> Pending approval, submitted 02/11/2026 · Stripe identity not started</span>
+      </div>
+
+      <div class="notice notice--warn" id="oc-self" hidden><i class="ico ico-alert"></i><p><strong>You raised this flag.</strong> Where there is another safety lead, ask them to decide it. If you decide it yourself, that is recorded.</p></div>
+
+      <fieldset style="border:0;padding:0;margin:0;min-width:0;">
+        <legend class="rt-field__label" style="padding:0 0 var(--space-3);">Outcome <span class="rt-req">*</span></legend>
+        <div class="radio-list">
+          <label class="radio-card rt-check rt-check--radio"><input type="radio" name="outcome" value="clear"><span class="rt-check__box"></span><span>Clear the flag<small>Nothing wrong found. Back to normal review. No email.</small></span></label>
+          <label class="radio-card rt-check rt-check--radio"><input type="radio" name="outcome" value="decline"><span class="rt-check__box"></span><span>Decline<small>Profile stays hidden. You choose whether she is emailed.</small></span></label>
+          <label class="radio-card rt-check rt-check--radio"><input type="radio" name="outcome" value="suspend"><span class="rt-check__box"></span><span>Suspend or ban the account<small>Stays hidden. No email. Suspend can be lifted; ban is permanent.</small></span></label>
+          <label class="radio-card rt-check rt-check--radio"><input type="radio" name="outcome" value="escalate"><span class="rt-check__box"></span><span>Escalate externally<small>Record that you reported it, and to whom. Sends nothing. The case stays open.</small></span></label>
+        </div>
+      </fieldset>
+
+      <!-- CLEAR -->
+      <div class="oc-pane" data-pane="clear" hidden>
+        <div class="rt-field">
+          <label class="rt-field__label" for="clear-reason">Why is the flag cleared? <span class="rt-req">*</span> <span class="draft-flag" style="margin-left:6px;">Draft list</span></label>
+          <select class="rt-select" id="clear-reason">
+            <option value="">Choose a reason</option>
+            <option>Over 18 confirmed</option>
+            <option>Photos confirmed as hers</option>
+            <option>No sign of coercion after checking</option>
+            <option>Raised in error</option>
+            <option>Other, explained in the note</option>
+          </select>
+        </div>
+        <div class="rt-field">
+          <label class="rt-field__label" for="clear-note">What did you check? <span class="rt-req">*</span></label>
+          <textarea class="rt-textarea" id="clear-note" maxlength="500" placeholder="e.g. Checked her photo ID with her, date of birth 14/03/2001."></textarea>
+          <span class="rt-field__hint">Recorded with the case. Only safety leads see it.</span>
+        </div>
+        <p class="rv-hint">Zara goes back to the waiting queue and is reviewed as normal. She keeps her place: submitted 02/11/2026.</p>
+      </div>
+
+      <!-- DECLINE -->
+      <div class="oc-pane" data-pane="decline" hidden>
+        <fieldset style="border:0;padding:0;margin:0;min-width:0;">
+          <legend class="rt-field__label" style="padding:0 0 var(--space-3);">Does Zara get an email? <span class="rt-req">*</span></legend>
+          <div class="radio-list">
+            <label class="radio-card rt-check rt-check--radio"><input type="radio" name="declinemode" value="none"><span class="rt-check__box"></span><span>No email<span class="reco">Recommended for this concern</span><small>She is not told. Use this where telling her could put her, or someone else, at risk.</small></span></label>
+            <label class="radio-card rt-check rt-check--radio"><input type="radio" name="declinemode" value="email"><span class="rt-check__box"></span><span>Standard decline email<small>The same approved wording as a normal decline. She can edit and resubmit.</small></span></label>
+          </div>
+        </fieldset>
+
+        <div class="notice" data-sub="reco"><i class="ico ico-info"></i><p><strong>Why no email is recommended here.</strong> A decline email invites her to resubmit and tells whoever is behind the profile what was noticed. For a suspected child, or signs that someone else controls the account, we recommend no email. A standard email is reasonable when the concern was only stolen photos and nobody looks at risk. <span class="draft-flag">Draft, safety policy</span></p></div>
+
+        <div class="notice notice--warn" data-sub="warn" hidden><i class="ico ico-alert"></i><p><strong>You are choosing to email her.</strong> We do not recommend that for a suspected under 18. She will be told her profile was not approved and can resubmit as often as she likes.</p></div>
+
+        <div data-sub="none" hidden class="rt-field">
+          <label class="rt-field__label" for="decline-internal">Why decline, without an email? <span class="rt-req">*</span></label>
+          <textarea class="rt-textarea" id="decline-internal" maxlength="500" placeholder="e.g. Could not confirm age. Not emailing because of the concern."></textarea>
+          <span class="rt-field__hint">Recorded with the case. Never sent to her. She cannot resubmit.</span>
+        </div>
+
+        <div data-sub="email" hidden class="stack stack--lg">
+          <div class="rt-field">
+            <label class="rt-field__label" for="decline-reason">Main reason <span class="rt-req">*</span></label>
+            <select class="rt-select" id="decline-reason">
+              <option value="">Choose a reason</option>
+              <option value="photo-quality">Photo quality</option>
+              <option value="photos-mismatch">Photos do not match</option>
+              <option value="missing-info">Missing information</option>
+              <option value="display-name">Display name</option>
+              <option value="not-suitable">Not suitable for the platform</option>
+            </select>
+            <span class="rt-field__hint">The standard, approved reasons. Never mention the safety concern.</span>
+          </div>
+          <div class="rt-field">
+            <label class="rt-field__label" for="decline-note">Add a note <span class="rt-opt">(optional, sent word for word)</span></label>
+            <textarea class="rt-textarea" id="decline-note" maxlength="300"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUSPEND / BAN -->
+      <div class="oc-pane" data-pane="suspend" hidden>
+        <fieldset style="border:0;padding:0;margin:0;min-width:0;">
+          <legend class="rt-field__label" style="padding:0 0 var(--space-3);">Which? <span class="rt-req">*</span></legend>
+          <div class="radio-list">
+            <label class="radio-card rt-check rt-check--radio"><input type="radio" name="suspendmode" value="suspend"><span class="rt-check__box"></span><span>Suspend<small>Account and profile stay hidden. An admin can lift it later, with a reason.</small></span></label>
+            <label class="radio-card rt-check rt-check--radio"><input type="radio" name="suspendmode" value="ban"><span class="rt-check__box"></span><span>Ban<small>Permanent. For a serious concern where she should not return.</small></span></label>
+          </div>
+        </fieldset>
+        <div class="rt-field">
+          <label class="rt-field__label" for="suspend-note">Why? <span class="rt-req">*</span></label>
+          <textarea class="rt-textarea" id="suspend-note" maxlength="500" placeholder="What did you find that led to this?"></textarea>
+          <span class="rt-field__hint">Recorded with the case. She is not emailed and is not told why.</span>
+        </div>
+        <p class="rv-hint">This profile has no bookings. If it had any, they would be listed here and would need handling by hand. This tool does not cancel bookings or move money.</p>
+      </div>
+
+      <!-- ESCALATE: record only -->
+      <div class="oc-pane" data-pane="escalate" hidden>
+        <div class="notice"><i class="ico ico-info"></i><p><strong>This sends nothing.</strong> Make the report yourself first (for example by phone or on the police or NSPCC website), then record it here. The profile stays hidden and the case stays open. You can close it with another outcome later.</p></div>
+        <div class="rt-field">
+          <label class="rt-field__label" for="esc-to">Reported to <span class="rt-req">*</span></label>
+          <select class="rt-select" id="esc-to">
+            <option value="">Choose who</option>
+            <option>Police</option>
+            <option>NSPCC</option>
+            <option>CEOP or the National Crime Agency</option>
+            <option>Local authority children's services</option>
+            <option value="other">Someone else</option>
+          </select>
+        </div>
+        <div class="rt-field" id="esc-other-wrap" hidden>
+          <label class="rt-field__label" for="esc-other">Who? <span class="rt-req">*</span></label>
+          <input class="rt-input" id="esc-other" type="text" placeholder="Name of the organisation or officer">
+        </div>
+        <div class="rt-field">
+          <label class="rt-field__label" for="esc-what">What did you report? <span class="rt-req">*</span></label>
+          <textarea class="rt-textarea" id="esc-what" maxlength="500" placeholder="Say what you told them and what you passed on."></textarea>
+        </div>
+        <div class="oc-grid-2">
+          <div class="rt-field">
+            <label class="rt-field__label" for="esc-when">When <span class="rt-opt">(DD/MM/YYYY, time)</span></label>
+            <input class="rt-input" id="esc-when" type="text" value="06/11/2026, 10:58">
+          </div>
+          <div class="rt-field">
+            <label class="rt-field__label" for="esc-ref">Reference given <span class="rt-opt">(optional)</span></label>
+            <input class="rt-input" id="esc-ref" type="text" placeholder="e.g. crime reference number">
+          </div>
+        </div>
+      </div>
+
+      <!-- Notes: shown whatever the outcome -->
+      <div class="rt-field">
+        <label class="rt-field__label" for="lead-notes">Your notes on this case <span class="rt-opt">(optional)</span></label>
+        <textarea class="rt-textarea" id="lead-notes" maxlength="1000" placeholder="Anything you want kept with the case."></textarea>
+        <span class="rt-field__hint">Only safety leads see these. Not reviewers, and never the person. Notes cannot be edited once saved, only added to.</span>
+      </div>
+
+    </form>
+
+    <!-- What happens + what is recorded: updates as the outcome is chosen -->
+    <div class="dc-preview stack stack--sm" style="grid-area:preview;" aria-live="polite">
+      <span class="rt-eyebrow">What will happen, and what is recorded</span>
+
+      <div class="fx" data-fx="none">
+        <div class="empty-state" style="padding:var(--space-6) var(--space-5);"><p>Pick an outcome and this panel shows exactly what changes for Zara, who is told, and what goes into the case record.</p></div>
+      </div>
+
+      <div class="fx" data-fx="clear" hidden>
+        <div class="fx-box">
+          <span class="sub-title">What happens</span>
+          <ul class="then-list">
+            <li><i class="ico ico-clock ico--sm"></i><span>The case closes. Zara goes back to the waiting queue, as Pending approval, to be reviewed as normal.</span></li>
+            <li><i class="ico ico-lock ico--sm"></i><span>Her profile stays hidden until a reviewer approves it.</span></li>
+            <li><i class="ico ico-mail ico--sm"></i><span>No email. Reviewers see "Flag cleared" and nothing more.</span></li>
+          </ul>
+          <p class="rv-hint">If she had been approved before the flag, clearing it would restore her to Approved and visible again. The confirm step says which.</p>
+        </div>
+        <div class="fx-box"><span class="sub-title">Recorded in the audit</span><span class="audit-line">outcome: flag_cleared<br>by: you · 06/11/2026, 10:42<br>reason + note (safety leads only)<br>state: flagged to pending_review<br>email: none</span></div>
+      </div>
+
+      <div class="fx" data-fx="decline-none" hidden>
+        <div class="fx-box">
+          <span class="sub-title">What happens</span>
+          <ul class="then-list">
+            <li><i class="ico ico-lock ico--sm"></i><span>The case closes. Her profile stays hidden and cannot be booked.</span></li>
+            <li><i class="ico ico-mail ico--sm"></i><span>Zara is not emailed.</span></li>
+            <li><i class="ico ico-user ico--sm"></i><span>Her account page shows a short neutral message, with no reason and no way to resubmit. <span class="draft-flag">Draft, to confirm</span></span></li>
+            <li><i class="ico ico-check ico--sm"></i><span>Reviewers see "Declined" and nothing more.</span></li>
+          </ul>
+        </div>
+        <div class="fx-box"><span class="sub-title">Recorded in the audit</span><span class="audit-line">outcome: declined_no_email<br>by: you · 06/11/2026, 10:42<br>internal reason (safety leads only)<br>resubmission: blocked<br>email: none, suppressed on purpose</span></div>
+      </div>
+
+      <div class="fx" data-fx="decline-email" hidden>
+        <div class="fx-box">
+          <span class="sub-title">What happens</span>
+          <ul class="then-list">
+            <li><i class="ico ico-lock ico--sm"></i><span>The case closes. Her profile stays hidden.</span></li>
+            <li><i class="ico ico-mail ico--sm"></i><span>Zara is emailed shortly, exactly as below. She can edit and resubmit, with no limit.</span></li>
+            <li><i class="ico ico-check ico--sm"></i><span>Reviewers see "Declined".</span></li>
+          </ul>
+        </div>
+        <div class="mail">
+          <div class="mail__meta"><span>To: <b>Zara Quinn</b></span><span>Subject: <b>Your Rogue Talent profile wasn't approved this time</b></span></div>
+          <div class="mail__body">
+            <div class="mail__brand">Rogue<span>.</span></div>
+            <p>Hi Zara,</p>
+            <p>Thanks for submitting your profile. We can't approve it yet.</p>
+            <div class="mail__label">What to change</div>
+            <p id="oc-pv-reason" class="mail__placeholder">Pick a reason and the sentence we send appears here.</p>
+            <div id="oc-pv-note-wrap" hidden><div class="mail__label" style="margin-bottom:var(--space-2);">A note from our reviewer</div><p class="mail__quote">"<span id="oc-pv-note"></span>"</p></div>
+            <p>That's not a permanent decision. Update your profile and resubmit. There's no limit on attempts.</p>
+            <p><span class="mail__link">Edit your profile</span></p>
+            <p class="mail__fine">The Rogue Talent team</p>
+          </div>
+        </div>
+        <div class="fx-box"><span class="sub-title">Recorded in the audit</span><span class="audit-line">outcome: declined_standard_email<br>by: you · 06/11/2026, 10:42<br>decline reason code + note<br>email: queued, then "sent at" if the job records it</span></div>
+      </div>
+
+      <div class="fx" data-fx="suspend" hidden>
+        <div class="fx-box">
+          <span class="sub-title">What happens</span>
+          <ul class="then-list">
+            <li><i class="ico ico-lock ico--sm"></i><span>The case closes. Zara's account and profile are suspended and hidden.</span></li>
+            <li><i class="ico ico-mail ico--sm"></i><span>No email. She is not told why.</span></li>
+            <li><i class="ico ico-user ico--sm"></i><span>An admin can lift the suspension later, with a reason. That is recorded too.</span></li>
+          </ul>
+        </div>
+        <div class="fx-box"><span class="sub-title">Recorded in the audit</span><span class="audit-line">outcome: account_suspended<br>by: you · 06/11/2026, 10:42<br>reason (safety leads only)<br>state: flagged to suspended<br>email: none</span></div>
+      </div>
+
+      <div class="fx" data-fx="ban" hidden>
+        <div class="fx-box">
+          <span class="sub-title">What happens</span>
+          <ul class="then-list">
+            <li><i class="ico ico-lock ico--sm"></i><span>The case closes. Zara's account is banned and her profile stays hidden for good.</span></li>
+            <li><i class="ico ico-mail ico--sm"></i><span>No email. She is not told why.</span></li>
+            <li><i class="ico ico-alert ico--sm"></i><span>Only an admin can undo a ban, and only through a reopened case, with a reason.</span></li>
+          </ul>
+        </div>
+        <div class="fx-box"><span class="sub-title">Recorded in the audit</span><span class="audit-line">outcome: account_banned<br>by: you · 06/11/2026, 10:42<br>reason (safety leads only)<br>state: flagged to banned<br>email: none</span></div>
+      </div>
+
+      <div class="fx" data-fx="escalate" hidden>
+        <div class="fx-box">
+          <span class="sub-title">What happens</span>
+          <ul class="then-list">
+            <li><i class="ico ico-check ico--sm"></i><span>A record is added: what you reported and to whom. <b>Nothing is sent to anyone.</b></span></li>
+            <li><i class="ico ico-clock ico--sm"></i><span>The case stays open, marked "Open - escalated". Her profile stays hidden.</span></li>
+            <li><i class="ico ico-lock ico--sm"></i><span>Reviewers see only "Open". The record is visible to safety leads.</span></li>
+          </ul>
+        </div>
+        <div class="fx-box"><span class="sub-title">Recorded in the audit</span><span class="audit-line">event: external_escalation_recorded<br>by: you · 06/11/2026, 10:42<br>to: <span id="esc-pv-to">(not chosen yet)</span><br>what + reference + when reported<br>email: none · case: still open</span></div>
+      </div>
+
+    </div>
+
+    <div class="stack" style="grid-area:actions;">
+      <div class="rv-actions">
+        <a class="rt-btn rt-btn--primary rt-btn--lg rt-btn--block rt-btn--disabled" data-oc-continue aria-disabled="true" href="#confirm-clear">Review and confirm</a>
+        <a class="rt-btn rt-btn--secondary rt-btn--lg rt-btn--block" href="#case">Cancel</a>
+        <p class="rv-hint" id="oc-help">Pick an outcome to continue.</p>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- =====================================================================
+     Reference sections. Hidden in phone frames unless picked with ?view=
+     ===================================================================== -->
+
+<div class="page">
+
+  <!-- 2. QUEUE ------------------------------------------------------------>
+  <section class="ref" id="queue">
+    <div class="state-label mock-only">1 · The queue. Open cases leave "All waiting" and get their own "Flagged" tab, with a count. Reviewers and safety leads see the same list. Desktop shown; the phone view is further down. Cases stay in "Recently decided" too: an open case as "Flagged - open", then updated in place to its outcome.</div>
+    <div class="view-frame q-frame">
+      <div class="view-frame__bar">Review queue, Flagged tab, as at 06/11/2026 (desktop)</div>
+      <div class="view-frame__body">
+        <div class="q-wrap">
+          <div class="q-title-row">
+            <div class="stack stack--sm">
+              <h1 class="page-title" style="font-size:var(--text-2xl);">Review queue</h1>
+              <p class="q-summary"><b>3 open safety cases</b>, longest first. Amber means open for more than a day. Safety cases do not skip weekends.</p>
+            </div>
+          </div>
+
+          <div class="rt-tabs" role="tablist" aria-label="Filter the queue">
+            <button class="rt-tab" type="button" role="tab" aria-selected="false">All waiting <span class="rt-tab__count">7</span></button>
+            <button class="rt-tab" type="button" role="tab" aria-selected="false">Models <span class="rt-tab__count">5</span></button>
+            <button class="rt-tab" type="button" role="tab" aria-selected="false">Clients <span class="rt-tab__count">2</span></button>
+            <button class="rt-tab rt-tab--active" type="button" role="tab" aria-selected="true">Flagged <span class="rt-tab__count">3</span></button>
+            <button class="rt-tab" type="button" role="tab" aria-selected="false">Recently decided</button>
+          </div>
+
+          <div class="q-list">
+            <div class="q-head" aria-hidden="true"><span>Name</span><span>Type</span><span>Flagged by</span><span>Concern</span><span>Case</span><span></span></div>
+
+            <a class="q-row" href="#case">
+              <span class="q-who"><span class="rt-avatar">MC</span><span class="q-who__text"><b>Marnie Cole</b><small>Sheffield</small></span></span>
+              <span class="q-tags">
+                <span class="rt-tag">Model</span>
+                <span class="q-concern">Signs of coercion or pressure</span>
+                <span class="rt-status rt-status--draft"><span class="rt-status__dot"></span>Open - escalated</span>
+              </span>
+              <span class="q-sub"><span>Sam Okafor</span><small class="q-age is-late">03/11/2026 · open 3 days</small></span>
+              <i class="ico ico-chev-right q-chev"></i>
+            </a>
+
+            <a class="q-row" href="#case">
+              <span class="q-who"><span class="rt-avatar">ZQ</span><span class="q-who__text"><b>Zara Quinn</b><small>Liverpool</small></span></span>
+              <span class="q-tags">
+                <span class="rt-tag">Model</span>
+                <span class="q-concern">Suspected under 18</span>
+                <span class="rt-status rt-status--draft"><span class="rt-status__dot"></span>Open</span>
+              </span>
+              <span class="q-sub"><span>Sam Okafor</span><small class="q-age is-late">04/11/2026 · open 2 days</small></span>
+              <i class="ico ico-chev-right q-chev"></i>
+            </a>
+
+            <a class="q-row" href="#case">
+              <span class="q-who"><span class="rt-avatar">KM</span><span class="q-who__text"><b>Kit Marlow</b><small>Bristol</small></span></span>
+              <span class="q-tags">
+                <span class="rt-tag">Model</span>
+                <span class="q-concern">Photos may not be theirs</span>
+                <span class="rt-status rt-status--draft"><span class="rt-status__dot"></span>Open</span>
+              </span>
+              <span class="q-sub"><span>Neil Dobbins</span><small class="q-age">05/11/2026 · open 18 hours</small></span>
+              <i class="ico ico-chev-right q-chev"></i>
+            </a>
+          </div>
+          <p class="rv-hint">Reviewers who are not safety leads open the same rows and land on the read-only case panel. Safety leads and admins land on the same page with the notes box and "Decide this case".</p>
+        </div>
+
+        <div class="q-wrap" style="margin-top:var(--space-7);">
+          <div class="sub-title">"All waiting" tab: a banner so nobody assumes a flagged person was lost</div>
+          <div class="notice"><i class="ico ico-lock"></i><p><strong>3 safety cases are open.</strong> They are with the safety team and are not in this list. <a href="#queue" style="font-weight:700;">See Flagged</a></p></div>
+        </div>
+
+        <div class="q-wrap" style="margin-top:var(--space-7);">
+          <div class="sub-title">"Recently decided" tab: the "Recently decided" row for a flag, open and closed</div>
+          <div class="q-list">
+            <div class="q-head" aria-hidden="true"><span>Name</span><span>Type</span><span>Decided by</span><span>Decision</span><span>Email</span><span></span></div>
+
+            <a class="q-row" href="#case">
+              <span class="q-who"><span class="rt-avatar">ZQ</span><span class="q-who__text"><b>Zara Quinn</b><small>Liverpool</small></span></span>
+              <span class="q-tags">
+                <span class="rt-tag">Model</span>
+                <span class="rt-status rt-status--draft"><span class="rt-status__dot"></span>Flagged - open</span>
+                <span class="q-email"><i class="ico ico-lock ico--sm"></i>No email, by design</span>
+              </span>
+              <span class="q-sub"><span>Sam Okafor</span><small>04/11/2026, 14:31</small></span>
+              <i class="ico ico-chev-right q-chev"></i>
+            </a>
+
+            <a class="q-row" href="#resolved">
+              <span class="q-who"><span class="rt-avatar">PN</span><span class="q-who__text"><b>Priya Nair</b><small>Leicester</small></span></span>
+              <span class="q-tags">
+                <span class="rt-tag">Model</span>
+                <span class="rt-status rt-status--draft"><span class="rt-status__dot"></span>Flag cleared</span>
+                <span class="q-email"><i class="ico ico-lock ico--sm"></i>No email, by design</span>
+              </span>
+              <span class="q-sub"><span>Neil Dobbins</span><small>Today, 09:50</small></span>
+              <i class="ico ico-chev-right q-chev"></i>
+            </a>
+
+            <a class="q-row" href="#resolved">
+              <span class="q-who"><span class="rt-avatar">LV</span><span class="q-who__text"><b>Lena Voss</b><small>Norwich</small></span></span>
+              <span class="q-tags">
+                <span class="rt-tag">Model</span>
+                <span class="rt-status rt-status--declined"><span class="rt-status__dot"></span>Declined, flagged</span>
+                <span class="q-email"><i class="ico ico-lock ico--sm"></i>No email, by design</span>
+              </span>
+              <span class="q-sub"><span>Neil Dobbins</span><small>05/11/2026, 17:20</small></span>
+              <i class="ico ico-chev-right q-chev"></i>
+            </a>
+
+            <a class="q-row" href="#resolved">
+              <span class="q-who"><span class="rt-avatar">OP</span><span class="q-who__text"><b>Owen Pratt</b><small>Pratt Media Ltd</small></span></span>
+              <span class="q-tags">
+                <span class="rt-tag">Client</span>
+                <span class="rt-status rt-status--declined"><span class="rt-status__dot"></span>Suspended, flagged</span>
+                <span class="q-email"><i class="ico ico-lock ico--sm"></i>No email, by design</span>
+              </span>
+              <span class="q-sub"><span>Neil Dobbins</span><small>05/11/2026, 11:02</small></span>
+              <i class="ico ico-chev-right q-chev"></i>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. CASE PAGE: reviewer and safety lead -------------------------------->
+  <section class="ref" id="case">
+    <div class="state-label mock-only">2 · Open case on the review page (the page after the profile). Left: what a normal reviewer sees. Right: what a safety lead or admin sees. The profile itself is read only, as on R02. <span class="draft-flag">Guidance text is draft, going to the solicitor (L10)</span></div>
+    <div class="state-grid">
+
+      <div class="stack stack--sm">
+        <span class="rt-eyebrow">Reviewer view · open case</span>
+        <div class="panel rv-panel">
+          <div class="rv-panel__head"><span class="rt-eyebrow">Review</span><span class="rt-status rt-status--lg rt-status--draft"><span class="rt-status__dot"></span>Flagged - with the safety team</span></div>
+          <dl class="rv-kv rv-kv--top">
+            <div><dt>Flagged by</dt><dd>Sam Okafor</dd></div>
+            <div><dt>When</dt><dd>04/11/2026, 14:31</dd></div>
+            <div><dt>Case</dt><dd>Open<small>2 days</small></dd></div>
+            <div><dt>Safety alert</dt><dd><span class="q-email"><i class="ico ico-check ico--sm"></i>Sent to safety@ at 14:31</span></dd></div>
+            <div><dt>Email to Zara</dt><dd>None, by design</dd></div>
+          </dl>
+          <div class="case-box">
+            <span class="rt-eyebrow">What was flagged</span>
+            <span><b>Concern:</b> Suspected under 18</span>
+            <q>School uniform is visible in photo 2 and the bio mentions GCSEs. I am not certain, but she may be a child.</q>
+          </div>
+          <div class="notice"><i class="ico ico-lock"></i><p>You can read this profile, but you cannot approve, decline or flag it. The safety team decides. Please do not contact Zara about this. <span class="draft-flag">Draft guidance</span></p></div>
+          <p class="rv-hint">Seen something that adds to this? Tell the safety team at safety@.</p>
+          <div class="rv-actions">
+            <a class="rt-btn rt-btn--primary rt-btn--lg rt-btn--block" href="R01-review-queue.html">Back to the queue</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="stack stack--sm">
+        <span class="rt-eyebrow">Safety lead or admin view · open case</span>
+        <div class="panel rv-panel">
+          <div class="rv-panel__head"><span class="rt-eyebrow">Review</span><span class="rt-status rt-status--lg rt-status--draft"><span class="rt-status__dot"></span>Flagged - open</span></div>
+          <dl class="rv-kv rv-kv--top">
+            <div><dt>Flagged by</dt><dd>Sam Okafor</dd></div>
+            <div><dt>When</dt><dd>04/11/2026, 14:31</dd></div>
+            <div><dt>Case</dt><dd><span class="q-age is-late">Open 2 days</span></dd></div>
+          </dl>
+          <div class="case-box">
+            <span class="rt-eyebrow">What was flagged</span>
+            <span><b>Concern:</b> Suspected under 18</span>
+            <q>School uniform is visible in photo 2 and the bio mentions GCSEs. I am not certain, but she may be a child.</q>
+          </div>
+          <div class="rv-sec">
+            <div class="rv-sec__title"><span>Case history</span><span class="draft-flag">Safety leads only</span></div>
+            <div class="tl">
+              <div><time>04/11, 14:31</time><span><b>Flag raised</b> by Sam Okafor. Profile hidden. Was: pending approval.</span></div>
+              <div><time>04/11, 14:31</time><span><b>Safety alert</b> sent to safety@.</span></div>
+              <div><time>05/11, 09:10</time><span><b>Note added</b> by Neil Dobbins: "Stripe identity not started, so no age evidence yet."</span></div>
+            </div>
+          </div>
+          <div class="rt-field">
+            <label class="rt-field__label" for="case-note">Add a note</label>
+            <textarea class="rt-textarea" id="case-note" maxlength="1000" placeholder="Only safety leads see this."></textarea>
+            <span class="rt-field__hint">Saved with your name and the time. Cannot be edited later.</span>
+            <div><button class="rt-btn rt-btn--secondary rt-btn--sm" type="button" style="min-height:44px;">Save note</button></div>
+          </div>
+          <div class="rv-actions">
+            <a class="rt-btn rt-btn--primary rt-btn--lg rt-btn--block" href="#outcome">Decide this case</a>
+            <a class="rt-btn rt-btn--secondary rt-btn--lg rt-btn--block" href="R01-review-queue.html">Back to the queue</a>
+            <p class="rv-hint">Clear the flag, decline, suspend or ban, or record an external report. Nothing happens until you confirm.</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- 4. RESOLVED ------------------------------------------------------------>
+  <section class="ref" id="resolved">
+    <div class="state-label mock-only">3 · Resolved and escalated cases. A closed case shows the outcome. Reviewers see the outcome label only. Safety leads see the reason, notes, history and escalation record. Only an admin can reopen a closed case.</div>
+    <div class="state-grid">
+
+      <div class="stack stack--sm">
+        <span class="rt-eyebrow">Reviewer view · flag cleared</span>
+        <div class="panel rv-panel">
+          <div class="rv-panel__head"><span class="rt-eyebrow">Review</span><span class="rt-status rt-status--lg rt-status--draft"><span class="rt-status__dot"></span>Flag cleared</span></div>
+          <dl class="rv-kv rv-kv--top">
+            <div><dt>Closed by</dt><dd>Safety team</dd></div>
+            <div><dt>When</dt><dd>06/11/2026, 09:50</dd></div>
+            <div><dt>Outcome</dt><dd>Flag cleared<small>Back in the queue</small></dd></div>
+          </dl>
+          <p class="rv-hint">Priya is waiting for a normal review. The earlier concern is not part of your decision unless you see something yourself, in which case you can flag it again.</p>
+          <div class="rv-actions">
+            <a class="rt-btn rt-btn--primary rt-btn--lg rt-btn--block" href="R02-model-review.html">Review now</a>
+            <a class="rt-btn rt-btn--secondary rt-btn--lg rt-btn--block" href="R01-review-queue.html">Back to the queue</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="stack stack--sm">
+        <span class="rt-eyebrow">Reviewer view · declined or suspended</span>
+        <div class="panel rv-panel">
+          <div class="rv-panel__head"><span class="rt-eyebrow">Review</span><span class="rt-status rt-status--lg rt-status--declined"><span class="rt-status__dot"></span>Declined, flagged</span></div>
+          <dl class="rv-kv rv-kv--top">
+            <div><dt>Closed by</dt><dd>Safety team</dd></div>
+            <div><dt>When</dt><dd>05/11/2026, 17:20</dd></div>
+            <div><dt>Outcome</dt><dd>Declined</dd></div>
+            <div><dt>Email</dt><dd>None, by design</dd></div>
+          </dl>
+          <p class="rv-hint">Closed by the safety team. Reasons are kept with them.</p>
+          <div class="rv-actions">
+            <a class="rt-btn rt-btn--primary rt-btn--lg rt-btn--block" href="R01-review-queue.html">Back to the queue</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="stack stack--sm">
+        <span class="rt-eyebrow">Safety lead view · closed, declined with no email</span>
+        <div class="panel rv-panel">
+          <div class="rv-panel__head"><span class="rt-eyebrow">Review</span><span class="rt-status rt-status--lg rt-status--declined"><span class="rt-status__dot"></span>Closed - declined, no email</span></div>
+          <dl class="rv-kv rv-kv--top">
+            <div><dt>Decided by</dt><dd>Neil Dobbins</dd></div>
+            <div><dt>When</dt><dd>06/11/2026, 10:42</dd></div>
+            <div><dt>Resubmission</dt><dd>Blocked</dd></div>
+            <div><dt>Email to Zara</dt><dd>None, by design</dd></div>
+          </dl>
+          <div class="case-box">
+            <span class="rt-eyebrow">Reason recorded</span>
+            <q>Could not confirm age. Not emailing because of the concern.</q>
+          </div>
+          <div class="rv-sec">
+            <div class="rv-sec__title"><span>Case history</span></div>
+            <div class="tl">
+              <div><time>04/11, 14:31</time><span><b>Flag raised</b> by Sam Okafor: Suspected under 18.</span></div>
+              <div><time>05/11, 09:10</time><span><b>Note added</b> by Neil Dobbins.</span></div>
+              <div><time>06/11, 10:42</time><span><b>Closed:</b> declined, no email, by Neil Dobbins.</span></div>
+            </div>
+          </div>
+          <div class="rv-admin">
+            <div class="rv-admin__title"><span>Admin only</span></div>
+            <a class="rt-btn rt-btn--secondary rt-btn--lg rt-btn--block" href="#resolved">Reopen case</a>
+            <p class="rv-hint">Needs a reason. Puts the case back in Flagged as open. Profile stays hidden. No email.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="stack stack--sm">
+        <span class="rt-eyebrow">Safety lead view · escalated, still open</span>
+        <div class="panel rv-panel">
+          <div class="rv-panel__head"><span class="rt-eyebrow">Review</span><span class="rt-status rt-status--lg rt-status--draft"><span class="rt-status__dot"></span>Open - escalated</span></div>
+          <dl class="rv-kv rv-kv--top">
+            <div><dt>Flagged by</dt><dd>Sam Okafor</dd></div>
+            <div><dt>When</dt><dd>03/11/2026, 11:15</dd></div>
+            <div><dt>Case</dt><dd><span class="q-age is-late">Open 3 days</span></dd></div>
+          </dl>
+          <div class="case-box">
+            <span class="rt-eyebrow">External escalation (record only)</span>
+            <span><b>To:</b> Police</span>
+            <span><b>Reported:</b> 05/11/2026, 16:40 · <b>Reference:</b> none given yet</span>
+            <q>Phoned 101. Told them a third party appears to control the profile and what we have seen. They will call back.</q>
+            <span class="rv-hint">Recorded by Neil Dobbins. This tool sent nothing.</span>
+          </div>
+          <div class="rv-actions">
+            <a class="rt-btn rt-btn--primary rt-btn--lg rt-btn--block" href="#outcome">Decide this case</a>
+            <p class="rv-hint">Still open. Close it with an outcome when you are ready, or add another escalation record.</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+</div>
+
+<!-- =====================================================================
+     5. CONFIRMATION STEPS (mock only). One per outcome.
+     Dialog on desktop, bottom sheet on phones, like R03.
+     ===================================================================== -->
+<div class="page mock-only">
+
+  <div class="state-label" id="confirm">4 · Confirmation step. Shown after "Review and confirm". It restates what will change, who is told (nobody, except where stated) and what is recorded. Buttons: cobalt for clear, decline and the escalation record; <strong>red only for suspend and ban</strong>, because that is the one outcome that is hard to take back.</div>
+
+  <div class="state-grid" style="margin-bottom:var(--space-7);">
+
+    <div class="dim-stage" id="confirm-clear">
+      <div class="dialog-card" role="dialog" aria-labelledby="c1">
+        <div class="dialog-card__head"><h2 id="c1">Clear the flag on Zara Quinn?</h2></div>
+        <div class="dialog-card__body">
+          <div class="case-box"><span><b>Reason:</b> Over 18 confirmed</span><q>Checked her photo ID with her, date of birth 14/03/2001.</q></div>
+          <ul class="then-list">
+            <li><i class="ico ico-clock ico--sm"></i><span>She goes back to the waiting queue as Pending approval. Submitted 02/11/2026 is kept.</span></li>
+            <li><i class="ico ico-lock ico--sm"></i><span>Her profile stays hidden until a reviewer approves it.</span></li>
+            <li><i class="ico ico-mail ico--sm"></i><span>No email is sent.</span></li>
+            <li><i class="ico ico-user ico--sm"></i><span>Your name, the time, the reason and the note are recorded.</span></li>
+          </ul>
+        </div>
+        <div class="dialog-card__foot"><a class="rt-btn rt-btn--secondary" href="#outcome">Go back</a><a class="rt-btn rt-btn--primary" href="#cleared">Clear the flag</a></div>
+      </div>
+    </div>
+
+    <div class="dim-stage" id="confirm-decline">
+      <div class="dialog-card" role="dialog" aria-labelledby="c2">
+        <div class="dialog-card__head"><h2 id="c2">Decline Zara Quinn without an email?</h2></div>
+        <div class="dialog-card__body">
+          <ul class="then-list">
+            <li><i class="ico ico-lock ico--sm"></i><span>Her profile stays hidden. The case closes.</span></li>
+            <li><i class="ico ico-mail ico--sm"></i><span>She is not emailed. Her account page shows a short neutral message, with no reason and no way to resubmit.</span></li>
+            <li><i class="ico ico-check ico--sm"></i><span>Reviewers see "Declined" only.</span></li>
+            <li><i class="ico ico-user ico--sm"></i><span>Your name, the time and your reason are recorded.</span></li>
+          </ul>
+        </div>
+        <div class="dialog-card__foot"><a class="rt-btn rt-btn--secondary" href="#outcome">Go back</a><a class="rt-btn rt-btn--primary" href="#closed">Decline, no email</a></div>
+      </div>
+    </div>
+
+    <div class="dim-stage" id="confirm-suspend">
+      <div class="dialog-card" role="dialog" aria-labelledby="c3">
+        <div class="dialog-card__head"><h2 id="c3">Ban Zara Quinn's account?</h2></div>
+        <div class="dialog-card__body">
+          <ul class="then-list">
+            <li><i class="ico ico-lock ico--sm"></i><span>Her account is banned and her profile stays hidden for good. The case closes.</span></li>
+            <li><i class="ico ico-mail ico--sm"></i><span>No email. She is not told why.</span></li>
+            <li><i class="ico ico-alert ico--sm"></i><span>This profile has no bookings. If it had any, this tool would not cancel them.</span></li>
+            <li><i class="ico ico-user ico--sm"></i><span>Only an admin can undo a ban, through a reopened case, with a reason. Your name, the time and your reason are recorded.</span></li>
+          </ul>
+        </div>
+        <div class="dialog-card__foot"><a class="rt-btn rt-btn--secondary" href="#outcome">Go back</a><a class="rt-btn rt-btn--danger" href="#closed">Ban account</a></div>
+      </div>
+    </div>
+
+    <div class="dim-stage" id="confirm-escalate">
+      <div class="dialog-card" role="dialog" aria-labelledby="c4">
+        <div class="dialog-card__head"><h2 id="c4">Save this escalation record?</h2></div>
+        <div class="dialog-card__body">
+          <div class="case-box"><span><b>To:</b> Police · <b>Reported:</b> 06/11/2026, 10:58</span><q>Phoned 101 and gave them what we have seen.</q></div>
+          <ul class="then-list">
+            <li><i class="ico ico-check ico--sm"></i><span><b>This sends nothing.</b> It only records that you reported it.</span></li>
+            <li><i class="ico ico-clock ico--sm"></i><span>The case stays open as "Open - escalated". Her profile stays hidden.</span></li>
+            <li><i class="ico ico-user ico--sm"></i><span>Your name and the time are recorded. The record cannot be edited, only added to.</span></li>
+          </ul>
+        </div>
+        <div class="dialog-card__foot"><a class="rt-btn rt-btn--secondary" href="#outcome">Go back</a><a class="rt-btn rt-btn--primary" href="#case">Save record</a></div>
+      </div>
+    </div>
+
+  </div>
+
+  <p class="small muted" id="cleared" style="max-width:70ch;margin-bottom:var(--space-3);">After confirming, the page reloads with a green notice, for example "Flag cleared. Zara Quinn is back in the queue. No email was sent." Same pattern as R03; the button on the notice is "Back to the queue".</p>
+  <p class="small muted" id="closed" style="max-width:70ch;margin-bottom:var(--space-7);">For a decline, suspend or ban: "Case closed. Zara Quinn is declined and has not been emailed." If saving fails, a red error notice says "Not saved. Nothing has changed. Try again", and the case stays open. If someone else closed the case first, the page shows "This case was closed by Neil Dobbins at 10:41", as the first decision wins (R07).</p>
+
+  <!-- 6. AUDIT ------------------------------------------------------------>
+  <div class="state-label" id="audit">5 · What is recorded in the audit. Every event is append-only: nothing is edited or deleted, a correction is a new entry. Kept privately on the server, never in anything the person or a client can read.</div>
+  <div class="table-wrap" style="margin-bottom:var(--space-7);">
+    <table class="audit">
+      <thead><tr><th>Event</th><th>What is recorded</th></tr></thead>
+      <tbody>
+        <tr><td>Flag raised</td><td>Case ID, the person, who flagged, when, the category, the reviewer's note, and the state it was in (pending, resubmitted or approved). Whether the profile was hidden, and when.</td></tr>
+        <tr><td>Safety alert</td><td>Sent to safety@, the time, and whether the send succeeded. If it failed, that is shown on the case so nobody assumes it went.</td></tr>
+        <tr><td>Note added</td><td>Who, when, the text. Never edited.</td></tr>
+        <tr><td>Clear the flag</td><td>Who, when, the reason from the list, the note, the state before and after, and that no email was sent.</td></tr>
+        <tr><td>Decline</td><td>Who, when, which variant. No email: the internal reason, resubmission blocked, email suppressed on purpose. Standard email: the reason code, the note, when queued, and "sent at" if the job records it.</td></tr>
+        <tr><td>Suspend or ban</td><td>Who, when, which, the reason, the state before and after, no email, and the number of bookings that existed at that moment.</td></tr>
+        <tr><td>External escalation</td><td>Who recorded it, when, to whom, what was reported, when it was reported, the reference if any. The tool sent nothing.</td></tr>
+        <tr><td>Case reopened or ban lifted</td><td>Admin who did it, when, the reason, and the state before and after.</td></tr>
+        <tr><td>Case opened (recommended)</td><td>Who opened a flagged case page and when. Lets Neil see who has read a safeguarding note. Needs Neil's yes (open question 9).</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- 7. PHONE ------------------------------------------------------------>
+  <div class="phone-demo">
+    <div class="state-label">Phone width (375px) · the outcome screen, the Flagged tab and the case panels, each in a 375px frame. Scroll inside them.</div>
+    <div class="phone-demo__row">
+      <div class="phone-frame"><iframe src="R08-flagged-case.html?embed=1" title="Outcome screen at phone width"></iframe></div>
+      <div class="phone-frame"><iframe src="R08-flagged-case.html?embed=1&amp;view=queue" title="Flagged queue at phone width"></iframe></div>
+      <div class="phone-frame"><iframe src="R08-flagged-case.html?embed=1&amp;view=case" title="Case panels at phone width"></iframe></div>
+    </div>
+    <div class="phone-demo__text" style="margin-top:var(--space-5);max-width:80ch;">
+      <p><strong>Order on a phone.</strong> The outcome screen runs: what was flagged, the four outcomes, the details for the one chosen, then "What will happen, and what is recorded", then the buttons. So she reads the consequences before the button, as on the decline page.</p>
+      <p><strong>Rows.</strong> Each flagged row stacks as name and city, then type, concern and case chips, then who flagged and how long it has been open. 72px minimum tap target.</p>
+      <p><strong>Tap targets.</strong> Every outcome card, button and note field is at least 44px; the main buttons are 48px. The outcome cards are generous so the wrong one is hard to hit.</p>
+    </div>
+  </div>
+
+  <!-- 8. NOTES ------------------------------------------------------------>
+  <section class="notes-sec">
+    <h2>Notes for the PM</h2>
+
+    <h3>My decisions</h3>
+    <ul class="plain-list">
+      <li><strong>One page for the whole decision.</strong> The case summary, the notes, the four outcomes, a live "what happens and what is recorded" panel and the confirm step all sit on one page that is reached from the case panel. It copies the Decline pattern (a page, not a pop-up), so Back works and the consequences are read before the button.</li>
+      <li><strong>Open cases leave "All waiting" and get a "Flagged" tab.</strong> They are not waiting for a reviewer, so mixing them in would invite someone to open and act on them. The "All waiting" tab gets a one-line banner with the count so nobody thinks a person has vanished. The case also stays in "Recently decided", as "Flagged - open", and that same row updates to the outcome when it closes. The existing Zara Quinn row on R01 is therefore still right.</li>
+      <li><strong>Reviewers see the flag and the detail, but cannot act.</strong> They see who flagged, when, the category and the note, and a plain line saying they cannot approve, decline or flag it and should not contact the person. There are no Approve, Decline or Flag buttons at all, not greyed ones, because a greyed button invites the question "why not". The one cobalt action is "Back to the queue". They do not see safety lead notes, the escalation record, or the reason for a closure. After closure they see the outcome label only.</li>
+      <li><strong>Normal reviewers and safety leads see the same list and the same page address.</strong> The safety lead sees the notes box, the case history and "Decide this case" added to the same panel. The server decides who sees what; the page is not just hidden, it is not sent.</li>
+      <li><strong>Escalate externally is record only and does not close the case.</strong> It sends nothing. It adds an entry (who, what, when, reference) and keeps the case open as "Open - escalated", because an external report is rarely the end. The safety lead closes it later with another outcome. I would not let "escalate" close a case: a police call-back can change what the right outcome is.</li>
+      <li><strong>Suspend and ban are one choice with two sub-options.</strong> Suspend can be lifted by an admin; ban is permanent and can only be undone by an admin reopening the case with a reason. Both keep the profile hidden and send no email.</li>
+      <li><strong>Colour.</strong> Not red on the page. Red appears on one button only: the final confirm for suspend and ban, because it is the one outcome hard to take back. Cobalt is the single primary action on each view: "Review and confirm", "Decide this case", "Back to the queue" and the confirm buttons for clear, decline and the escalation record. "Declined" and "Suspended" chips are neutral grey, never red, as on R01.</li>
+      <li><strong>Clearing a flag uses a short reason list plus a required note.</strong> The list (draft) keeps the audit consistent; the note says what was checked. Clearing returns the person to where they were: the waiting queue with their original submission date if they were pending, or Approved and visible if they were flagged after approval. The confirm step says which, so nobody has to guess.</li>
+      <li><strong>The person who raised a flag can see a warning if they decide it themselves</strong> ("Where there is another safety lead, ask them to decide it"). It is not a block, because on day one Neil may be the only lead. The audit records that the decider was also the flagger.</li>
+      <li><strong>Age of a case is in calendar days, amber after 24 hours.</strong> Unlike the review queue, weekends count. A safeguarding concern does not wait for Monday. Amber only, never red, as elsewhere.</li>
+      <li><strong>Notes are append-only.</strong> Saved with name and time, never edited. It makes the record trustworthy and is simpler to build than edit history.</li>
+      <li><strong>"Reopen case" is admin only</strong>, in the same "Admin only" block as "Reopen review" on R03, with a required reason. It hides nothing new (the profile is already hidden) and sends no email.</li>
+      <li><strong>All guidance text is marked DRAFT</strong> (the page intro, the reviewer notice, the "why no email" explanation, the clear-reason list). Nothing here is public. The wording is with the solicitor under L10.</li>
+    </ul>
+
+    <h3>Decline: which variant, and why (recommendation)</h3>
+    <ul class="plain-list">
+      <li><strong>Recommend: offer both, and default to "No email" for every flagged case except stolen photos.</strong> Suspected under 18, signs of coercion and "Other" default to no email. "Photos may not be theirs" defaults to the standard email, where the person is a likely fraud rather than at risk. The default is a pre-selection, not a lock.</li>
+      <li><strong>Why no email is the safer default.</strong> The standard email says "update your profile and resubmit, no limit on attempts". For a suspected child that invites them straight back with different photos. For coercion, it lands in an inbox that may be read by the person controlling the account, and tells them what was noticed. For stolen photos, an email teaches a fraudster what to fix. No email gives away nothing.</li>
+      <li><strong>The cost of no email.</strong> A real person who was flagged in error sits in limbo, and a no-email decline may feel unfair. That is why clearing is the first outcome, and why the status-page wording matters (open question 2).</li>
+      <li><strong>Choosing the email variant for under 18 or coercion shows an amber warning</strong> but is not blocked. The safety lead has context the tool lacks.</li>
+      <li><strong>The standard variant reuses the approved wording</strong> and the live preview from R03, and never mentions the safety concern.</li>
+    </ul>
+
+    <h3>Open questions that are safety policy (for Neil, as the board)</h3>
+    <ol class="plain-list" style="list-style:decimal;padding-left:24px;">
+      <li><strong>Default for emailing after a flag.</strong> My recommendation: no email by default for suspected under 18 and for coercion; standard email only where the concern is stolen photos and nobody looks at risk. Please confirm.</li>
+      <li><strong>What does the person see after a no-email decline?</strong> Until the case closes, their account page keeps saying "under review" (decided). After, I recommend a short neutral message with no reason, no resubmit button and a contact route (for example: "We are not able to offer you an account. If you think this is a mistake, contact us."). I do not recommend leaving "under review" indefinitely: that would be a small lie that a person could notice. Solicitor to check against UK GDPR and consumer rules.</li>
+      <li><strong>Who are the named safety leads?</strong> Recommend Neil plus one named deputy, so a case is not stuck when Neil is away, and a reminder to safety@ and to Neil if a case is open more than 24 hours. A flag that waits for one person is a single point of failure.</li>
+      <li><strong>Can the person who flagged also decide?</strong> Recommend a soft rule: allowed, with a warning and a record, because Neil may be the only lead for now. Move to a hard "someone else decides" rule once there are two safety leads.</li>
+      <li><strong>Suspected under 18: what counts as enough to clear?</strong> Recommend "Over 18 confirmed" can only be chosen if Stripe identity is Verified, or the lead records what they checked in the note. A guess is not enough to clear a child-safety flag.</li>
+      <li><strong>Flag after approval, with live bookings or money in flight.</strong> The tool hides the profile and records the number of bookings, but does not cancel or refund anything. Who handles those, how fast, and whether a held payout is released, is a money and safety call. Recommend: a safety lead decides case by case, by hand, and the tool shows the bookings on the case page when built.</li>
+      <li><strong>External reporting.</strong> When must a case be escalated (for example any suspected under 18)? Who makes the report, and by when? The tool only records it. Recommend a written rule on the solicitor list (L10) before real users.</li>
+      <li><strong>How long are case notes kept, and for people who were cleared?</strong> Notes about someone found to be fine are still personal data. Recommend asking the solicitor for a retention period and wording for the privacy notice.</li>
+      <li><strong>Access log.</strong> Should the tool record who opened a flagged case and when? Recommend yes: these notes are sensitive and Neil should be able to see who read them.</li>
+      <li><strong>Should every reviewer see the category and note of every flag?</strong> It is how the brief reads, and it lets a second reviewer add what they saw. Recommend yes, provided the reviewer confidentiality agreement (L-list) is signed, but no outcome detail beyond the label.</li>
+    </ol>
+
+    <h3>What the Developer needs</h3>
+    <ul class="plain-list">
+      <li><strong>Role.</strong> A safety lead role beside the reviewer and admin roles, held the same way (server-side metadata, never user-editable). Admins count as safety leads. The case page, the notes, the outcome page and the escalation record are server-enforced, with the same identical 404 for anyone else. Reviewers get the read-only panel; the extra data is not sent to their browser.</li>
+      <li><strong>A case record</strong> separate from the user, so a person can have more than one case over time. Fields: case ID, person, flagged by, flagged at, category, note, state before the flag, status (open, open - escalated, closed), outcome, closed by, closed at, and the appended notes and escalation entries. Kept server-side and private. The audit data must not sit in user metadata that the person or a client can read (see the spike, which says the same).</li>
+      <li><strong>First decision wins.</strong> Closing a case re-reads it and refuses (409) if it is already closed, with the "closed by someone else" message. Escalation records and notes can be added to an open case at any time.</li>
+      <li><strong>Outcomes and what each writes.</strong> Clear: restore the state before the flag (pending back in the queue with the original submission date; approved back to visible), no email. Decline no email: write the declined decision, block resubmission, and <strong>stop the existing decision email job sending</strong>. It currently decides on the decision against "emailed" markers, so a no-email decline must set the emailed marker (or use its own state) so no email ever goes. Decline with email: same as the normal decline path. Suspend or ban: keep hidden and block log-in and booking; the developer should confirm what Sharetribe's ban does and whether suspend needs its own flag, and the copy on the confirm screens follows what is actually true. Escalate: append a record only; call nothing outside.</li>
+      <li><strong>The person's account page must not change while a case is open</strong> (it keeps "under review"), and after a no-email decline it shows the neutral wording that Neil chooses in open question 2.</li>
+      <li><strong>Queue.</strong> A Flagged tab with a count, open cases only, longest first; amber when open more than 24 hours (calendar time). "Recently decided" shows the flag event and updates in place to the outcome. "All waiting" excludes flagged people and shows the banner with the count.</li>
+      <li><strong>Alerts.</strong> The flag alert to safety@ already exists. Recommend a second short internal notice to safety@ when a case closes, and a reminder if a case is open more than 24 hours (open question 3). Nothing goes to the person, ever.</li>
+      <li><strong>Clearing and reopening</strong> need a required reason, saved with the audit entry. Reopen case is admin only, enforced on the server.</li>
+      <li><strong>Form behaviour.</strong> The "Review and confirm" button stays disabled until the chosen outcome's required fields are filled (reason and note for clear; mode plus internal reason or standard reason for decline; mode and reason for suspend or ban; who and what for escalate). Selecting an outcome reveals only its fields and updates the right-hand panel. The demo in this file shows the behaviour.</li>
+      <li><strong>Components.</strong> Existing <code>rt-btn</code> (including <code>rt-btn--danger</code> for the ban and suspend confirm only), <code>rt-field</code>, <code>rt-select</code>, <code>rt-check--radio</code> cards, <code>rt-status</code>, <code>rt-tag</code>, <code>rt-tab</code> with a count, the review panel, the dialog, the then-list. New and small: the grey "recommended" label, the case history list and the audit table styles in this file. No new colours, fonts, spacing or radii.</li>
+      <li><strong>Test environment only.</strong> Build and check against <code>ndstealth1-test</code>. The safety@ alert in test must go to a test inbox, not a live one.</li>
+    </ul>
+
+    <h3>Housekeeping</h3>
+    <ul class="plain-list">
+      <li>Renumbered R08 by the CEO on 29/11/2026 (R06 is the Team page).</li>
+      <li>The index page's "Safety outcome screen" flag for the PM is now answered by this page. I only added a card to the index, as asked, and left that text for the PM to remove.</li>
+      <li>Names, dates and cities are example data. Dates are as at 06/11/2026. No real people or photographs.</li>
+    </ul>
+  </section>
+
+</div>
+
+<div class="container--editorial mock-only"><div class="mock-pager"><a href="R03-decision-flow.html#flagged-state">← R03 Flagged state</a><a href="index.html">Index →</a></div></div>
+
+<script src="review.js"></script>
+<script>
+(function () {
+  'use strict';
+  var form = document.getElementById('oc-form');
+  if (!form) return;
+
+  var REASONS = {
+    'photo-quality': "Some of your photos are too small, dark or blurry for us to review properly. Please add clear, well-lit photos that show your face and your full look.",
+    'photos-mismatch': "We couldn't confirm that the photos in your portfolio are all of the same person. Please remove any that aren't you, and add a clear, recent photo of your face.",
+    'missing-info': "Some details on your profile are missing or incomplete. Please fill in the gaps and resubmit.",
+    'display-name': "Your display name looks like a business name or contact detail. Please use your own name, as you'd like clients to see it.",
+    'not-suitable': "Your profile isn't a fit for Rogue Talent at the moment."
+  };
+  var $ = function (id) { return document.getElementById(id); };
+  var q = function (s) { return form.querySelector(s); };
+  var qa = function (s) { return document.querySelectorAll(s); };
+  var btn = document.querySelector('[data-oc-continue]');
+  var help = $('oc-help');
+
+  function val(id) { return ($(id).value || '').trim(); }
+  function checked(name) { var c = q('input[name="' + name + '"]:checked'); return c ? c.value : null; }
+
+  function refresh() {
+    var outcome = checked('outcome');
+    var dmode = checked('declinemode');
+    var smode = checked('suspendmode');
+
+    form.querySelectorAll('[data-pane]').forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== outcome; });
+
+    /* decline sub-parts */
+    form.querySelectorAll('[data-sub]').forEach(function (s) {
+      var k = s.getAttribute('data-sub');
+      if (k === 'none') s.hidden = dmode !== 'none';
+      else if (k === 'email') s.hidden = dmode !== 'email';
+      else if (k === 'warn') s.hidden = dmode !== 'email';
+      else if (k === 'reco') s.hidden = dmode === 'email';
+    });
+
+    $('esc-other-wrap').hidden = $('esc-to').value !== 'other';
+
+    /* which right-hand block */
+    var fx = 'none';
+    if (outcome === 'clear') fx = 'clear';
+    if (outcome === 'decline') fx = dmode === 'email' ? 'decline-email' : (dmode === 'none' ? 'decline-none' : 'none');
+    if (outcome === 'suspend') fx = smode === 'ban' ? 'ban' : (smode === 'suspend' ? 'suspend' : 'none');
+    if (outcome === 'escalate') fx = 'escalate';
+    qa('[data-fx]').forEach(function (b) { b.hidden = b.getAttribute('data-fx') !== fx; });
+
+    /* live email preview and escalation target */
+    var key = $('decline-reason').value;
+    var pv = $('oc-pv-reason');
+    if (key) { pv.textContent = REASONS[key]; pv.classList.remove('mail__placeholder'); }
+    else { pv.textContent = 'Pick a reason and the sentence we send appears here.'; pv.classList.add('mail__placeholder'); }
+    var note = val('decline-note');
+    $('oc-pv-note-wrap').hidden = !note;
+    $('oc-pv-note').textContent = note;
+    var to = $('esc-to').value === 'other' ? (val('esc-other') || 'someone else') : $('esc-to').value;
+    $('esc-pv-to').textContent = to || '(not chosen yet)';
+
+    /* validity and the confirm target */
+    var ok = false, target = '#confirm-clear', msg = 'Pick an outcome to continue.';
+    if (outcome === 'clear') {
+      target = '#confirm-clear';
+      ok = !!$('clear-reason').value && !!val('clear-note');
+      msg = !$('clear-reason').value ? 'Choose a reason.' : (!val('clear-note') ? 'Say what you checked.' : 'You will confirm on the next step. Zara is not emailed.');
+    } else if (outcome === 'decline') {
+      target = '#confirm-decline';
+      if (!dmode) msg = 'Choose whether she is emailed.';
+      else if (dmode === 'none') { ok = !!val('decline-internal'); msg = ok ? 'You will confirm on the next step. Zara is not emailed.' : 'Say why you are declining.'; }
+      else { ok = !!key && (key !== 'not-suitable' || !!note); msg = !key ? 'Choose a reason.' : (!ok ? 'A note is required for this reason.' : 'Check the email above. She is emailed shortly.'); }
+    } else if (outcome === 'suspend') {
+      target = '#confirm-suspend';
+      ok = !!smode && !!val('suspend-note');
+      msg = !smode ? 'Choose suspend or ban.' : (!val('suspend-note') ? 'Say why.' : 'You will confirm on the next step. Zara is not emailed.');
+    } else if (outcome === 'escalate') {
+      target = '#confirm-escalate';
+      var who = $('esc-to').value && ($('esc-to').value !== 'other' || !!val('esc-other'));
+      ok = !!who && !!val('esc-what');
+      msg = !who ? 'Say who you reported it to.' : (!val('esc-what') ? 'Say what you reported.' : 'You will confirm on the next step. Nothing is sent.');
+    }
+    btn.setAttribute('href', target);
+    btn.classList.toggle('rt-btn--disabled', !ok);
+    btn.setAttribute('aria-disabled', ok ? 'false' : 'true');
+    btn.setAttribute('tabindex', ok ? '0' : '-1');
+    help.textContent = msg;
+  }
+
+  form.addEventListener('input', refresh);
+  form.addEventListener('change', refresh);
+  btn.addEventListener('click', function (e) { if (btn.getAttribute('aria-disabled') === 'true') e.preventDefault(); });
+
+  var fill = document.querySelector('[data-fill-example]');
+  if (fill) {
+    fill.addEventListener('click', function () {
+      q('input[name="outcome"][value="decline"]').checked = true;
+      q('input[name="declinemode"][value="none"]').checked = true;
+      $('decline-internal').value = 'Could not confirm age. Not emailing because of the concern.';
+      refresh();
+    });
+  }
+  refresh();
+})();
+</script>
+</body>
+</html>
