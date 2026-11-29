@@ -1,5 +1,5 @@
 jest.mock('./mailer', () => ({ sendMail: jest.fn() }));
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 
 const { sendMail } = require('./mailer');
 const { sendSafeguardingAlert, ALERT_UNDER_18, ALERT_HELD } = require('./safeguardingAlert');

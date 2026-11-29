@@ -8,7 +8,7 @@ const mockState = { sdk: null, trustedSdk: null };
 jest.mock('sharetribe-flex-integration-sdk', () => ({
   createInstance: () => mockIntegrationSdk,
 }));
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 jest.mock('../api-util/lineItems', () => ({ transactionLineItems: () => [] }));
 jest.mock('../api-util/sdk', () => ({
   getSdk: () => mockState.sdk,

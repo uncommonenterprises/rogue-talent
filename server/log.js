@@ -79,6 +79,35 @@ exports.error = (e, code, data) => {
   console.error(data);
 };
 
+// One JSON line per event, so Railway's log search can filter on `code`.
+const logLine = (level, message, code, data) =>
+  JSON.stringify({ level, code, message, ...(data && typeof data === 'object' ? data : {}) });
+
+/**
+ * Logs an expected event, e.g. a review action that succeeded (Fable review 29/11/2026,
+ * finding 16: successes were being sent to Sentry as errors). Printed to stdout only; never sent
+ * to Sentry. Never put personal data or secrets in `data`.
+ *
+ * @param {String} message Short human-readable description
+ * @param {String} code Event code
+ * @param {Object} [data] Ids and counts only
+ */
+exports.info = (message, code, data) => {
+  console.log(logLine('info', message, code, data)); // eslint-disable-line no-console
+};
+
+/**
+ * Logs something an operator should know about that is not an error in itself (e.g. a fallback
+ * key in use). Printed to stderr only; never sent to Sentry.
+ *
+ * @param {String} message Short human-readable description
+ * @param {String} code Event code
+ * @param {Object} [data] Ids and counts only
+ */
+exports.warn = (message, code, data) => {
+  console.warn(logLine('warn', message, code, data)); // eslint-disable-line no-console
+};
+
 exports.devLogger = (...args) => {
   if (DEV && VERBOSE) {
     console.log(...args); // eslint-disable-line no-console

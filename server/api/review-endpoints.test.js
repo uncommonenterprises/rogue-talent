@@ -30,7 +30,7 @@ jest.mock('sharetribe-flex-integration-sdk', () => ({
     },
   }),
 }));
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 
 const reviewAccess = require('./review-access');
 const reviewQueue = require('./review-queue');

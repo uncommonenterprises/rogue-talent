@@ -11,7 +11,7 @@ jest.mock('../api-util/sdk', () => ({
 jest.mock('sharetribe-flex-integration-sdk', () => ({
   createInstance: () => ({ users: { updateProfile: mockUpdateProfile } }),
 }));
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 
 const resubmitForReview = require('./resubmit-for-review');
 const { buildResubmitUpdate } = require('../api-util/resubmitForReview');

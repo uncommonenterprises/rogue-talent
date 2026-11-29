@@ -7,7 +7,7 @@ const mockIntegrationSdk = { users: { show: jest.fn() } };
 jest.mock('sharetribe-flex-integration-sdk', () => ({
   createInstance: () => mockIntegrationSdk,
 }));
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 
 const ENV_KEYS = ['SHARETRIBE_INTEGRATION_CLIENT_ID', 'SHARETRIBE_INTEGRATION_CLIENT_SECRET'];
 const originalEnv = ENV_KEYS.map(k => [k, process.env[k]]);

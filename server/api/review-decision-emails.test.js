@@ -9,7 +9,7 @@ const mockStampSweep = jest.fn();
 jest.mock('../api-util/reviewQueue', () => ({
   runQueueStampSweep: (...args) => mockStampSweep(...args),
 }));
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 
 const endpoint = require('./review-decision-emails');
 

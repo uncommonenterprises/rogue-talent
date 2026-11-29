@@ -3,7 +3,7 @@
 // through the age-gated path (never straight to identity_verified: true) and maps
 // outcomes to the right HTTP status for Stripe.
 
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 jest.mock('../api-util/stripeIdentity', () => ({
   isWebhookConfigured: jest.fn(() => true),
   constructWebhookEvent: jest.fn(),

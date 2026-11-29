@@ -5,7 +5,7 @@
 // dedup, sending, recording, dry-run, the not-configured path, and that it never throws.
 // The Integration SDK + mailer are injected (no network, no env juggling for the core).
 
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 // Mock the Integration SDK module so the real package (and its axios mapping) is never
 // loaded — the sweep uses an injected sdk in these tests anyway.
 jest.mock('sharetribe-flex-integration-sdk', () => ({ createInstance: () => ({}) }));

@@ -214,8 +214,8 @@ const stampStripeAccountId = (integrationSdk, listing, stripeAccountId, ctx = {}
   return integrationSdk.listings
     .update({ id: listingId, publicData: { [STRIPE_ACCOUNT_ID_PUBLIC_DATA_KEY]: stripeAccountId } })
     .then(() => {
-      log.error(
-        new Error('Account-status reconcile stamped stripeAccountId on listing'),
+      log.info(
+        'Account-status reconcile stamped stripeAccountId on listing',
         'acct-status-stamp-applied',
         { ...ctx, listingId, stripeAccountId }
       );
@@ -329,8 +329,8 @@ const reconcileModelListingVisibility = ({
 
           return op.then(() => {
             const to = action === 'close' ? LISTING_STATE_CLOSED : LISTING_STATE_PUBLISHED;
-            log.error(
-              new Error('Account-status reconcile applied a visibility change'),
+            log.info(
+              'Account-status reconcile applied a visibility change',
               'acct-status-reconcile-applied',
               { userId, listingId, action, from, to, verified, reason }
             );

@@ -1,7 +1,7 @@
 // Review tool: Stripe Connect progress as two status words. Stripe is never called (the read is
 // injected), and no raw Stripe data is ever returned.
 
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 
 const {
   summariseStripeAccount,

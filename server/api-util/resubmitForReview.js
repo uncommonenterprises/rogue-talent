@@ -123,8 +123,8 @@ const resubmitDeclinedReview = ({ user, sdk } = {}) => {
   return integrationSdk.users
     .updateProfile(buildResubmitUpdate(userId))
     .then(() => {
-      log.error(
-        new Error('Declined account resubmitted for review (decision cleared)'),
+      log.info(
+        'Declined account resubmitted for review (decision cleared)',
         'resubmit-review-applied',
         { userId }
       );

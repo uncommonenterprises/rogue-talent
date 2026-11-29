@@ -28,7 +28,7 @@ jest.mock('../api-util/mailer', () => ({
   sendMail: jest.fn(() => Promise.resolve({ sent: true })),
   isConfigured: () => true,
 }));
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 
 const reviewAction = require('./review-action');
 const reviewProfile = require('./review-profile');

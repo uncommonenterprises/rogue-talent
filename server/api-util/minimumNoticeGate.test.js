@@ -3,7 +3,7 @@
 
 const moment = require('moment-timezone');
 
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 
 const {
   enforceMinimumNotice,

@@ -2,7 +2,7 @@
 // (write methods throw); nothing touches a real marketplace.
 
 jest.mock('./sdk', () => ({ getSdk: jest.fn() }));
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 
 const {
   buildModelReviewPayload,

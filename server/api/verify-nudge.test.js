@@ -4,7 +4,7 @@
 // secret (constant-time compare), success path invokes the sweep and returns its summary,
 // dryRun passthrough, and that a rejected sweep still yields a 200 (never crashes).
 
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 jest.mock('../api-util/verifyNudge', () => ({ runVerifyNudgeSweep: jest.fn() }));
 
 const { runVerifyNudgeSweep } = require('../api-util/verifyNudge');

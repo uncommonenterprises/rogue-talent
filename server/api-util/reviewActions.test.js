@@ -2,7 +2,7 @@
 // (checklist, self-decision, flag blocking, admin-only reopen), the write ORDER, mid-way
 // failures and idempotent retries. All Sharetribe / Stripe / email calls are fakes.
 
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 
 const path = require('path');
 const contract = require('../../src/util/reviewTool.contract.json');
@@ -26,6 +26,7 @@ const {
   applyReviewAction,
 } = require('./reviewActions');
 const { openCase } = require('./reviewCaseStore');
+const log = require('../log');
 
 const REVIEWER = 'aaaaaaaa-0000-4000-8000-00000000000a';
 const ADMIN = 'aaaaaaaa-0000-4000-8000-00000000000b';
@@ -519,6 +520,19 @@ describe('applyReviewAction', () => {
       'updateProfile:payload',
       'updatePermissions:permission/allow',
     ]);
+  });
+
+  it('a successful action is logged at info, never as an error (finding 16)', async () => {
+    log.info.mockClear();
+    log.error.mockClear();
+    const sdk = makeSdk({ user: clientUser() });
+    await run(sdk, reviewer, { userId: CLIENT, action: 'approve', checklist: CHECKLISTS.company });
+    expect(log.info).toHaveBeenCalledWith(
+      'Review action applied',
+      'review-action-applied',
+      expect.objectContaining({ action: 'approve', userId: CLIENT, complete: true })
+    );
+    expect(log.error).not.toHaveBeenCalled();
   });
 
   it('approve client, grant fails: approved but cannot book; retry grants without re-writing', async () => {

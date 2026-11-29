@@ -3,7 +3,7 @@
 
 const mockCurrentUserShow = jest.fn();
 jest.mock('./sdk', () => ({ getSdk: () => ({ currentUser: { show: mockCurrentUserShow } }) }));
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 
 const {
   parseAdminUserIds,

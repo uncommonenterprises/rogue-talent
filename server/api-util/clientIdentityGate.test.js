@@ -1,7 +1,7 @@
 // Client booking gate: SAF-03 identity (unchanged) + Gate A review approval
 // (amendment 30/09/2026, flag ON only). The Marketplace SDK is a stub; nothing is written.
 
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 
 const {
   enforceClientIdentityVerification,

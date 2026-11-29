@@ -2,7 +2,7 @@
 // the queue's own "entered the queue" stamp, "Recently decided", the review page facts and the
 // safety@ alert for a flag.
 
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 jest.mock('./mailer', () => ({ sendMail: jest.fn(), isConfigured: () => true }));
 
 const { getReviewDecision, isReviewHeld, isUserGateAPassed } = require('./reviewDecision');

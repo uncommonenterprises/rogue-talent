@@ -20,7 +20,7 @@ const mockSdk = {
 jest.mock('sharetribe-flex-integration-sdk', () => ({
   createInstance: () => mockSdk,
 }));
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 
 // Creds must be present before the first getIntegrationSdk() call (lazy + cached).
 beforeAll(() => {

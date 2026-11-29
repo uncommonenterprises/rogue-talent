@@ -14,7 +14,7 @@ jest.mock('../api-util/modelVisibility', () => {
     reconcileModelListingVisibility: (...args) => mockReconcile(...args),
   };
 });
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 
 const reconcileOwnListing = require('./reconcile-own-listing');
 

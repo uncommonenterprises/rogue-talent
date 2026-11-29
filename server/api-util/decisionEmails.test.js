@@ -1,7 +1,7 @@
 // Review-decision emails (amendment 30/09/2026). The Integration SDK and the mailer are
 // injected in-memory fakes: nothing is sent and no marketplace is written.
 
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 jest.mock('sharetribe-flex-integration-sdk', () => ({ createInstance: () => ({}) }));
 
 const {

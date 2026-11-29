@@ -533,7 +533,7 @@ const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
   const pending = [];
   const done = extra => {
     const complete = pending.length === 0;
-    log.error(new Error('Review action applied'), 'review-action-applied', {
+    log.info('Review action applied', 'review-action-applied', {
       ...ctx,
       complete,
       pending,

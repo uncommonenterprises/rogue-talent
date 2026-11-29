@@ -18,7 +18,7 @@ const mockIntegrationSdk = {
 jest.mock('sharetribe-flex-integration-sdk', () => ({
   createInstance: () => mockIntegrationSdk,
 }));
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 
 const https = require('https');
 const log = require('../log');

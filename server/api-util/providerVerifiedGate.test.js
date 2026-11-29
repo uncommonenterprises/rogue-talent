@@ -7,7 +7,7 @@ const mockSdk = {
 jest.mock('sharetribe-flex-integration-sdk', () => ({
   createInstance: () => mockSdk,
 }));
-jest.mock('../log', () => ({ error: jest.fn() }));
+jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 
 const listing = (state, authorId = 'provider-1') => ({
   attributes: { state },
