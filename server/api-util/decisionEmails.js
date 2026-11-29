@@ -52,8 +52,8 @@ const {
   REVIEW_DECISION_APPROVED,
   REVIEW_DECISION_DECLINED,
   REVIEW_DECISION_EMAILED_METADATA_KEY,
-  REJECTION_REASON_PRIVATE_DATA_KEY,
 } = require('./reviewDecision');
+const { getVerifiedRejectionReason } = require('./reviewDeclineText');
 const log = require('../log');
 
 const MODEL_USER_TYPE = 'model';
@@ -115,12 +115,15 @@ const decideDecisionEmail = user => {
 
 const greeting = firstName => (firstName ? `Hi ${firstName},` : 'Hi,');
 
-const getNote = user => {
-  const note = user?.attributes?.profile?.privateData?.[REJECTION_REASON_PRIVATE_DATA_KEY];
-  if (typeof note !== 'string' || note.trim().length === 0) {
+// The decline text, ONLY if it is provably what the reviewer wrote (finding 10): the person can
+// write their own privateData, and this email goes out from our address. A changed text falls
+// back to the approved sentence alone; a text with no HMAC (e.g. typed in Console) is not used.
+const getNote = (user, env = process.env) => {
+  const { text } = getVerifiedRejectionReason(user, env);
+  if (typeof text !== 'string' || text.trim().length === 0) {
     return null;
   }
-  const trimmed = note.trim();
+  const trimmed = text.trim();
   return trimmed.length > MAX_NOTE_LENGTH ? `${trimmed.slice(0, MAX_NOTE_LENGTH)}...` : trimmed;
 };
 
@@ -295,10 +298,16 @@ let sweepInProgress = false;
  * @param {boolean} [options.flowEnabled] - override the account-status flag (tests)
  * @param {Object} [options.sdk] - inject an Integration SDK (tests)
  * @param {Function} [options.mailer] - inject a sendMail (tests)
+ * @param {Object} [options.env] - env for the decline-note HMAC key (tests)
  * @returns {Promise<Object>} summary counts
  */
 const runDecisionEmailSweep = (options = {}) => {
-  const { dryRun = false, now = Date.now(), perPage = DEFAULT_PER_PAGE } = options;
+  const {
+    dryRun = false,
+    now = Date.now(),
+    perPage = DEFAULT_PER_PAGE,
+    env = process.env,
+  } = options;
   const flowEnabled =
     options.flowEnabled === undefined ? isAccountStatusFlowEnabled() : options.flowEnabled;
 
@@ -376,7 +385,7 @@ const runDecisionEmailSweep = (options = {}) => {
               decision,
               userType: profile.publicData?.userType,
               firstName: getFirstName(user),
-              note: decision === REVIEW_DECISION_DECLINED ? getNote(user) : null,
+              note: decision === REVIEW_DECISION_DECLINED ? getNote(user, env) : null,
               identityVerified: profile.metadata?.identity_verified === true,
             });
             return mailer({ to: user.attributes.email, replyTo: SUPPORT_EMAIL, ...email })

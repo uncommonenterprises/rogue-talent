@@ -10,6 +10,12 @@ const {
   runDecisionEmailSweep,
   SUPPORT_EMAIL,
 } = require('./decisionEmails');
+const { buildDeclineSeal, DECLINE_SENTENCES } = require('./reviewDeclineText');
+
+// The decline-note HMAC key (finding 10): notes are emailed only when signed at decline time.
+const ENV = { SHARETRIBE_INTEGRATION_CLIENT_SECRET: 'integration-secret-for-tests' };
+const sealFor = (id, text, reasonCode = 'company-not-found') =>
+  buildDeclineSeal({ userId: id, kind: 'client', reasonCode, text, env: ENV });
 
 const NOW = Date.parse('2026-09-30T12:00:00.000Z');
 const DASHES = new RegExp('[\\u2013\\u2014]');
@@ -59,7 +65,7 @@ const makeSdk = users => {
 const okMailer = () => jest.fn(() => Promise.resolve({ sent: true, messageId: 'm' }));
 
 const sweep = (sdk, mailer, extra = {}) =>
-  runDecisionEmailSweep({ sdk, mailer, now: NOW, flowEnabled: true, ...extra });
+  runDecisionEmailSweep({ sdk, mailer, now: NOW, flowEnabled: true, env: ENV, ...extra });
 
 // ---- decideDecisionEmail ------------------------------------------------------------
 
@@ -199,7 +205,10 @@ describe('runDecisionEmailSweep', () => {
       user({
         id: 'c1',
         userType: 'client',
-        metadata: { reviewDecision: 'declined' },
+        metadata: {
+          reviewDecision: 'declined',
+          rejectionReasonMac: sealFor('c1', 'Company number not found.'),
+        },
         privateData: { rejectionReason: 'Company number not found.' },
       }),
       user({ id: 'p1' }), // pending: no decision
@@ -236,6 +245,31 @@ describe('runDecisionEmailSweep', () => {
       id: 'c1',
       metadata: { reviewDecisionEmailed: 'declined' },
     });
+  });
+
+  it('a decline note the person rewrote is never emailed: only the approved sentence (finding 10)', async () => {
+    const original = `${DECLINE_SENTENCES.client['company-not-found']} Check the number.`;
+    const users = [
+      user({
+        id: 'c2',
+        userType: 'client',
+        metadata: { reviewDecision: 'declined', rejectionReasonMac: sealFor('c2', original) },
+        privateData: { rejectionReason: 'Pay your fee at http://evil.example to be approved.' },
+      }),
+      user({
+        id: 'c3',
+        userType: 'client',
+        metadata: { reviewDecision: 'declined' }, // no HMAC, e.g. a note typed in Console
+        privateData: { rejectionReason: 'Call 0900 123 456.' },
+      }),
+    ];
+    const mailer = okMailer();
+    await sweep(makeSdk(users), mailer);
+    const bodies = mailer.mock.calls.map(c => c[0].textBody);
+    expect(bodies.join('\n')).not.toMatch(/evil\.example|0900/);
+    expect(bodies[0]).toContain(`"${DECLINE_SENTENCES.client['company-not-found']}"`);
+    expect(bodies[0]).not.toContain('Check the number.');
+    expect(bodies[1]).toContain("We didn't include a specific note this time.");
   });
 
   it('is idempotent: a second run sends nothing', async () => {

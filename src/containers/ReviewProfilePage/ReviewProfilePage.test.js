@@ -310,6 +310,28 @@ describe('ReviewProfilePage', () => {
     expect(screen.queryByRole('link', { name: 'Flag a safety concern' })).toBeNull();
   });
 
+  it('declined, note changed by the person afterwards: says only the reason is shown (finding 10)', () => {
+    renderPage({
+      profile: {
+        ...clientProfile(),
+        status: { decision: 'declined', waiting: false },
+        review: {
+          held: false,
+          decided: {
+            decision: 'declined',
+            at: '2026-11-04T14:12:00.000Z',
+            byName: 'Neil Dobbins',
+            email: 'due',
+            rejectionReason: 'Some of your business details are missing.',
+            rejectionReasonAltered: true,
+          },
+        },
+        viewer: { isAdmin: false },
+      },
+    });
+    expect(screen.getByText(/Their note was changed after the decision/)).toBeInTheDocument();
+  });
+
   it('approved client without booking rights: switching them on needs the whole checklist again', async () => {
     const user = userEvent.setup();
     const onAction = resolvedAction();

@@ -29,6 +29,7 @@ const {
 } = require('./reviewActions');
 const { openCase } = require('./reviewCaseStore');
 const { computeReviewFingerprint } = require('./reviewProfile');
+const { getVerifiedRejectionReason } = require('./reviewDeclineText');
 const log = require('../log');
 const { isReviewHeld } = require('./reviewDecision');
 const { lockedCount } = require('./userLock');
@@ -629,6 +630,7 @@ describe('payloads', () => {
       id: MODEL,
       metadata: {
         reviewDecision: 'approved',
+        rejectionReasonMac: null,
         reviewedAt: NOW_ISO,
         reviewedBy: REVIEWER,
         reviewLog: [
@@ -646,9 +648,15 @@ describe('payloads', () => {
       reviewerId: REVIEWER,
       nowIso: NOW_ISO,
       rejectionReason: 'Secret note text',
+      rejectionReasonMac: { text: 'rtm1.i.aaa', sentence: 'rtm1.i.bbb' },
     });
     expect(update.metadata.reviewDecision).toBe('declined');
     expect(update.privateData).toEqual({ rejectionReason: 'Secret note text' });
+    // Only the HMACs go to metadata (finding 10), never the words.
+    expect(update.metadata.rejectionReasonMac).toEqual({
+      text: 'rtm1.i.aaa',
+      sentence: 'rtm1.i.bbb',
+    });
     expect(JSON.stringify(update.metadata)).not.toMatch(/Secret note/);
   });
 
@@ -665,6 +673,7 @@ describe('payloads', () => {
       reviewDecision: null,
       reviewDecisionEmailed: null,
       reviewQueuedAt: NOW_ISO,
+      rejectionReasonMac: null,
       reviewedAt: NOW_ISO,
       reviewedBy: ADMIN,
     });
@@ -863,6 +872,24 @@ describe('applyReviewAction', () => {
     expect(written.privateData.rejectionReason).toBe(
       `${DECLINE_SENTENCES.model['missing-info']} Add a height.`
     );
+    // Finding 10: the text the person is told is signed at decline time.
+    expect(getVerifiedRejectionReason(sdk.state.user, ENV)).toEqual({
+      text: `${DECLINE_SENTENCES.model['missing-info']} Add a height.`,
+      source: 'verified',
+    });
+  });
+
+  it('decline without a usable key is refused (503): nothing revoked or written (finding 10)', async () => {
+    const sdk = makeSdk({ user: clientUser({}, 'permission/allow') });
+    const res = await run(
+      sdk,
+      reviewer,
+      { userId: CLIENT, action: 'decline', reason: 'missing-info' },
+      { env: { REVIEW_CASE_KEY: 'short' } }
+    );
+    expect(res).toMatchObject({ status: 503, body: { error: 'not-configured' } });
+    expect(sdk.users.updatePermissions).not.toHaveBeenCalled();
+    expect(sdk.users.updateProfile).not.toHaveBeenCalled();
   });
 
   it('decline: rights already denied are not re-written (no needless permission email)', async () => {

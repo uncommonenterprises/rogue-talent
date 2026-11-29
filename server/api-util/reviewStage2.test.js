@@ -17,6 +17,7 @@ const {
   isResubmission,
 } = require('./reviewQueue');
 const { buildReviewFacts } = require('./reviewProfile');
+const { buildDeclineSeal } = require('./reviewDeclineText');
 const { sealCase, buildOpenCaseRecord } = require('./reviewCaseStore');
 const { sendSafeguardingAlert } = require('./safeguardingAlert');
 const { sendMail } = require('./mailer');
@@ -224,6 +225,13 @@ describe('Recently decided', () => {
 
 describe('review page facts', () => {
   it('a decided person: who and when, email state; the note only for a decline', () => {
+    const seal = buildDeclineSeal({
+      userId: 'd1',
+      kind: 'client',
+      reasonCode: 'missing-info',
+      text: 'Fix photo 2.',
+      env: ENV,
+    });
     const declined = user(
       'd1',
       {
@@ -231,6 +239,7 @@ describe('review page facts', () => {
         reviewedAt: '2026-11-29T10:00:00Z',
         reviewedBy: 'r1',
         reviewDecisionEmailed: 'declined',
+        rejectionReasonMac: seal,
       },
       { privateData: { rejectionReason: 'Fix photo 2.' } }
     );
@@ -240,6 +249,18 @@ describe('review page facts', () => {
       byId: 'r1',
       email: 'sent',
       rejectionReason: 'Fix photo 2.',
+      rejectionReasonAltered: false,
+    });
+    // Finding 10: a note the person rewrote is not shown as "what they were told".
+    const tampered = user(
+      'd1',
+      { reviewDecision: 'declined', rejectionReasonMac: seal },
+      { privateData: { rejectionReason: 'Something else entirely.' } }
+    );
+    expect(buildReviewFacts(tampered, { env: ENV }).decided).toMatchObject({
+      rejectionReason:
+        'Some of your business details are missing or incomplete. Please fill in the gaps and resubmit.',
+      rejectionReasonAltered: true,
     });
     const approved = user(
       'd2',

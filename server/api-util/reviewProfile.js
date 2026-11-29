@@ -30,9 +30,9 @@ const {
   getReviewDecision,
   isReviewHeld,
   REVIEW_DECISION_EMAILED_METADATA_KEY,
-  REJECTION_REASON_PRIVATE_DATA_KEY,
 } = require('./reviewDecision');
 const { readCase } = require('./reviewCaseStore');
+const { getVerifiedRejectionReason } = require('./reviewDeclineText');
 const { isStaffUser } = require('./reviewerRoles');
 const { isOverdue } = require('./workingDays');
 const { getStripeAccountStatus } = require('./stripeConnectStatus');
@@ -354,17 +354,18 @@ const buildReviewFacts = (user, { transactionRights, env = process.env } = {}) =
   }
   if (decision) {
     const emailed = metadata[REVIEW_DECISION_EMAILED_METADATA_KEY] === decision;
-    const rejection = user?.attributes?.profile?.privateData?.[REJECTION_REASON_PRIVATE_DATA_KEY];
+    // Finding 10: only text provably written by the reviewer (the person can edit privateData).
+    const rejection = decision === 'declined' ? getVerifiedRejectionReason(user, env) : null;
     facts.decided = {
       decision,
       at: validDateIso(metadata.reviewedAt),
       byId: typeof metadata.reviewedBy === 'string' ? metadata.reviewedBy : null,
       email: emailed ? 'sent' : 'due',
       // Only what the person was told for THIS decline (written by the reviewer).
-      rejectionReason:
-        decision === 'declined' && typeof rejection === 'string' && rejection.trim()
-          ? rejection.trim()
-          : null,
+      rejectionReason: rejection?.text || null,
+      // True when the stored note was changed after the decline, so only the reason is shown
+      // here and emailed.
+      rejectionReasonAltered: rejection?.source === 'sentence-only',
     };
     facts.rightsPending =
       decision === 'approved' && transactionRights !== undefined && transactionRights !== 'allowed';

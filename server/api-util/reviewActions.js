@@ -70,6 +70,14 @@ const { reconcileModelListingVisibility, computeModelVerified } = require('./mod
 const { getStripeAccountFlags } = require('./stripeConnectStatus');
 const { sendSafeguardingAlert } = require('./safeguardingAlert');
 const { withUserLock } = require('./userLock');
+const {
+  DECLINE_SENTENCES,
+  DECLINE_REASONS,
+  REJECTION_REASON_MAC_METADATA_KEY,
+  isDeclineReason,
+  buildRejectionReasonText,
+  buildDeclineSeal,
+} = require('./reviewDeclineText');
 const log = require('../log');
 
 const ACTION_APPROVE = 'approve';
@@ -118,44 +126,8 @@ const CHECKLISTS = {
   ],
 };
 
-// Decline wording approved by Neil 07/11/2026 (decision 7; "Contact details or social handles"
-// removed). The server builds the stored text from the reason CODE, so a browser can never put
-// arbitrary words in front of the note. The same sentences are in en.json
-// (ReviewDecline.sentence.<kind>.<code>) for the preview; the test checks they match.
-const DECLINE_SENTENCES = {
-  model: {
-    'photo-quality':
-      'Some of your photos are too small, dark or blurry for us to review properly. Please add clear, well-lit photos that show your face and your full look.',
-    'photos-mismatch':
-      "We couldn't confirm that the photos in your portfolio are all of the same person. Please remove any that aren't you, and add a clear, recent photo of your face.",
-    'missing-info':
-      'Some details on your profile are missing or incomplete. Please fill in the gaps and resubmit.',
-    'display-name':
-      "Your display name looks like a business name or contact detail. Please use your own name, as you'd like clients to see it.",
-    'not-suitable': "Your profile isn't a fit for Rogue Talent at the moment.",
-  },
-  client: {
-    'company-not-found':
-      "We couldn't match the company registration number to an active company on Companies House. Please check the number and resubmit.",
-    'company-name-mismatch':
-      "The company name you entered doesn't match the company registered under that number. Please check both and resubmit.",
-    'missing-info':
-      'Some of your business details are missing or incomplete. Please fill in the gaps and resubmit.',
-    'cannot-confirm-business':
-      "We couldn't confirm your business from the website or social link you gave. Please add a link that shows your work and resubmit.",
-    'not-suitable': "Your business isn't a fit for Rogue Talent at the moment.",
-  },
-};
-// The reason codes, as plain lists (finding 13): a reason is valid only if it is IN this list, so
-// an inherited object key such as "constructor" or "__proto__" can never pass as a reason.
-const DECLINE_REASONS = {
-  model: Object.keys(DECLINE_SENTENCES.model),
-  client: Object.keys(DECLINE_SENTENCES.client),
-};
-const isDeclineReason = (kind, reason) =>
-  typeof reason === 'string' &&
-  Array.isArray(DECLINE_REASONS[kind]) &&
-  DECLINE_REASONS[kind].includes(reason);
+// The decline sentences, reason codes and the text builder live in reviewDeclineText.js (with
+// the HMAC that proves a stored decline note is what the reviewer wrote, finding 10).
 const DECLINE_REASONS_NEEDING_NOTE = ['not-suitable'];
 const FLAG_CATEGORIES = ['under-18', 'stolen-photos', 'coercion', 'other'];
 const DECLINE_NOTE_MAX = 300;
@@ -249,23 +221,6 @@ const getRequiredChecklist = (kind, businessType) =>
  */
 const isChecklistComplete = (ticked, required) =>
   required.length > 0 && required.every(id => (ticked || []).includes(id));
-
-/**
- * The exact text the declined person is told (email + account status page): the approved
- * sentence for the reason, then the reviewer's note.
- *
- * @param {string} kind
- * @param {string} reasonCode
- * @param {string} [note]
- * @returns {string|null} null for an unknown reason
- */
-const buildRejectionReasonText = (kind, reasonCode, note) => {
-  if (!isDeclineReason(kind, reasonCode)) {
-    return null;
-  }
-  const sentence = DECLINE_SENTENCES[kind][reasonCode];
-  return note ? `${sentence} ${note}` : sentence;
-};
 
 // ================ Reading the target (server-side, immediately before writing) ================ //
 
@@ -430,6 +385,10 @@ const planAction = ({ request, access, target, caseStoreReady = true }) => {
     if (DECLINE_REASONS_NEEDING_NOTE.includes(reason) && !note) {
       return fail(400, 'note-required');
     }
+    // The decline text is signed (finding 10); without a usable key, decline nothing.
+    if (!caseStoreReady) {
+      return fail(503, 'not-configured');
+    }
     return {
       ok: true,
       already: false,
@@ -507,19 +466,23 @@ const buildApproveUpdate = ({ user, reviewerId, nowIso }) => ({
   id: user.id.uuid,
   metadata: {
     [REVIEW_DECISION_METADATA_KEY]: REVIEW_DECISION_APPROVED,
+    [REJECTION_REASON_MAC_METADATA_KEY]: null,
     ...auditFields({ user, reviewerId, nowIso, logAction: LOG_APPROVED }),
   },
   privateData: { [REJECTION_REASON_PRIVATE_DATA_KEY]: null },
 });
 
 /**
- * @param {Object} params - { user, reviewerId, nowIso, rejectionReason }
+ * The text goes to privateData (where the person's status page reads it); the HMACs that prove
+ * it is what the reviewer wrote go to operator-only metadata (finding 10).
+ * @param {Object} params - { user, reviewerId, nowIso, rejectionReason, rejectionReasonMac }
  * @returns {Object} users.updateProfile params
  */
-const buildDeclineUpdate = ({ user, reviewerId, nowIso, rejectionReason }) => ({
+const buildDeclineUpdate = ({ user, reviewerId, nowIso, rejectionReason, rejectionReasonMac }) => ({
   id: user.id.uuid,
   metadata: {
     [REVIEW_DECISION_METADATA_KEY]: REVIEW_DECISION_DECLINED,
+    [REJECTION_REASON_MAC_METADATA_KEY]: rejectionReasonMac,
     ...auditFields({ user, reviewerId, nowIso, logAction: LOG_DECLINED }),
   },
   privateData: { [REJECTION_REASON_PRIVATE_DATA_KEY]: rejectionReason },
@@ -552,6 +515,7 @@ const buildReopenUpdate = ({ user, reviewerId, nowIso }) => ({
     [REVIEW_DECISION_METADATA_KEY]: null,
     [REVIEW_DECISION_EMAILED_METADATA_KEY]: null,
     [REVIEW_QUEUED_AT_METADATA_KEY]: nowIso,
+    [REJECTION_REASON_MAC_METADATA_KEY]: null,
     ...auditFields({ user, reviewerId, nowIso, logAction: LOG_REOPENED }),
   },
 });
@@ -879,6 +843,18 @@ const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
         }
 
         if (request.action === ACTION_DECLINE) {
+          const rejectionReasonMac = already
+            ? null
+            : buildDeclineSeal({
+                userId,
+                kind,
+                reasonCode: request.reason,
+                text: plan.rejectionReason,
+                env,
+              });
+          if (!already && !rejectionReasonMac) {
+            return { status: 503, body: { error: 'not-configured', status: 503 } };
+          }
           const write = already
             ? Promise.resolve()
             : writeProfile(
@@ -887,6 +863,7 @@ const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
                   reviewerId,
                   nowIso,
                   rejectionReason: plan.rejectionReason,
+                  rejectionReasonMac,
                 })
               );
           return write.then(() => settleRemoval().then(() => done({ already })), mainWriteFailed);

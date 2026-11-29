@@ -18,8 +18,8 @@
  * Alongside the decision it clears, in the same single write:
  *   - metadata.reviewDecisionEmailed, so a later decision (even another decline) is emailed
  *     again by the decision-email job (api-util/decisionEmails.js);
- *   - privateData.rejectionReason, so a later decline without a new note shows the general
- *     line rather than the old note;
+ *   - privateData.rejectionReason (and its HMACs, metadata.rejectionReasonMac), so a later
+ *     decline without a new note shows the general line rather than the old note;
  * and it stamps metadata.reviewQueuedAt = now (review tool stage 2), so the review queue dates
  * the resubmission from now.
  *
@@ -57,6 +57,8 @@ const getIntegrationSdk = () => {
 // Review tool stage 2: when the person re-entered the review queue (server clock), so the queue
 // sorts and ages a resubmission from now, not from the first submission.
 const REVIEW_QUEUED_AT_METADATA_KEY = 'reviewQueuedAt';
+// The HMACs of the old decline text (reviewDeclineText.js), cleared with the text itself.
+const REJECTION_REASON_MAC_METADATA_KEY = 'rejectionReasonMac';
 
 /**
  * The single write this module can make. Exported for tests so the exact payload is pinned.
@@ -70,6 +72,7 @@ const buildResubmitUpdate = (userId, nowIso = new Date().toISOString()) => ({
     [REVIEW_DECISION_METADATA_KEY]: null,
     [REVIEW_DECISION_EMAILED_METADATA_KEY]: null,
     [REVIEW_QUEUED_AT_METADATA_KEY]: nowIso,
+    [REJECTION_REASON_MAC_METADATA_KEY]: null,
   },
   privateData: { [REJECTION_REASON_PRIVATE_DATA_KEY]: null },
 });

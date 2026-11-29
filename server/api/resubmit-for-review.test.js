@@ -76,6 +76,7 @@ describe('POST /api/resubmit-for-review', () => {
         reviewDecision: null,
         reviewDecisionEmailed: null,
         reviewQueuedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+        rejectionReasonMac: null,
       },
       privateData: { rejectionReason: null },
     });

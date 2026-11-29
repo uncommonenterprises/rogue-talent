@@ -435,6 +435,11 @@ const DecidedSection = props => {
               <FormattedMessage id="ReviewPanel.whatWasTold" values={{ name: firstName }} />
             </span>
             <q className={css.caseQuote}>{decided.rejectionReason}</q>
+            {decided.rejectionReasonAltered ? (
+              <span className={css.hint}>
+                <FormattedMessage id="ReviewPanel.whatWasToldAltered" />
+              </span>
+            ) : null}
           </div>
         ) : null}
         {notLiveYet ? (

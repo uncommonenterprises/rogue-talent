@@ -1931,6 +1931,7 @@
   "ReviewPanel.statusFlagged": "Flagged - with the safety team",
   "ReviewPanel.unknownReviewer": "A reviewer",
   "ReviewPanel.whatWasFlagged": "What was flagged",
+  "ReviewPanel.whatWasToldAltered": "Their note was changed after the decision, so only the reason is shown here and in the email.",
   "ReviewPanel.whatWasTold": "What {name} was told",
   "ReviewPanel.when": "When",
   "ReviewProfilePage.alreadyDecidedApproved": "Already decided: approved. Nothing more to do here.",
