@@ -1,5 +1,11 @@
 # Rogue Talent — Agent Team charter
 
+> **Superseded in part on 29/11/2026.** Claude is now CEO and Neil is the board and CFO. See
+> [`governance.md`](governance.md). Where this charter says "the PM", read "the CEO". Where it says
+> "escalate to Neil", that now applies only to the reserved matters in `governance.md`. The
+> product-manager agent is now an optional delivery lead the CEO may brief. The ways of working,
+> standing rules and gates below still apply.
+
 Shared operating rules for the four-agent team. Every agent brief points here; the hard rules are
 also repeated in each brief so no agent can miss them. **This is a team of Claude Code sessions
 (Agent Teams): the Product Manager is the lead; the Developer, UX Tester and UX Designer are

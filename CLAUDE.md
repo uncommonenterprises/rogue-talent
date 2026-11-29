@@ -20,16 +20,24 @@ Rogue Talent (roguetalent.co) is a two-sided marketplace for professional models
   - run `flex-cli process push` / `update-alias` itself, e.g. booking-email wording;
   - edit test Console settings through the browser while Neil is signed in, e.g. built-in email texts.
   - Conditions: tell Neil afterwards what changed and how to undo it, and log it in `docs/team-decision-log.md`.
-  - Changes to booking-process *logic* (`process.edn` states, transitions, actions) still need Neil's approval of the change before it is made. Only the running of the commands is delegated.
+  - Changes to booking-process *logic* (`process.edn` states, transitions, actions) on TEST are the CEO's call since 29/11/2026 (`docs/governance.md`), unless they touch money (fees, payouts, refunds), which stays with Neil as CFO. Log every change and its undo.
   - Never on a live marketplace.
 - **Own emails over built-in ones:** where Sharetribe lets a built-in email be switched off, replace it with our own email, sent from our server and kept in the repo. Only the unavoidable ones (verify email, reset password) stay in Console.
 
-## Agent team
-An experimental four-agent team runs development under Neil's direction — see
-`docs/agent-team-charter.md`. Roles in `.claude/agents/`: **product-manager** (team lead, the only
-agent Neil talks to), **developer**, **ux-tester** (walks journeys, test-only), **ux-designer**.
-The PM decides day-to-day and escalates money/public-go-live/safety/legal/scope/destructive to Neil
-with a recommendation.
+## Governance - Claude is CEO (from 29/11/2026)
+**Read [`docs/governance.md`](docs/governance.md) and `docs/ceo/operating-file.md` at the start of every session.**
+- **Claude is CEO** of Rogue Talent. It runs day-to-day development and commercialisation, decides
+  without waiting for feedback, may revise the plan and strategy, and briefs sub-agents as needed.
+- **Neil is the board and the CFO.** He decides the reserved matters: money (all of it), going live,
+  legal commitments, safety policy, and irreversible actions. He is also the "arms and legs" for
+  tasks Claude cannot do.
+- **Advisor:** `.claude/agents/advisor.md` (latest Fable). Use it for strategy, the launch go/no-go,
+  safety-critical reviews and anything going to the board.
+- **Daily rhythm:** work sessions at 09:00 and 13:00, and a report at 16:00 saved in `docs/ceo/reports/`.
+- **Still needs Neil's yes each time:** messages or emails sent on the company's behalf, spending,
+  creating accounts, accepting terms, passwords, and publishing. Batch these in the daily report.
+- **Team:** developer, ux-designer, ux-tester and product-manager in `.claude/agents/` report to the
+  CEO (`docs/agent-team-charter.md` for ways of working; `docs/governance.md` wins where they differ).
 
 ## UX proposal approval gate — non-negotiable
 The `ux-tester` subagent (`.claude/agents/ux-tester.md`) walks journeys on the
