@@ -58,8 +58,10 @@ Last updated: 29/11/2026 (CEO handover session).
      `roles: ["reviewer"]`, set in test Console through the built-in browser while Neil is signed in.
    - Then brief the developer. Stage 2 is safety-critical, so it goes on the human review list
      and gets an advisor review.
-3. **Free-dates privacy follow-up** (decided 29/11, see below): stop loading time slots for viewers
-   who cannot see them.
+3. **Small follow-ups from F8 (CEO, 29/11):**
+   - Fix the date-dependent test `BookingDatesForm: minimum notice is enforced in the picker` (fails on some dates; client test baseline is now 63, not 62). Restore 62.
+   - Check whether the server identity gate covers booking-state accounts with no client userType (the UI never asks them to verify; flagged by the developer). Safety-critical.
+   - Desktop "Next free" chips don't show when the visible month is empty (e.g. November now). They should offer the next free dates from later months, as in the mockup.
 4. **Replace the built-in Sharetribe emails that say "listing"** (ListingApproved,
    UserPermissionsChanged) with our own, per the own-emails rule.
 5. **Ux-tester walk** of the model's own calendar preview and the F5c/F8 journeys at 1280 and 375.
@@ -92,7 +94,7 @@ Last updated: 29/11/2026 (CEO handover session).
 
 | Agent | Task | Status |
 | --- | --- | --- |
-| developer | Free-dates privacy follow-up (skip time slot fetch for non-viewers) | Briefed 29/11/2026 |
+| developer | Free-dates privacy follow-up | Done 29/11/2026 (638afc78a), verified live |
 
 ## Known risks
 
