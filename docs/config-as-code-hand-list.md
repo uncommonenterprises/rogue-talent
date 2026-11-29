@@ -38,9 +38,11 @@ drift risk. Budget for reproducing ALL of these in live, then diffing:
 2. **Stripe Connect**: the connected **platform Stripe account**, the **secret key** (Console →
    Payments), and **test vs live keys**. Live also needs Stripe **KYB/business verification** (an
    external process with lead time). Per env, and live ≠ test account.
-3. **Commission**: the 15% customer fee is applied in **code** via `privileged-set-line-items`, so
-   it travels in bucket A — **but confirm there is no conflicting Console commission setting** in
-   either env (a Console commission + a code commission would double-charge). Verify per env.
+3. **Commission** (CORRECTED 29/11/2026): our server reads the commission from the **Console
+   commission setting** on every booking (`fetchCommission` in `server/api/initiate-privileged.js`,
+   `transition-privileged.js`, `transaction-line-items.js`). So each environment MUST have the Console
+   commission set to **customer 15%, provider 0%**, or no fee is charged. The earlier note here ("the
+   15% is in code, leave Console empty") was wrong. Verify per env.
 4. **Social login** (Google / Facebook): client IDs + secrets, in Console **and** env vars. Per env
    (redirect URIs differ by domain).
 5. **Branding asset**: the Console branding (marketplace colour, logo) **overrides the code

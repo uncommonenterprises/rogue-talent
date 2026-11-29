@@ -70,8 +70,9 @@ Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the sol
    - funnel tracking;
    - interview scripts and outreach lists for models, brands and photographers.
 7. **Remove the ethnicity search filter for launch** (CEO decision 29/11). Keep the attribute on profiles.
-8. **Replace the built-in Sharetribe emails that say "listing"** (ListingApproved, UserPermissionsChanged) with our own.
-9. **Ux-tester walk** of the model's own calendar preview and the F5c/F8 journeys at 1280 and 375.
+8. **Bring the in-app contract text up to the v3 draft** (CEO decision 29/11): the `Contract.*` strings in en.json are an older draft (allow sub-licensing to group companies, clients and production partners; no AI or revocation clause) and contradict the summary boxes and v3. Keep it marked DRAFT; the solicitor has the final say.
+9. **Replace the built-in Sharetribe emails that say "listing"** (ListingApproved, UserPermissionsChanged) with our own.
+10. **Ux-tester walk** of the model's own calendar preview and the F5c/F8 journeys at 1280 and 375.
 
 ## Board decisions
 
@@ -118,7 +119,7 @@ Target launch: invite-only, London, **15/02/2027 to 31/03/2027**, set by the sol
 | developer | Review tool stage 2 (approve, decline, flag, reopen, audit) | Started 29/11 evening |
 | ux-designer | R06 flagged-case outcome screen | Started 29/11 evening |
 | advisor | Launch critical path + go-to-market review | Done 29/11 (docs/ceo/advisor-2026-11-29-launch-and-gtm.md) |
-| product-manager | External packs (solicitor, accountant, human reviewer, Stripe DAC7) + runbook rewrite | Started 29/11 evening |
+| product-manager | External packs (solicitor, accountant, human reviewer, Stripe DAC7) + runbook v3 | Done 29/11 (a50693581, ad151d47d); packs in docs/ceo/packs/ |
 
 ## Known risks
 
