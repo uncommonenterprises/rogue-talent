@@ -79,14 +79,74 @@ describe('ReviewQueuePage', () => {
     expect(screen.getAllByText(/\(waiting more than 1 working day\)/)).toHaveLength(1);
   });
 
-  it('filters by tab, and Recently decided explains it comes in the next stage', async () => {
+  it('filters by tab; Recently decided is empty with a note when nothing was decided', async () => {
     const user = userEvent.setup();
     renderPage({ queue });
     await user.click(screen.getByRole('tab', { name: /Clients/ }));
     expect(screen.queryByText('Chloe Whitaker')).toBeNull();
     expect(screen.getByText('Hannah Reeve')).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: /Recently decided/ }));
-    expect(screen.getByText('Recently decided comes in the next stage')).toBeInTheDocument();
+    expect(screen.getByText('Nothing decided in the last 7 days')).toBeInTheDocument();
+  });
+
+  it('stage 2: a flagged person shows "Flagged" and the summary says they cannot be decided here', () => {
+    const flaggedQueue = {
+      ...queue,
+      items: [{ ...queue.items[0], flagged: true }, queue.items[1]],
+      counts: { all: 2, models: 1, clients: 1, flagged: 1 },
+    };
+    renderPage({ queue: flaggedQueue });
+    expect(screen.getByText('Flagged')).toBeInTheDocument();
+    expect(screen.getByText(/1 flagged person is with the safety team/)).toBeInTheDocument();
+  });
+
+  it('stage 2: Recently decided lists decision, who decided, when, and the email state', async () => {
+    const user = userEvent.setup();
+    renderPage({
+      queue: {
+        ...queue,
+        recentlyDecided: [
+          {
+            userId: 'z1',
+            type: 'model',
+            name: 'Zara Quinn',
+            initials: 'ZQ',
+            place: 'Liverpool',
+            action: 'flagged',
+            at: '2026-11-29T14:31:00.000Z',
+            byName: 'Sam Okafor',
+            email: 'none',
+            nowWaiting: false,
+          },
+          {
+            userId: 'j1',
+            type: 'client',
+            name: 'Joe Calloway',
+            initials: 'JC',
+            place: 'Calloway & Reed Ltd',
+            action: 'declined',
+            at: '2026-11-29T11:40:00.000Z',
+            byName: null,
+            email: 'sent',
+            nowWaiting: false,
+          },
+        ],
+        recentlyDecidedAvailable: true,
+      },
+    });
+    await user.click(screen.getByRole('tab', { name: /Recently decided/ }));
+    expect(screen.getByText('Zara Quinn')).toBeInTheDocument();
+    expect(screen.getByText('No email, by design')).toBeInTheDocument();
+    expect(screen.getByText('Sam Okafor')).toBeInTheDocument();
+    expect(screen.getByText('29/11/2026, 14:31')).toBeInTheDocument();
+    expect(screen.getByText('Declined')).toBeInTheDocument();
+    expect(screen.getByText('Email sent')).toBeInTheDocument();
+    expect(screen.getByText('A reviewer')).toBeInTheDocument();
+    const hrefs = screen
+      .getAllByRole('link')
+      .map(a => a.getAttribute('href'))
+      .filter(h => h?.startsWith('/review/'));
+    expect(hrefs).toEqual(['/review/z1', '/review/j1']);
   });
 
   it('shows the empty state when nothing is waiting', () => {

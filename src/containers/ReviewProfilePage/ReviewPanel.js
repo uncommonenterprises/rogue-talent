@@ -1,12 +1,21 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Form as FinalForm } from 'react-final-form';
 
 import { FormattedMessage, useIntl } from '../../util/reactIntl';
-import { formatUkDate, getChecklistIds, REVIEW_KIND_MODEL } from '../../util/reviewTool';
+import {
+  REVIEW_ACTION_APPROVE,
+  REVIEW_ACTION_REOPEN,
+  REVIEW_KIND_MODEL,
+  formatUkDate,
+  formatUkDateTime,
+  getChecklistIds,
+  getReviewActionState,
+} from '../../util/reviewTool';
 
 import {
   BookingStatusChip,
   FieldCheckbox,
+  NamedLink,
   Notice,
   PrimaryButton,
   SecondaryButton,
@@ -15,25 +24,32 @@ import {
 import ReviewTimeAgo from '../ReviewQueuePage/ReviewTimeAgo';
 import ReviewStatusChip from '../ReviewQueuePage/ReviewStatusChip';
 
+import { ApproveModal, ReopenModal } from './ReviewActionModals';
 import css from './ReviewProfilePage.module.css';
 
 export const REVIEW_PANEL_ID = 'review-panel';
 export const REVIEW_CHECKLIST_ID = 'review-checklist';
 
+// Stable object: a new one on every render would make Final Form reset the ticks whenever the
+// panel re-renders (e.g. when the Approve dialog opens).
+const CHECKLIST_INITIAL_VALUES = { checklist: [] };
+
 /**
  * The review status chip: amber while waiting (Pending approval / Resubmitted), green when
- * approved, grey when declined (a decline is a normal outcome, not an error: R02 notes).
+ * approved, grey when declined or flagged (neither is an error: R02 notes, R03 flagged state).
  */
 export const ReviewDecisionChip = ({ profile }) => {
   const decision = profile?.status?.decision;
-  const [style, labelId] =
-    decision === 'approved'
-      ? ['accepted', 'ReviewPanel.statusApproved']
-      : decision === 'declined'
-      ? ['declined', 'ReviewPanel.statusDeclined']
-      : profile?.resubmission
-      ? ['review', 'ReviewPanel.statusResubmitted']
-      : ['review', 'ReviewPanel.statusPending'];
+  const held = profile?.review?.held === true;
+  const [style, labelId] = held
+    ? ['declined', 'ReviewPanel.statusFlagged']
+    : decision === 'approved'
+    ? ['accepted', 'ReviewPanel.statusApproved']
+    : decision === 'declined'
+    ? ['declined', 'ReviewPanel.statusDeclined']
+    : profile?.resubmission
+    ? ['review', 'ReviewPanel.statusResubmitted']
+    : ['review', 'ReviewPanel.statusPending'];
   return (
     <BookingStatusChip status={style}>
       <FormattedMessage id={labelId} />
@@ -130,17 +146,94 @@ const verificationHintId = profile => {
   return 'ReviewPanel.clientIdentityHint';
 };
 
-const ChecklistForm = ({ profile }) => {
+/**
+ * The error from the last action, in plain words (server error code -> en.json).
+ */
+export const ReviewActionError = ({ error }) => {
   const intl = useIntl();
+  if (!error) {
+    return null;
+  }
+  const code = error.error || 'generic';
+  const id = `ReviewAction.error.${code}`;
+  const known = !!intl.messages?.[id];
+  return (
+    <Notice variant="error" role="alert">
+      <FormattedMessage id={known ? id : 'ReviewAction.error.generic'} />
+    </Notice>
+  );
+};
+
+const Reviewer = ({ name }) =>
+  name ? <>{name}</> : <FormattedMessage id="ReviewPanel.unknownReviewer" />;
+
+// "Last time: Declined by Neil Dobbins on 29/10/2026" for a resubmission (R02).
+const LastTime = ({ last }) => {
+  if (!last) {
+    return null;
+  }
+  const id =
+    last.action === 'approved'
+      ? 'ReviewPanel.lastTimeApproved'
+      : last.action === 'declined'
+      ? 'ReviewPanel.lastTimeDeclined'
+      : 'ReviewPanel.lastTimeReopened';
+  return (
+    <div className={css.caseBox}>
+      <span className={css.caseEyebrow}>
+        <FormattedMessage id="ReviewPanel.lastTime" />
+      </span>
+      <span>
+        <FormattedMessage
+          id={id}
+          values={{
+            b: text => <b>{text}</b>,
+            name: <Reviewer name={last.byName} />,
+            date: formatUkDate(last.at) || '-',
+          }}
+        />
+      </span>
+    </div>
+  );
+};
+
+// The quiet third action (R02): a link to the flag page, never cobalt or red.
+const FlagLink = ({ profile, firstName, approved }) => (
+  <div className={css.flagAction}>
+    <NamedLink name="ReviewFlagPage" params={{ userId: profile.userId }} className={css.flagLink}>
+      <FormattedMessage id="ReviewPanel.flagLink" />
+    </NamedLink>
+    <p className={css.hint}>
+      <FormattedMessage
+        id={approved ? 'ReviewPanel.flagHintApproved' : 'ReviewPanel.flagHint'}
+        values={{ name: firstName }}
+      />
+    </p>
+  </div>
+);
+
+const ChecklistForm = props => {
+  const {
+    profile,
+    firstName,
+    onAction,
+    actionInProgress,
+    actionError,
+    onManageDisableScrolling,
+    canFlag,
+  } = props;
+  const intl = useIntl();
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const ids = getChecklistIds(profile);
   const total = ids.length;
   const isModel = profile?.kind === REVIEW_KIND_MODEL;
   return (
     <FinalForm
       onSubmit={() => {}}
-      initialValues={{ checklist: [] }}
+      initialValues={CHECKLIST_INITIAL_VALUES}
       render={({ values }) => {
-        const ticked = (values.checklist || []).filter(v => ids.includes(v)).length;
+        const ticked = (values.checklist || []).filter(v => ids.includes(v));
+        const ready = ticked.length === total;
         return (
           <form className={css.checklistForm} onSubmit={e => e.preventDefault()}>
             <div className={css.sec}>
@@ -167,30 +260,58 @@ const ChecklistForm = ({ profile }) => {
               <p className={css.progress} aria-live="polite">
                 <FormattedMessage
                   id="ReviewPanel.progress"
-                  values={{ count: ticked, total, b: text => <b>{text}</b> }}
+                  values={{ count: ticked.length, total, b: text => <b>{text}</b> }}
                 />
               </p>
             </div>
             <div className={css.actions}>
-              <PrimaryButton type="button" disabled>
+              <ReviewActionError error={actionError} />
+              <PrimaryButton
+                type="button"
+                disabled={!ready || actionInProgress}
+                onClick={() => setConfirmOpen(true)}
+              >
                 <FormattedMessage
                   id={isModel ? 'ReviewPanel.approveModel' : 'ReviewPanel.approveClient'}
                 />
               </PrimaryButton>
-              <SecondaryButton type="button" disabled>
+              <NamedLink
+                name="ReviewDeclinePage"
+                params={{ userId: profile.userId }}
+                className={css.secondaryLinkButton}
+              >
                 <FormattedMessage id="ReviewPanel.decline" />
-              </SecondaryButton>
-              <p className={css.actionsHint}>
-                <FormattedMessage id="ReviewPanel.nextStageNote" />
+              </NamedLink>
+              <p className={css.actionsHint} aria-live="polite">
+                <FormattedMessage
+                  id={ready ? 'ReviewPanel.approveHintReady' : 'ReviewPanel.approveHint'}
+                  values={{ total }}
+                />
               </p>
             </div>
+
+            {canFlag ? <FlagLink profile={profile} firstName={firstName} /> : null}
+
+            <ApproveModal
+              isOpen={confirmOpen}
+              onClose={() => setConfirmOpen(false)}
+              onManageDisableScrolling={onManageDisableScrolling}
+              profile={profile}
+              firstName={firstName}
+              inProgress={actionInProgress}
+              onConfirm={() =>
+                onAction({ action: REVIEW_ACTION_APPROVE, checklist: ticked }).finally(() =>
+                  setConfirmOpen(false)
+                )
+              }
+            />
 
             {/* Phone only: how many are ticked, and a jump to the decision (R02 bottom bar). */}
             <div className={css.mobileBar}>
               <span className={css.mobileBarCount}>
                 <FormattedMessage
                   id="ReviewPanel.mobileBarCount"
-                  values={{ count: ticked, total }}
+                  values={{ count: ticked.length, total }}
                 />
               </span>
               <a href={`#${REVIEW_CHECKLIST_ID}`} className={css.mobileBarLink}>
@@ -204,20 +325,233 @@ const ChecklistForm = ({ profile }) => {
   );
 };
 
+// Decided (R03 "decided panel"): who, when, the checklist, where the email is.
+const DecidedSection = props => {
+  const {
+    profile,
+    firstName,
+    actionState,
+    onAction,
+    actionInProgress,
+    actionError,
+    onManageDisableScrolling,
+  } = props;
+  const [reopenOpen, setReopenOpen] = useState(false);
+  const decided = profile?.review?.decided;
+  const decision = profile?.status?.decision;
+  const isApproved = decision === 'approved';
+  const fromConsole = !decided?.at && !decided?.byName;
+  const notLiveYet =
+    isApproved && profile?.kind === REVIEW_KIND_MODEL && profile?.listing?.state !== 'published';
+  return (
+    <>
+      <div className={css.sec}>
+        {fromConsole ? (
+          <p className={css.decisionLine}>
+            <FormattedMessage
+              id={isApproved ? 'ReviewPanel.decidedApproved' : 'ReviewPanel.decidedDeclined'}
+            />
+          </p>
+        ) : (
+          <dl className={css.kv}>
+            <div>
+              <dt>
+                <FormattedMessage id="ReviewPanel.decidedBy" />
+              </dt>
+              <dd>
+                <Reviewer name={decided?.byName} />
+              </dd>
+            </div>
+            <div>
+              <dt>
+                <FormattedMessage id="ReviewPanel.when" />
+              </dt>
+              <dd>{formatUkDateTime(decided?.at) || '-'}</dd>
+            </div>
+            {isApproved ? (
+              <div>
+                <dt>
+                  <FormattedMessage id="ReviewPanel.checklistLabel" />
+                </dt>
+                <dd>
+                  <FormattedMessage id="ReviewPanel.checklistAllTicked" />
+                </dd>
+              </div>
+            ) : null}
+            <div>
+              <dt>
+                <FormattedMessage id="ReviewPanel.emailLabel" />
+              </dt>
+              <dd>
+                <FormattedMessage
+                  id={decided?.email === 'sent' ? 'ReviewPanel.emailSent' : 'ReviewPanel.emailDue'}
+                />
+              </dd>
+            </div>
+          </dl>
+        )}
+        {decision === 'declined' && decided?.rejectionReason ? (
+          <div className={css.caseBox}>
+            <span className={css.caseEyebrow}>
+              <FormattedMessage id="ReviewPanel.whatWasTold" values={{ name: firstName }} />
+            </span>
+            <q className={css.caseQuote}>{decided.rejectionReason}</q>
+          </div>
+        ) : null}
+        {notLiveYet ? (
+          <p className={css.hint}>
+            <FormattedMessage id="ReviewPanel.goesLiveLater" values={{ name: firstName }} />
+          </p>
+        ) : null}
+        {profile?.review?.rightsPending ? (
+          <>
+            <Notice variant="warn">
+              <FormattedMessage id="ReviewPanel.rightsPending" values={{ name: firstName }} />
+            </Notice>
+            <ReviewActionError error={actionError} />
+            <SecondaryButton
+              type="button"
+              className={css.blockButton}
+              inProgress={actionInProgress}
+              disabled={actionInProgress}
+              onClick={() => onAction({ action: REVIEW_ACTION_APPROVE })}
+            >
+              <FormattedMessage id="ReviewPanel.rightsRetry" />
+            </SecondaryButton>
+          </>
+        ) : null}
+        <NamedLink name="ReviewQueuePage" className={css.secondaryLinkButton}>
+          <FormattedMessage id="ReviewTool.backToQueueLink" />
+        </NamedLink>
+      </div>
+
+      {actionState.canFlag ? <FlagLink profile={profile} firstName={firstName} approved /> : null}
+
+      {actionState.canReopen ? (
+        <div className={css.adminAction}>
+          <span className={css.secTitle}>
+            <FormattedMessage id="ReviewPanel.reopenTitle" />
+          </span>
+          {!profile?.review?.rightsPending ? <ReviewActionError error={actionError} /> : null}
+          <SecondaryButton
+            type="button"
+            className={css.blockButton}
+            disabled={actionInProgress}
+            onClick={() => setReopenOpen(true)}
+          >
+            <FormattedMessage id="ReviewPanel.reopen" />
+          </SecondaryButton>
+          <p className={css.hint}>
+            <FormattedMessage id="ReviewPanel.reopenHint" values={{ name: firstName }} />
+          </p>
+          <ReopenModal
+            isOpen={reopenOpen}
+            onClose={() => setReopenOpen(false)}
+            onManageDisableScrolling={onManageDisableScrolling}
+            name={firstName}
+            inProgress={actionInProgress}
+            onConfirm={() =>
+              onAction({ action: REVIEW_ACTION_REOPEN }).finally(() => setReopenOpen(false))
+            }
+          />
+        </div>
+      ) : null}
+    </>
+  );
+};
+
+// Flagged (R03 "Flagged - with the safety team"): no Approve, Decline or Flag; nothing that
+// implies a verdict. Closing the case is stage 2b (R08).
+const FlaggedSection = ({ profile, firstName }) => {
+  const hold = profile?.review?.hold || {};
+  return (
+    <div className={css.sec}>
+      {hold.readable ? (
+        <dl className={css.kv}>
+          <div>
+            <dt>
+              <FormattedMessage id="ReviewPanel.flaggedBy" />
+            </dt>
+            <dd>
+              <Reviewer name={hold.flaggedByName} />
+            </dd>
+          </div>
+          <div>
+            <dt>
+              <FormattedMessage id="ReviewPanel.when" />
+            </dt>
+            <dd>{formatUkDateTime(hold.flaggedAt) || '-'}</dd>
+          </div>
+          <div>
+            <dt>
+              <FormattedMessage id="ReviewPanel.caseLabel" />
+            </dt>
+            <dd>
+              <FormattedMessage id="ReviewPanel.caseOpen" />
+            </dd>
+          </div>
+          <div>
+            <dt>
+              <FormattedMessage id="ReviewPanel.emailLabel" />
+            </dt>
+            <dd>
+              <FormattedMessage id="ReviewPanel.emailNone" />
+            </dd>
+          </div>
+        </dl>
+      ) : null}
+      {hold.readable ? (
+        <div className={css.caseBox}>
+          <span className={css.caseEyebrow}>
+            <FormattedMessage id="ReviewPanel.whatWasFlagged" />
+          </span>
+          {hold.category ? (
+            <span>
+              <FormattedMessage
+                id="ReviewPanel.reason"
+                values={{
+                  reason: <FormattedMessage id={`ReviewFlag.category.${hold.category}`} />,
+                }}
+              />
+            </span>
+          ) : null}
+          {hold.note ? <q className={css.caseQuote}>{hold.note}</q> : null}
+        </div>
+      ) : (
+        <p className={css.decisionLine}>
+          <FormattedMessage id="ReviewPanel.flagUnreadable" />
+        </p>
+      )}
+      <p className={css.hint}>
+        <FormattedMessage id="ReviewPanel.flaggedText" values={{ name: firstName }} />
+      </p>
+      <NamedLink name="ReviewQueuePage" className={css.secondaryLinkButton}>
+        <FormattedMessage id="ReviewTool.backToQueueLink" />
+      </NamedLink>
+    </div>
+  );
+};
+
 /**
- * Review panel (R02 / R04), read-only in stage 1: status, submitted date, verification, and the
- * five-item checklist. Ticking is local only (nothing is saved). Approve and Decline are shown
- * disabled with a "next stage" note; "Flag a safety concern" is stage 2 and not shown yet.
+ * Review panel (R02 / R04, stage 2): status, submitted date, verification, then by state:
+ * waiting = the checklist, Approve (enabled only when every item is ticked, decision 4), Decline
+ * and "Flag a safety concern"; decided = who decided and when, "Flag a safety concern" after an
+ * approval, and the admin-only "Reopen review"; flagged = the open case, no actions.
+ * The server applies every rule again; this only decides what to show.
  *
  * @component
  * @param {Object} props
  * @param {Object} props.profile review payload ({ kind: 'model' | 'client', ... })
  * @param {string} props.firstName for the hints ("Imogen goes live once...")
+ * @param {Function} props.onAction ({ action, checklist?, reason?, note? }) => Promise
+ * @param {boolean} [props.actionInProgress]
+ * @param {Object} [props.actionError] - { error, status }
+ * @param {Function} props.onManageDisableScrolling
  * @returns {JSX.Element}
  */
-const ReviewPanel = ({ profile, firstName }) => {
-  const waiting = profile?.status?.waiting === true;
-  const decision = profile?.status?.decision;
+const ReviewPanel = props => {
+  const { profile, firstName } = props;
+  const actionState = getReviewActionState(profile);
   return (
     <section id={REVIEW_PANEL_ID} className={css.panel} aria-labelledby="review-panel-title">
       <div className={css.panelHead}>
@@ -230,6 +564,8 @@ const ReviewPanel = ({ profile, firstName }) => {
       <dl className={css.kv}>
         <SubmittedRow profile={profile} />
       </dl>
+
+      {actionState.waiting ? <LastTime last={profile?.review?.lastDecision} /> : null}
 
       <div className={css.sec}>
         <h3 className={css.secTitle}>
@@ -254,20 +590,12 @@ const ReviewPanel = ({ profile, firstName }) => {
         </p>
       </div>
 
-      {waiting ? (
-        <ChecklistForm profile={profile} />
+      {actionState.held ? (
+        <FlaggedSection profile={profile} firstName={firstName} />
+      ) : actionState.waiting ? (
+        <ChecklistForm {...props} canFlag={actionState.canFlag} />
       ) : (
-        <div className={css.sec}>
-          <p className={css.decisionLine}>
-            <FormattedMessage
-              id={
-                decision === 'approved'
-                  ? 'ReviewPanel.decidedApproved'
-                  : 'ReviewPanel.decidedDeclined'
-              }
-            />
-          </p>
-        </div>
+        <DecidedSection {...props} actionState={actionState} />
       )}
     </section>
   );

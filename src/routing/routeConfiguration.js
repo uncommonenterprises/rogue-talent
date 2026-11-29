@@ -510,6 +510,26 @@ const routeConfiguration = (layoutConfig, accessControlConfig) => {
       loadData: pageDataLoadingAPI.ReviewProfilePage.loadData,
     },
     {
+      // Review tool stage 2: the decline page (R03), a page of its own so Back works.
+      path: '/review/:userId/decline',
+      name: 'ReviewDeclinePage',
+      auth: true,
+      authPage: 'LoginPage',
+      component: ReviewProfilePage,
+      extraProps: { step: 'decline' },
+      loadData: pageDataLoadingAPI.ReviewProfilePage.loadData,
+    },
+    {
+      // Review tool stage 2: "Flag a safety concern" (R03 step 1; step 2 is a confirm dialog).
+      path: '/review/:userId/flag',
+      name: 'ReviewFlagPage',
+      auth: true,
+      authPage: 'LoginPage',
+      component: ReviewProfilePage,
+      extraProps: { step: 'flag' },
+      loadData: pageDataLoadingAPI.ReviewProfilePage.loadData,
+    },
+    {
       path: '/styleguide',
       name: 'Styleguide',
       ...authForPrivateMarketplace,

@@ -1,15 +1,19 @@
 import React from 'react';
 import { compose } from 'redux';
 import { connect } from 'react-redux';
+import { useHistory } from 'react-router-dom';
 
 // Import contexts and util modules
 import { useConfiguration } from '../../context/configurationContext';
+import { useRouteConfiguration } from '../../context/routeConfigurationContext';
 import { FormattedMessage, useIntl } from '../../util/reactIntl';
+import { createResourceLocatorString } from '../../util/routes';
 import { getModelFirstName } from '../../util/modelProfile';
 import {
   REVIEW_KIND_CLIENT,
   REVIEW_KIND_MODEL,
   formatUkDate,
+  getReviewActionState,
   getCompaniesHouseSearchUrl,
   getUserFieldOptionLabel,
   isReviewBusyError,
@@ -28,6 +32,7 @@ import {
   Notice,
   Page,
   RtIcon,
+  SecondaryButton,
 } from '../../components';
 
 // Import modules from parent directory
@@ -47,7 +52,8 @@ import ReviewPanel, {
   SubmittedRow,
   VerificationRows,
 } from './ReviewPanel';
-import { fetchProfile } from './ReviewProfilePage.duck';
+import { ReviewDeclineForm, ReviewFlagForm } from './ReviewDecisionForms';
+import { fetchProfile, submitReviewAction } from './ReviewProfilePage.duck';
 import css from './ReviewProfilePage.module.css';
 
 const BUSINESS_TYPE_SOLE_TRADER = 'sole_trader';
@@ -59,12 +65,78 @@ const BackToQueue = () => (
   </NamedLink>
 );
 
-const AlreadyDecided = ({ profile }) =>
-  profile?.status?.waiting ? null : (
+const STEP_DECLINE = 'decline';
+const STEP_FLAG = 'flag';
+
+const DONE_MESSAGE_IDS = {
+  approve: 'ReviewProfilePage.done.approved',
+  decline: 'ReviewProfilePage.done.declined',
+  flag: 'ReviewProfilePage.done.flagged',
+  reopen: 'ReviewProfilePage.done.reopened',
+};
+
+/**
+ * What just happened (R03 "decision confirmed" notices), or what is still to finish. A
+ * follow-on step that failed (e.g. booking rights) is retried by sending the same action again,
+ * which the server treats as an idempotent retry.
+ */
+const ActionResultBanner = ({ result, name, onRetry, inProgress }) => {
+  const intl = useIntl();
+  if (!result?.action) {
+    return null;
+  }
+  if (result.complete === false && Array.isArray(result.pending) && result.pending.length > 0) {
+    const steps = result.pending
+      .map(step => intl.formatMessage({ id: `ReviewProfilePage.step.${step}` }))
+      .join(', ');
+    return (
+      <Notice variant="warn" className={css.banner} role="status">
+        <FormattedMessage id="ReviewProfilePage.done.incomplete" values={{ steps }} />{' '}
+        <SecondaryButton
+          type="button"
+          className={css.inlineButton}
+          inProgress={inProgress}
+          disabled={inProgress}
+          onClick={() => onRetry(result.action)}
+        >
+          <FormattedMessage id="ReviewProfilePage.retryAction" />
+        </SecondaryButton>
+      </Notice>
+    );
+  }
+  const id =
+    result.action === 'flag' && result.alertSent === false
+      ? 'ReviewProfilePage.done.flaggedNoAlert'
+      : DONE_MESSAGE_IDS[result.action];
+  return (
+    <Notice
+      variant={id.endsWith('flaggedNoAlert') ? 'warn' : 'info'}
+      className={css.banner}
+      role="status"
+    >
+      <FormattedMessage id={id} values={{ name }} />{' '}
+      <NamedLink name="ReviewQueuePage">
+        <FormattedMessage id="ReviewTool.backToQueueLink" />
+      </NamedLink>
+    </Notice>
+  );
+};
+
+const AlreadyDecided = ({ profile, actionResult }) => {
+  if (actionResult?.action) {
+    return null;
+  }
+  const { held, decision } = getReviewActionState(profile);
+  if (!held && !decision) {
+    return null;
+  }
+  return (
     <Notice className={css.banner}>
       <FormattedMessage
         id={
-          profile?.status?.decision === 'approved'
+          held
+            ? 'ReviewProfilePage.flaggedBanner'
+            : decision === 'approved'
             ? 'ReviewProfilePage.alreadyDecidedApproved'
             : 'ReviewProfilePage.alreadyDecidedDeclined'
         }
@@ -74,6 +146,7 @@ const AlreadyDecided = ({ profile }) =>
       </NamedLink>
     </Notice>
   );
+};
 
 /**
  * Phone only (R02): status, submitted date and both Stripe checks first, with a jump to the
@@ -91,7 +164,7 @@ const MiniSummary = ({ profile }) => (
       <SubmittedRow profile={profile} />
       <VerificationRows profile={profile} />
     </dl>
-    {profile?.status?.waiting ? (
+    {getReviewActionState(profile).waiting ? (
       <a href={`#${REVIEW_CHECKLIST_ID}`} className={css.jump}>
         <FormattedMessage id="ReviewProfilePage.jumpToPanel" />
       </a>
@@ -103,7 +176,7 @@ const MiniSummary = ({ profile }) => (
  * R02: the model's profile as clients will see it (the B03 profile sections, read-only, minus
  * reviews and "Checked before going live") with the review panel in the booking panel's place.
  */
-const ModelReview = ({ profile, config, onManageDisableScrolling }) => {
+const ModelReview = ({ profile, config, onManageDisableScrolling, panelProps }) => {
   const { listing = {}, author } = profile;
   const images = toImageEntities(listing.images);
   const price = toMoney(listing.price);
@@ -115,8 +188,9 @@ const ModelReview = ({ profile, config, onManageDisableScrolling }) => {
   return (
     <div className={profileCss.page}>
       <BackToQueue />
-      <AlreadyDecided profile={profile} />
-      {profile.status?.waiting ? (
+      <ActionResultBanner {...panelProps.bannerProps} name={modelName} />
+      <AlreadyDecided profile={profile} actionResult={panelProps.bannerProps.result} />
+      {getReviewActionState(profile).waiting ? (
         <Notice className={css.banner}>
           <FormattedMessage
             id={
@@ -147,7 +221,12 @@ const ModelReview = ({ profile, config, onManageDisableScrolling }) => {
           />
         </article>
         <aside className={`${profileCss.aside} ${css.panelAside}`}>
-          <ReviewPanel profile={profile} firstName={modelName} />
+          <ReviewPanel
+            profile={profile}
+            firstName={modelName}
+            onManageDisableScrolling={onManageDisableScrolling}
+            {...panelProps}
+          />
         </aside>
       </div>
     </div>
@@ -176,7 +255,7 @@ const NotGiven = () => (
  * R04: a client has no public profile, so the page is the facts a reviewer decides on. Email,
  * phone and date of birth are deliberately not shown (the server never sends them).
  */
-const ClientReview = ({ profile, config }) => {
+const ClientReview = ({ profile, config, onManageDisableScrolling, panelProps }) => {
   const { business = {}, person = {}, account = {} } = profile;
   const isSoleTrader = business.businessType === BUSINESS_TYPE_SOLE_TRADER;
   const companiesHouseUrl = getCompaniesHouseSearchUrl(business.companyNumber);
@@ -197,7 +276,8 @@ const ClientReview = ({ profile, config }) => {
   return (
     <div className={css.clientPage}>
       <BackToQueue />
-      <AlreadyDecided profile={profile} />
+      <ActionResultBanner {...panelProps.bannerProps} name={firstName} />
+      <AlreadyDecided profile={profile} actionResult={panelProps.bannerProps.result} />
       <header className={css.whoHead}>
         <span className={css.monogramLarge} aria-hidden="true">
           {person.initials}
@@ -324,12 +404,28 @@ const ClientReview = ({ profile, config }) => {
         </div>
 
         <aside className={css.panelAside}>
-          <ReviewPanel profile={profile} firstName={firstName} />
+          <ReviewPanel
+            profile={profile}
+            firstName={firstName}
+            onManageDisableScrolling={onManageDisableScrolling}
+            {...panelProps}
+          />
         </aside>
       </div>
     </div>
   );
 };
+
+const StepUnavailable = ({ userId, messageId }) => (
+  <div className={css.plainPage}>
+    <p className={css.plainText}>
+      <FormattedMessage id={messageId} />
+    </p>
+    <NamedLink name="ReviewProfilePage" params={{ userId }} className={css.primaryLink}>
+      <FormattedMessage id="ReviewTool.backToQueueLink" />
+    </NamedLink>
+  </div>
+);
 
 const NotWaiting = () => (
   <div className={css.plainPage}>
@@ -346,10 +442,11 @@ const NotWaiting = () => (
 );
 
 /**
- * Review page (review tool stage 1): R02 for a model, R04 for a client, R07 states for no
- * access and "not waiting". Read-only: the checklist ticks are local and nothing is saved.
- * Anyone without review access gets "You don't have access to this page", the same for real and
- * made-up links (the server decides and sends nothing about the person).
+ * Review page (review tool stages 1 and 2): R02 for a model, R04 for a client, R07 states for no
+ * access and "not waiting", and (stage 2) the decision actions: Approve, the decline page, the
+ * "Flag a safety concern" page and the admin-only Reopen. Anyone without review access gets
+ * "You don't have access to this page", the same for real and made-up links (the server decides
+ * and sends nothing about the person). Every rule is applied again by the server.
  *
  * @component
  * @param {Object} props
@@ -357,22 +454,34 @@ const NotWaiting = () => (
  * @param {boolean} props.fetchInProgress
  * @param {Object} [props.fetchError] - { error, status }
  * @param {Object} props.params - { userId }
+ * @param {string} [props.step] - 'decline' | 'flag' (route extraProps); otherwise the review page
  * @param {boolean} props.scrollingDisabled
  * @param {Function} props.onRetry
  * @param {Function} props.onManageDisableScrolling
+ * @param {Function} props.onAction - ({ userId, action, checklist?, reason?, note? }) => Promise
+ * @param {boolean} [props.actionInProgress]
+ * @param {Object} [props.actionError]
+ * @param {Object} [props.actionResult]
  * @returns {JSX.Element}
  */
 export const ReviewProfilePageComponent = props => {
   const intl = useIntl();
   const config = useConfiguration();
+  const history = useHistory();
+  const routeConfiguration = useRouteConfiguration();
   const {
     profile,
     fetchInProgress,
     fetchError,
     params,
+    step,
     scrollingDisabled,
     onRetry,
     onManageDisableScrolling,
+    onAction,
+    actionInProgress = false,
+    actionError = null,
+    actionResult = null,
   } = props;
 
   const noAccess = isReviewNoAccessError(fetchError);
@@ -387,6 +496,58 @@ export const ReviewProfilePageComponent = props => {
     : name
     ? intl.formatMessage({ id: 'ReviewProfilePage.titleWithName' }, { name })
     : intl.formatMessage({ id: 'ReviewProfilePage.title' });
+
+  const userId = params?.userId;
+  const runAction = actionParams => onAction({ userId, ...actionParams });
+  const panelProps = {
+    onAction: runAction,
+    actionInProgress,
+    actionError,
+    bannerProps: {
+      result: actionResult,
+      inProgress: actionInProgress,
+      onRetry: action => runAction({ action }),
+    },
+  };
+  const backToProfile = () =>
+    history.push(
+      createResourceLocatorString('ReviewProfilePage', routeConfiguration, { userId }, {})
+    );
+  const actionState = getReviewActionState(profile);
+  const isPerson = profile?.kind === REVIEW_KIND_MODEL || profile?.kind === REVIEW_KIND_CLIENT;
+  const firstName =
+    profile?.kind === REVIEW_KIND_MODEL
+      ? getModelFirstName(toAuthorEntity(profile.author), profile?.listing?.title || '')
+      : (profile?.person?.name || '').split(/\s+/)[0] || '';
+  const stepProps = {
+    profile,
+    firstName,
+    fullName: name,
+    onAction: runAction,
+    onDone: backToProfile,
+    actionInProgress,
+    actionError,
+    onManageDisableScrolling,
+  };
+  const stepContent =
+    !isPerson || !step ? null : step === STEP_DECLINE ? (
+      actionState.canApproveOrDecline ? (
+        <ReviewDeclineForm {...stepProps} />
+      ) : (
+        <StepUnavailable userId={userId} messageId="ReviewDecline.notWaiting" />
+      )
+    ) : step === STEP_FLAG ? (
+      actionState.canFlag ? (
+        <ReviewFlagForm {...stepProps} />
+      ) : (
+        <StepUnavailable
+          userId={userId}
+          messageId={
+            actionState.held ? 'ReviewFlag.alreadyFlagged' : 'ReviewFlag.notAvailableDeclined'
+          }
+        />
+      )
+    ) : null;
 
   const content = noAccess ? (
     <ReviewNoAccess />
@@ -412,14 +573,22 @@ export const ReviewProfilePageComponent = props => {
         <FormattedMessage id="ReviewTool.loading" />
       </p>
     </div>
+  ) : stepContent ? (
+    stepContent
   ) : profile.kind === REVIEW_KIND_MODEL ? (
     <ModelReview
       profile={profile}
       config={config}
       onManageDisableScrolling={onManageDisableScrolling}
+      panelProps={panelProps}
     />
   ) : profile.kind === REVIEW_KIND_CLIENT ? (
-    <ClientReview profile={profile} config={config} />
+    <ClientReview
+      profile={profile}
+      config={config}
+      onManageDisableScrolling={onManageDisableScrolling}
+      panelProps={panelProps}
+    />
   ) : (
     <NotWaiting />
   );
@@ -438,17 +607,28 @@ export const ReviewProfilePageComponent = props => {
 };
 
 const mapStateToProps = state => {
-  const { profile, fetchInProgress, fetchError } = state.ReviewProfilePage;
+  const {
+    profile,
+    fetchInProgress,
+    fetchError,
+    actionInProgress,
+    actionError,
+    actionResult,
+  } = state.ReviewProfilePage;
   return {
     profile,
     fetchInProgress,
     fetchError,
+    actionInProgress,
+    actionError,
+    actionResult,
     scrollingDisabled: isScrollingDisabled(state),
   };
 };
 
 const mapDispatchToProps = dispatch => ({
   onRetry: userId => dispatch(fetchProfile(userId)),
+  onAction: params => dispatch(submitReviewAction(params)),
   onManageDisableScrolling: (componentId, disableScrolling) =>
     dispatch(manageDisableScrolling(componentId, disableScrolling)),
 });

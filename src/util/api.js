@@ -214,3 +214,12 @@ export const fetchReviewQueue = () => {
 export const fetchReviewProfile = userId => {
   return get(`/api/review/user/${encodeURIComponent(userId)}`);
 };
+
+// Review tool stage 2: approve / decline / flag a safety concern / reopen (admins). The server
+// resolves the reviewer from the session cookie, re-checks the role, refuses your own account and
+// re-reads the person before writing. Body: { userId, action, checklist?, reason?, note? }.
+// Resolves { ok, action, complete, pending, already, ... }; rejects with { error, status }.
+// See `server/api/review-action.js`.
+export const postReviewAction = body => {
+  return post('/api/review/action', body);
+};

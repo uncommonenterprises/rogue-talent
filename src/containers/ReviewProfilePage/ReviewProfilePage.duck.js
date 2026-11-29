@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { fetchReviewProfile } from '../../util/api';
+import { fetchReviewProfile, postReviewAction } from '../../util/api';
 import { toReviewError } from '../../util/reviewTool';
 
 // ================ Async Thunks ================ //
@@ -7,9 +7,9 @@ import { toReviewError } from '../../util/reviewTool';
 ////////////////////////////////////
 // Fetch one person for the review //
 ////////////////////////////////////
-// Review tool stage 1 (R02 model / R04 client). Read-only: the server returns an allow-listed
-// copy of the profile ({ kind: 'model' | 'client' | 'not-waiting' }) for reviewers and admins,
-// and the identical "not-found" error to everyone else, for real and made-up ids alike.
+// Review tool stage 1 (R02 model / R04 client). The server returns an allow-listed copy of the
+// profile ({ kind: 'model' | 'client' | 'not-waiting' }) for reviewers and admins, and the
+// identical "not-found" error to everyone else, for real and made-up ids alike.
 export const fetchProfileThunk = createAsyncThunk(
   'ReviewProfilePage/fetchProfile',
   (userId, { rejectWithValue }) => {
@@ -21,6 +21,41 @@ export const fetchProfile = userId => dispatch => {
   return dispatch(fetchProfileThunk(userId));
 };
 
+//////////////////////////////////////////////
+// Approve / decline / flag / reopen (stage 2) //
+//////////////////////////////////////////////
+// Sends only what the server trusts from the browser: the person's id, the action, the
+// checklist ticks, the reason and the note. Whatever the outcome, the person is then re-read so
+// the page shows what the server now holds (including someone else's decision on a 409).
+export const submitReviewActionThunk = createAsyncThunk(
+  'ReviewProfilePage/submitReviewAction',
+  ({ userId, action, checklist, reason, note }, { dispatch, rejectWithValue }) => {
+    const body = {
+      userId,
+      action,
+      ...(checklist ? { checklist } : {}),
+      ...(reason ? { reason } : {}),
+      ...(note ? { note } : {}),
+    };
+    return postReviewAction(body)
+      .then(result => {
+        dispatch(fetchProfile(userId));
+        return result;
+      })
+      .catch(e => {
+        const error = toReviewError(e);
+        if (error.status === 409) {
+          dispatch(fetchProfile(userId));
+        }
+        return rejectWithValue(error);
+      });
+  }
+);
+// Backward compatible wrapper for the thunk
+export const submitReviewAction = params => dispatch => {
+  return dispatch(submitReviewActionThunk(params));
+};
+
 // ================ Slice ================ //
 
 const reviewProfilePageSlice = createSlice({
@@ -30,13 +65,28 @@ const reviewProfilePageSlice = createSlice({
     profile: null,
     fetchInProgress: false,
     fetchError: null,
+    actionInProgress: false,
+    actionError: null,
+    // The last successful action's response ({ action, complete, pending, ... }), for the banner.
+    actionResult: null,
   },
-  reducers: {},
+  reducers: {
+    clearReviewAction: state => {
+      state.actionError = null;
+      state.actionResult = null;
+    },
+  },
   extraReducers: builder => {
     builder
       .addCase(fetchProfileThunk.pending, (state, action) => {
-        state.userId = action.meta.arg;
-        state.profile = null;
+        const userId = action.meta.arg;
+        if (state.userId !== userId) {
+          // A different person: forget everything about the last one.
+          state.profile = null;
+          state.actionResult = null;
+          state.actionError = null;
+        }
+        state.userId = userId;
         state.fetchInProgress = true;
         state.fetchError = null;
       })
@@ -46,10 +96,26 @@ const reviewProfilePageSlice = createSlice({
       })
       .addCase(fetchProfileThunk.rejected, (state, action) => {
         state.fetchInProgress = false;
+        state.profile = null;
         state.fetchError = action.payload || { error: null, status: null };
+      })
+      .addCase(submitReviewActionThunk.pending, state => {
+        state.actionInProgress = true;
+        state.actionError = null;
+        state.actionResult = null;
+      })
+      .addCase(submitReviewActionThunk.fulfilled, (state, action) => {
+        state.actionInProgress = false;
+        state.actionResult = action.payload;
+      })
+      .addCase(submitReviewActionThunk.rejected, (state, action) => {
+        state.actionInProgress = false;
+        state.actionError = action.payload || { error: null, status: null };
       });
   },
 });
+
+export const { clearReviewAction } = reviewProfilePageSlice.actions;
 
 export default reviewProfilePageSlice.reducer;
 

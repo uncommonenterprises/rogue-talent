@@ -18,7 +18,17 @@ import {
   isReviewBusyError,
   isReviewNoAccessError,
   toReviewError,
+  DECLINE_NOTE_MAX,
+  DECLINE_REASONS,
+  FLAG_CATEGORIES,
+  FLAG_NOTE_MAX,
+  formatUkDateTime,
+  getDeclineReasons,
+  getReviewActionState,
+  isDeclineNoteRequired,
 } from './reviewTool';
+import reviewContract from './reviewTool.contract.json';
+import enMessages from '../translations/en.json';
 
 describe('reviewTool', () => {
   it('formats dates as DD/MM/YYYY in UK time', () => {
@@ -62,7 +72,7 @@ describe('reviewTool', () => {
     expect(MODEL_CHECKLIST).toContain('noNudity');
   });
 
-  it('filters queue rows by tab; Recently decided is empty in stage 1', () => {
+  it('filters queue rows by tab; Recently decided rows come separately', () => {
     const items = [{ type: 'model' }, { type: 'client' }, { type: 'model' }];
     expect(filterQueueItems(items, QUEUE_TAB_ALL)).toHaveLength(3);
     expect(filterQueueItems(items, QUEUE_TAB_MODELS)).toHaveLength(2);
@@ -115,5 +125,77 @@ describe('reviewTool', () => {
     expect(getUserFieldOptionLabel(config, 'industry', 'film-tv')).toBe('Film/TV');
     expect(getUserFieldOptionLabel(config, 'industry', 'unknown')).toBe('unknown');
     expect(getUserFieldOptionLabel(config, 'industry', null)).toBeNull();
+  });
+});
+
+// ================ Stage 2 ================ //
+
+describe('reviewTool stage 2', () => {
+  it('checklists, reasons and limits are the ones in the shared contract (the server pins the same)', () => {
+    expect(MODEL_CHECKLIST).toEqual(reviewContract.checklists.model);
+    expect(COMPANY_CHECKLIST).toEqual(reviewContract.checklists.company);
+    expect(SOLE_TRADER_CHECKLIST).toEqual(reviewContract.checklists.soleTrader);
+    expect(DECLINE_REASONS).toEqual(reviewContract.declineReasons);
+    expect(FLAG_CATEGORIES).toEqual(['under-18', 'stolen-photos', 'coercion', 'other']);
+    expect(DECLINE_NOTE_MAX).toBe(300);
+    expect(FLAG_NOTE_MAX).toBe(500);
+  });
+
+  it('every reason, category and checklist item has its words in en.json', () => {
+    ['model', 'client'].forEach(kind =>
+      DECLINE_REASONS[kind].forEach(code => {
+        expect(typeof enMessages[`ReviewDecline.reason.${kind}.${code}`]).toBe('string');
+        expect(typeof enMessages[`ReviewDecline.sentence.${kind}.${code}`]).toBe('string');
+      })
+    );
+    FLAG_CATEGORIES.forEach(code =>
+      expect(typeof enMessages[`ReviewFlag.category.${code}`]).toBe('string')
+    );
+    [...MODEL_CHECKLIST, ...COMPANY_CHECKLIST, ...SOLE_TRADER_CHECKLIST].forEach(id =>
+      expect(typeof enMessages[`ReviewPanel.check.${id}`]).toBe('string')
+    );
+  });
+
+  it('picks the decline reasons by kind; only "not suitable" needs a note', () => {
+    expect(getDeclineReasons({ kind: 'model' })).toEqual(DECLINE_REASONS.model);
+    expect(getDeclineReasons({ kind: 'client' })).toEqual(DECLINE_REASONS.client);
+    expect(isDeclineNoteRequired('not-suitable')).toBe(true);
+    expect(isDeclineNoteRequired('missing-info')).toBe(false);
+  });
+
+  it('decides which actions to show', () => {
+    const waiting = { status: { decision: null, waiting: true }, review: { held: false } };
+    expect(getReviewActionState(waiting)).toEqual({
+      waiting: true,
+      held: false,
+      decision: null,
+      canApproveOrDecline: true,
+      canFlag: true,
+      canReopen: false,
+    });
+    const held = { status: { decision: null, waiting: true }, review: { held: true } };
+    expect(getReviewActionState(held)).toMatchObject({
+      waiting: false,
+      canApproveOrDecline: false,
+      canFlag: false,
+      canReopen: false,
+    });
+    const approved = {
+      status: { decision: 'approved', waiting: false },
+      viewer: { isAdmin: false },
+    };
+    expect(getReviewActionState(approved)).toMatchObject({ canFlag: true, canReopen: false });
+    expect(getReviewActionState({ ...approved, viewer: { isAdmin: true } }).canReopen).toBe(true);
+    const declined = {
+      status: { decision: 'declined', waiting: false },
+      viewer: { isAdmin: true },
+    };
+    expect(getReviewActionState(declined)).toMatchObject({ canFlag: false, canReopen: true });
+  });
+
+  it('formats a date and time in UK time', () => {
+    expect(formatUkDateTime('2026-11-04T14:12:00.000Z')).toBe('04/11/2026, 14:12');
+    expect(formatUkDateTime('2026-07-04T14:12:00.000Z')).toBe('04/07/2026, 15:12');
+    expect(formatUkDateTime(null)).toBeNull();
   });
 });

@@ -14,6 +14,7 @@ import {
   REVIEW_KIND_MODEL,
   filterQueueItems,
   formatUkDate,
+  formatUkDateTime,
   getLongestWaitDays,
   isReviewBusyError,
   isReviewNoAccessError,
@@ -21,7 +22,14 @@ import {
 import { isScrollingDisabled } from '../../ducks/ui.duck';
 
 // Import shared components
-import { LayoutSingleColumn, NamedLink, Notice, Page, RtIcon } from '../../components';
+import {
+  BookingStatusChip,
+  LayoutSingleColumn,
+  NamedLink,
+  Notice,
+  Page,
+  RtIcon,
+} from '../../components';
 
 // Import modules from parent directory
 import TopbarContainer from '../TopbarContainer/TopbarContainer';
@@ -49,7 +57,9 @@ const EMPTY_TITLE_IDS = {
 
 const QueueRow = ({ row }) => {
   const isModel = row.type === REVIEW_KIND_MODEL;
-  const flag = row.resubmission
+  const flag = row.flagged
+    ? 'ReviewQueuePage.flagFlagged'
+    : row.resubmission
     ? 'ReviewQueuePage.flagResubmission'
     : row.anomaly
     ? 'ReviewQueuePage.flagAnomaly'
@@ -103,20 +113,103 @@ const EmptyState = ({ tab, onShowDecided }) => (
   </div>
 );
 
-const DecidedPlaceholder = () => (
-  <div className={css.empty}>
-    <h2 className={css.emptyTitle}>
-      <FormattedMessage id="ReviewQueuePage.decidedTitle" />
-    </h2>
-    <p className={css.emptyText}>
-      <FormattedMessage id="ReviewQueuePage.decidedText" />
-    </p>
-  </div>
-);
+// Decision chip colours: approved green; declined, flagged and reopened neutral (none is an
+// error, R01 notes).
+const DECISION_CHIP_STYLES = {
+  approved: 'accepted',
+  declined: 'declined',
+  flagged: 'declined',
+  reopened: 'review',
+};
+
+const DecidedRow = ({ row }) => {
+  const isModel = row.type === REVIEW_KIND_MODEL;
+  const emailId = ['sent', 'due', 'none'].includes(row.email)
+    ? `ReviewQueuePage.email.${row.email}`
+    : null;
+  return (
+    <NamedLink name="ReviewProfilePage" params={{ userId: row.userId }} className={css.row}>
+      <span className={css.who}>
+        <span className={css.monogram} aria-hidden="true">
+          {row.initials}
+        </span>
+        <span className={css.whoText}>
+          <b>{row.name}</b>
+          {row.place || row.nowWaiting ? (
+            <small>
+              {row.place}
+              {row.place && row.nowWaiting ? ' · ' : null}
+              {row.nowWaiting ? <FormattedMessage id="ReviewQueuePage.nowWaiting" /> : null}
+            </small>
+          ) : null}
+        </span>
+      </span>
+      <span className={css.tags}>
+        <span className={css.typeTag}>
+          <FormattedMessage
+            id={isModel ? 'ReviewQueuePage.typeModel' : 'ReviewQueuePage.typeClient'}
+          />
+        </span>
+        <BookingStatusChip status={DECISION_CHIP_STYLES[row.action] || 'review'}>
+          <FormattedMessage id={`ReviewQueuePage.decision.${row.action}`} />
+        </BookingStatusChip>
+        {emailId ? (
+          <span className={css.emailState}>
+            <FormattedMessage id={emailId} />
+          </span>
+        ) : (
+          <span className={css.flagEmpty} aria-hidden="true" />
+        )}
+      </span>
+      <span className={css.sub}>
+        <span>{row.byName || <FormattedMessage id="ReviewQueuePage.unknownReviewer" />}</span>
+        <span className={css.ago}>{formatUkDateTime(row.at)}</span>
+      </span>
+      <RtIcon name="chevronRight" className={css.chevron} />
+    </NamedLink>
+  );
+};
+
+const DecidedList = ({ rows }) =>
+  rows.length === 0 ? (
+    <div className={css.empty}>
+      <h2 className={css.emptyTitle}>
+        <FormattedMessage id="ReviewQueuePage.decidedEmptyTitle" />
+      </h2>
+      <p className={css.emptyText}>
+        <FormattedMessage id="ReviewQueuePage.decidedEmptyText" />
+      </p>
+    </div>
+  ) : (
+    <div className={css.list}>
+      <div className={css.head} aria-hidden="true">
+        <span>
+          <FormattedMessage id="ReviewQueuePage.colName" />
+        </span>
+        <span>
+          <FormattedMessage id="ReviewQueuePage.colType" />
+        </span>
+        <span>
+          <FormattedMessage id="ReviewQueuePage.colDecidedBy" />
+        </span>
+        <span>
+          <FormattedMessage id="ReviewQueuePage.colDecision" />
+        </span>
+        <span>
+          <FormattedMessage id="ReviewQueuePage.colEmail" />
+        </span>
+        <span />
+      </div>
+      {rows.map(row => (
+        <DecidedRow key={`${row.userId}-${row.at}`} row={row} />
+      ))}
+    </div>
+  );
 
 /**
- * The review queue (review tool stage 1, R01): everyone waiting for a review decision, oldest
- * first, with tabs for models and clients. Read-only. Rows open the review page. Anyone without
+ * The review queue (review tool R01): everyone waiting for a review decision, oldest first, with
+ * tabs for models and clients, flagged people marked "Flagged" (stage 2), and "Recently decided"
+ * (the last 7 days, with who decided and when). Rows open the review page. Anyone without
  * review access gets "You don't have access to this page" (the server decides; R07 state 1).
  *
  * @component
@@ -193,6 +286,15 @@ export const ReviewQueuePageComponent = props => {
                   />
                 ) : null}{' '}
                 <FormattedMessage id="ReviewQueuePage.summaryAmber" />
+                {counts.flagged > 0 ? (
+                  <>
+                    {' '}
+                    <FormattedMessage
+                      id="ReviewQueuePage.flaggedNote"
+                      values={{ count: counts.flagged }}
+                    />
+                  </>
+                ) : null}
               </>
             ) : (
               <FormattedMessage id="ReviewQueuePage.summaryEmpty" />
@@ -227,7 +329,7 @@ export const ReviewQueuePageComponent = props => {
 
       <div id="review-tab-panel" role="tabpanel" aria-labelledby={`review-tab-${tab}`}>
         {tab === QUEUE_TAB_DECIDED ? (
-          <DecidedPlaceholder />
+          <DecidedList rows={queue?.recentlyDecided || []} />
         ) : rows.length === 0 ? (
           <EmptyState tab={tab} onShowDecided={() => setTab(QUEUE_TAB_DECIDED)} />
         ) : (

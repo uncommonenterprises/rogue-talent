@@ -6,7 +6,10 @@ import enMessages from '../../translations/en.json';
 
 import { ReviewProfilePageComponent } from './ReviewProfilePage';
 
-const { screen, userEvent } = testingLibrary;
+const { screen, userEvent, within } = testingLibrary;
+
+const resolvedAction = () =>
+  jest.fn(() => Promise.resolve({ meta: { requestStatus: 'fulfilled' } }));
 
 const clientProfile = (business = {}) => ({
   kind: 'client',
@@ -67,9 +70,10 @@ const renderPage = props =>
       params={{ userId: 'c1' }}
       onRetry={() => {}}
       onManageDisableScrolling={() => {}}
+      onAction={resolvedAction()}
       {...props}
     />,
-    { messages: enMessages }
+    { messages: enMessages, withPortals: true }
   );
 
 describe('ReviewProfilePage', () => {
@@ -120,17 +124,300 @@ describe('ReviewProfilePage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('under 18');
   });
 
-  it('checklist ticks locally; Approve and Decline stay disabled in stage 1', async () => {
+  it('Approve stays disabled until every checklist item is ticked; Decline and Flag are pages', async () => {
     const user = userEvent.setup();
     renderPage({ profile: clientProfile() });
     const approve = screen.getByRole('button', { name: 'Approve client' });
-    const decline = screen.getByRole('button', { name: 'Decline' });
     expect(approve).toBeDisabled();
-    expect(decline).toBeDisabled();
-    expect(screen.getByText(/come in the next stage/)).toBeInTheDocument();
+    expect(screen.getByText('Tick all 5 to approve.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Decline' })).toHaveAttribute(
+      'href',
+      '/review/c1/decline'
+    );
+    expect(screen.getByRole('link', { name: 'Flag a safety concern' })).toHaveAttribute(
+      'href',
+      '/review/c1/flag'
+    );
     await user.click(screen.getByLabelText('Company name matches what they entered'));
     expect(screen.getByText('1 of 5 checked')).toBeInTheDocument();
     expect(approve).toBeDisabled();
+    for (const label of [
+      'Company number found on Companies House',
+      'Company is active, not dissolved',
+      'Industry and website look like a business that would book models',
+      'Contact name looks like a real person, not a placeholder',
+    ]) {
+      // eslint-disable-next-line no-await-in-loop
+      await user.click(screen.getByLabelText(label));
+    }
+    expect(approve).toBeEnabled();
+    expect(screen.getByText('All 5 ticked. You can approve.')).toBeInTheDocument();
+  });
+
+  it('Approve opens a confirm dialog and sends the ticked checklist', async () => {
+    const user = userEvent.setup();
+    const onAction = resolvedAction();
+    renderPage({ profile: modelProfile, params: { userId: 'm1' }, onAction });
+    for (const label of [
+      'Photos clearly show the same person',
+      'Appears to be over 18',
+      'No nudity in photos',
+      'Display name looks like a real name, not a business or contact detail',
+      'Rates look plausible',
+    ]) {
+      // eslint-disable-next-line no-await-in-loop
+      await user.click(screen.getByLabelText(label));
+    }
+    await user.click(screen.getByRole('button', { name: 'Approve profile' }));
+    const dialog = screen.getByRole('dialog', { name: /Approve Imogen\?/ });
+    expect(within(dialog).getByText(/One Stripe check is still in progress/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Approve profile' }));
+    expect(onAction).toHaveBeenCalledWith({
+      userId: 'm1',
+      action: 'approve',
+      checklist: ['samePerson', 'over18', 'noNudity', 'realName', 'ratesPlausible'],
+    });
+  });
+
+  it('shows the server error in plain words', () => {
+    renderPage({
+      profile: clientProfile(),
+      actionError: { error: 'already-decided', status: 409 },
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Someone else has already decided');
+  });
+
+  it('flagged: no Approve, Decline or Flag; shows the open case', () => {
+    renderPage({
+      profile: {
+        ...clientProfile(),
+        review: {
+          held: true,
+          hold: {
+            readable: true,
+            caseId: 'case-1',
+            category: 'coercion',
+            note: 'Someone else answers every message.',
+            flaggedAt: '2026-11-29T14:31:00.000Z',
+            flaggedByName: 'Sam Okafor',
+          },
+        },
+      },
+    });
+    expect(screen.getAllByText('Flagged - with the safety team').length).toBeGreaterThan(0);
+    expect(screen.getByText('Sam Okafor')).toBeInTheDocument();
+    expect(screen.getByText(/Signs of coercion or pressure/)).toBeInTheDocument();
+    expect(screen.getByText('Someone else answers every message.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve client' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Decline' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Flag a safety concern' })).toBeNull();
+  });
+
+  it('approved (reviewer): who and when, flag still offered, no Reopen', () => {
+    renderPage({
+      profile: {
+        ...clientProfile(),
+        status: { decision: 'approved', waiting: false },
+        transactionRights: 'allowed',
+        review: {
+          held: false,
+          decided: {
+            decision: 'approved',
+            at: '2026-11-04T14:12:00.000Z',
+            byName: 'Sam Okafor',
+            email: 'sent',
+            rejectionReason: null,
+          },
+          rightsPending: false,
+        },
+        viewer: { isAdmin: false },
+      },
+    });
+    expect(screen.getByText('Sam Okafor')).toBeInTheDocument();
+    expect(screen.getByText('04/11/2026, 14:12')).toBeInTheDocument();
+    expect(screen.getByText('Sent')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Flag a safety concern' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reopen review' })).toBeNull();
+  });
+
+  it('approved (admin): Reopen review asks to confirm, then sends reopen', async () => {
+    const user = userEvent.setup();
+    const onAction = resolvedAction();
+    renderPage({
+      onAction,
+      profile: {
+        ...clientProfile(),
+        status: { decision: 'approved', waiting: false },
+        review: {
+          held: false,
+          decided: { decision: 'approved', at: null, byName: null, email: 'due' },
+          rightsPending: false,
+        },
+        viewer: { isAdmin: true },
+      },
+    });
+    await user.click(screen.getByRole('button', { name: 'Reopen review' }));
+    const dialog = screen.getByRole('dialog', { name: /Reopen the review of Hannah\?/ });
+    expect(within(dialog).getByText('No email is sent to them.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Reopen review' }));
+    expect(onAction).toHaveBeenCalledWith({ userId: 'c1', action: 'reopen' });
+  });
+
+  it('declined: says what the person was told; no flag (not offered on declines)', () => {
+    renderPage({
+      profile: {
+        ...clientProfile(),
+        status: { decision: 'declined', waiting: false },
+        review: {
+          held: false,
+          decided: {
+            decision: 'declined',
+            at: '2026-11-04T14:12:00.000Z',
+            byName: 'Neil Dobbins',
+            email: 'due',
+            rejectionReason: 'Some of your business details are missing.',
+          },
+        },
+        viewer: { isAdmin: false },
+      },
+    });
+    expect(screen.getByText('What Hannah was told')).toBeInTheDocument();
+    expect(screen.getByText('Some of your business details are missing.')).toBeInTheDocument();
+    expect(screen.getByText('Will be sent shortly')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Flag a safety concern' })).toBeNull();
+  });
+
+  it('approved client without booking rights: offers to switch them on (idempotent approve)', async () => {
+    const user = userEvent.setup();
+    const onAction = resolvedAction();
+    renderPage({
+      onAction,
+      profile: {
+        ...clientProfile(),
+        status: { decision: 'approved', waiting: false },
+        review: {
+          held: false,
+          decided: { decision: 'approved', at: null, byName: null, email: 'due' },
+          rightsPending: true,
+        },
+      },
+    });
+    await user.click(screen.getByRole('button', { name: 'Switch on booking rights' }));
+    expect(onAction).toHaveBeenCalledWith({ userId: 'c1', action: 'approve' });
+  });
+
+  it('after an action: a confirmation, or what is left to finish with a retry', async () => {
+    const user = userEvent.setup();
+    const onAction = resolvedAction();
+    const { unmount } = renderPage({
+      profile: { ...clientProfile(), status: { decision: 'approved', waiting: false } },
+      actionResult: { ok: true, action: 'approve', complete: true, pending: [] },
+    });
+    expect(screen.getByText('Approved. Hannah will be emailed shortly.')).toBeInTheDocument();
+    unmount();
+    renderPage({
+      onAction,
+      profile: { ...clientProfile(), status: { decision: 'approved', waiting: false } },
+      actionResult: {
+        ok: true,
+        action: 'approve',
+        complete: false,
+        pending: ['transaction-rights'],
+      },
+    });
+    expect(
+      screen.getByText(/one step didn't finish: switching booking rights/)
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onAction).toHaveBeenCalledWith({ userId: 'c1', action: 'approve' });
+  });
+
+  it('a resubmission shows the previous decision', () => {
+    renderPage({
+      profile: {
+        ...clientProfile(),
+        resubmission: true,
+        review: {
+          held: false,
+          lastDecision: {
+            action: 'declined',
+            at: '2026-10-29T12:58:00.000Z',
+            byName: 'Neil Dobbins',
+          },
+        },
+      },
+    });
+    expect(screen.getByText('Last time')).toBeInTheDocument();
+    expect(screen.getByText(/by Neil Dobbins on 29\/10\/2026/)).toBeInTheDocument();
+  });
+
+  it('decline page: needs a reason (and a note for "not suitable"); previews the exact words', async () => {
+    const user = userEvent.setup();
+    const onAction = resolvedAction();
+    renderPage({ profile: modelProfile, params: { userId: 'm1' }, step: 'decline', onAction });
+    expect(screen.getByRole('heading', { name: 'Decline Imogen Hart' })).toBeInTheDocument();
+    const submit = screen.getByRole('button', { name: 'Decline profile' });
+    expect(submit).toBeDisabled();
+    await user.click(screen.getByLabelText(/Not suitable for the platform/));
+    expect(submit).toBeDisabled();
+    expect(screen.getByText('Add a short note for this reason.')).toBeInTheDocument();
+    await user.click(screen.getByLabelText(/Photos do not match/));
+    expect(submit).toBeEnabled();
+    await user.type(screen.getByLabelText('Add a note (optional)'), 'Photo 2 is someone else.');
+    expect(screen.getByTestId('decline-preview')).toHaveTextContent(
+      `${enMessages['ReviewDecline.sentence.model.photos-mismatch']} Photo 2 is someone else.`
+    );
+    expect(screen.queryByText(/social handles/i)).toBeNull();
+    await user.click(submit);
+    expect(onAction).toHaveBeenCalledWith({
+      userId: 'm1',
+      action: 'decline',
+      reason: 'photos-mismatch',
+      note: 'Photo 2 is someone else.',
+    });
+  });
+
+  it('decline page for someone already decided says so instead', () => {
+    renderPage({
+      profile: { ...clientProfile(), status: { decision: 'approved', waiting: false } },
+      step: 'decline',
+    });
+    expect(
+      screen.getByText('Only someone waiting for review can be declined.')
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Decline client' })).toBeNull();
+  });
+
+  it('flag page: category + note, then a confirm dialog restating the effects', async () => {
+    const user = userEvent.setup();
+    const onAction = resolvedAction();
+    renderPage({ profile: clientProfile(), step: 'flag', onAction });
+    const next = screen.getByRole('button', { name: 'Continue' });
+    expect(next).toBeDisabled();
+    await user.click(screen.getByLabelText(/Suspected under 18/));
+    expect(next).toBeDisabled();
+    await user.type(screen.getByLabelText('Note for the safety team'), 'Looks about 15.');
+    expect(next).toBeEnabled();
+    await user.click(next);
+    const dialog = screen.getByRole('dialog', { name: /Flag Hannah as a safety concern\?/ });
+    expect(within(dialog).getByText('Looks about 15.')).toBeInTheDocument();
+    expect(within(dialog).getByText(/alerted straight away at safety@/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Flag concern' }));
+    expect(onAction).toHaveBeenCalledWith({
+      userId: 'c1',
+      action: 'flag',
+      reason: 'under-18',
+      note: 'Looks about 15.',
+    });
+  });
+
+  it('flag page is not offered for a declined person', () => {
+    renderPage({
+      profile: { ...clientProfile(), status: { decision: 'declined', waiting: false } },
+      step: 'flag',
+    });
+    expect(screen.getByText(/has been declined, so there is nothing to flag/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
   });
 
   it('model: profile as clients see it, with the review panel and Stripe checks', () => {
@@ -141,6 +428,7 @@ describe('ReviewProfilePage', () => {
     expect(screen.getAllByText('In progress').length).toBeGreaterThan(0);
     expect(screen.getByText('No nudity in photos')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Approve profile' })).toBeDisabled();
+    expect(screen.getByText('Tick all 5 to approve.')).toBeInTheDocument();
     // Reviews and "Checked before going live" are left out of the reviewer view.
     expect(screen.queryByText(enMessages['ListingPage.checkedTitle'])).toBeNull();
   });

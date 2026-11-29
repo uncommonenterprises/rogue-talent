@@ -1,10 +1,11 @@
 /**
- * Review tool (stage 1, read-only) helpers for the web app: the review queue (R01) and the
- * review page (R02 model, R04 client). The data comes from the server's own review endpoints
+ * Review tool helpers for the web app (stage 1 read-only views, stage 2 actions): the queue
+ * (R01) and the review page (R02 model, R04 client). The data comes from the server's own review endpoints
  * (server/api/review-*.js), which check access and trim the payload; nothing here decides who
  * may see anything.
  */
 import { types as sdkTypes } from './sdkLoader';
+import reviewContract from './reviewTool.contract.json';
 
 const { UUID, Money } = sdkTypes;
 
@@ -27,22 +28,31 @@ export const QUEUE_TAB_DECIDED = 'decided';
 export const QUEUE_TABS = [QUEUE_TAB_ALL, QUEUE_TAB_MODELS, QUEUE_TAB_CLIENTS, QUEUE_TAB_DECIDED];
 
 // Checklists (R02 / R04, draft wording; Neil 07/11/2026: item 3 "No nudity in photos", all five
-// required before Approve). The labels live in en.json under ReviewPanel.check.<id>.
-export const MODEL_CHECKLIST = ['samePerson', 'over18', 'noNudity', 'realName', 'ratesPlausible'];
-export const COMPANY_CHECKLIST = [
-  'companyFound',
-  'companyNameMatches',
-  'companyActive',
-  'companyBooksModels',
-  'contactRealPerson',
-];
-export const SOLE_TRADER_CHECKLIST = [
-  'linkShowsBusiness',
-  'tradingNameMatches',
-  'addressGenuine',
-  'soleTraderBooksModels',
-  'contactRealPerson',
-];
+// required before Approve; the server refuses an approve without them). The ids are shared with
+// the server through reviewTool.contract.json; the labels live in en.json under
+// ReviewPanel.check.<id>.
+export const MODEL_CHECKLIST = reviewContract.checklists.model;
+export const COMPANY_CHECKLIST = reviewContract.checklists.company;
+export const SOLE_TRADER_CHECKLIST = reviewContract.checklists.soleTrader;
+
+// Stage 2 actions (server/api/review-action.js).
+export const REVIEW_ACTION_APPROVE = 'approve';
+export const REVIEW_ACTION_DECLINE = 'decline';
+export const REVIEW_ACTION_FLAG = 'flag';
+export const REVIEW_ACTION_REOPEN = 'reopen';
+
+// Decline reasons (decision 7, approved wording) and safety-concern categories (decision 1,
+// draft list). Labels and sentences in en.json: ReviewDecline.reason.<kind>.<code>,
+// ReviewDecline.sentence.<kind>.<code>, ReviewFlag.category.<code>.
+export const DECLINE_REASONS = reviewContract.declineReasons;
+export const DECLINE_REASONS_NEEDING_NOTE = reviewContract.declineReasonsNeedingNote;
+export const FLAG_CATEGORIES = reviewContract.flagCategories;
+export const DECLINE_NOTE_MAX = reviewContract.limits.declineNote;
+export const FLAG_NOTE_MAX = reviewContract.limits.flagNote;
+
+// Follow-on steps the server can report as not finished (retry by sending the action again).
+export const REVIEW_STEP_TRANSACTION_RIGHTS = 'transaction-rights';
+export const REVIEW_STEP_PROFILE_VISIBILITY = 'profile-visibility';
 
 const BUSINESS_TYPE_SOLE_TRADER = 'sole_trader';
 
@@ -140,6 +150,64 @@ export const getChecklistIds = profile => {
       : COMPANY_CHECKLIST;
   }
   return MODEL_CHECKLIST;
+};
+
+/**
+ * The decline reasons for a review payload (model or client list).
+ * @param {Object} profile - review payload
+ * @returns {Array<string>}
+ */
+export const getDeclineReasons = profile =>
+  profile?.kind === REVIEW_KIND_CLIENT ? DECLINE_REASONS.client : DECLINE_REASONS.model;
+
+/**
+ * Does this decline reason need a note?
+ * @param {string} reason
+ * @returns {boolean}
+ */
+export const isDeclineNoteRequired = reason => DECLINE_REASONS_NEEDING_NOTE.includes(reason);
+
+/**
+ * Where a person stands for the stage 2 actions, from the review payload. Display only: the
+ * server applies the same rules itself.
+ *
+ * @param {Object} profile - review payload
+ * @returns {{waiting: boolean, held: boolean, decision: (string|null), canApproveOrDecline: boolean,
+ *   canFlag: boolean, canReopen: boolean}}
+ */
+export const getReviewActionState = profile => {
+  const held = profile?.review?.held === true;
+  const decision = profile?.status?.decision || null;
+  const waiting = profile?.status?.waiting === true && !held;
+  const isAdmin = profile?.viewer?.isAdmin === true;
+  return {
+    waiting,
+    held,
+    decision,
+    canApproveOrDecline: waiting,
+    // Not offered on declined people (PM call 07/11/2026), nor once a concern is open.
+    canFlag: !held && decision !== 'declined',
+    canReopen: isAdmin && !held && (decision === 'approved' || decision === 'declined'),
+  };
+};
+
+/**
+ * DD/MM/YYYY, HH:mm in UK time (decided-by panels and Recently decided).
+ * @param {string|Date} value
+ * @returns {string|null}
+ */
+export const formatUkDateTime = value => {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) {
+    return null;
+  }
+  const time = new Intl.DateTimeFormat('en-GB', {
+    timeZone: UK_TIME_ZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(date);
+  return `${formatUkDate(date)}, ${time}`;
 };
 
 /**

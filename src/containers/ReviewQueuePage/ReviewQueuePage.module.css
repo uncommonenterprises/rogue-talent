@@ -413,3 +413,15 @@
   line-height: var(--leading-normal);
   color: var(--text-muted);
 }
+
+/* Stage 2, Recently decided: where the person's email is ("Email sent", "Email due shortly",
+   "No email, by design"). Plain text, not a chip. */
+.emailState {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  line-height: 1.3;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}

@@ -574,3 +574,339 @@
     border-color: var(--ink-300);
   }
 }
+
+/* ================ Stage 2: decisions (R02 / R03 / R04) ================ */
+
+/* Grey box for "Last time", "What was told", "What was flagged" (review.css .case-box). */
+.caseBox {
+  background: var(--surface-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--text-secondary);
+
+  & b {
+    color: var(--text-primary);
+  }
+}
+
+.caseEyebrow {
+  font-weight: var(--weight-bold);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.caseQuote {
+  display: block;
+  color: var(--text-primary);
+  quotes: none;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  border-left: var(--border-bold) solid var(--ink-300);
+  padding-left: var(--space-3);
+}
+
+.placeholderText {
+  color: var(--ink-400);
+}
+
+/* Decline as a secondary (ink keyline) button-styled link: not red, a decline is fixable. */
+.secondaryLinkButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 var(--space-5);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  background: var(--white);
+  border: var(--border-key) solid var(--ink-900);
+  border-radius: var(--radius-lg);
+  text-decoration: none;
+
+  &:hover {
+    background: var(--ink-50);
+    color: var(--text-primary);
+    text-decoration: none;
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
+}
+
+.blockButton {
+  width: 100%;
+  min-height: 48px;
+}
+
+.inlineButton {
+  display: inline-flex;
+  width: auto;
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  margin-top: var(--space-2);
+}
+
+/* The quiet third action (review.css .rv-flag): ink text, underlined; never cobalt or red. */
+.flagAction {
+  border-top: var(--border-hair) solid var(--border-hairline);
+  padding-top: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.flagLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: var(--font-sans);
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color var(--dur-fast);
+
+  &:hover {
+    color: var(--text-primary);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+    border-radius: var(--radius-md);
+  }
+}
+
+/* Admin only: Reopen review (review.css .rv-admin). */
+.adminAction {
+  border-top: var(--border-hair) solid var(--border-hairline);
+  padding-top: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* ---- Dialogs (review.css .dialog-card) ---- */
+.dialogContent {
+  width: 100%;
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  font-family: var(--font-sans);
+}
+
+.dialogTitle {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-display);
+  font-weight: var(--weight-extrabold);
+  font-size: var(--text-xl);
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.15;
+  color: var(--text-primary);
+}
+
+.dialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--text-secondary);
+}
+
+.dialogList {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: disc;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--text-secondary);
+}
+
+.dialogFoot {
+  border-top: var(--border-hair) solid var(--border-hairline);
+  padding-top: var(--space-4);
+  display: flex;
+  gap: var(--space-3);
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.dialogButton {
+  width: auto;
+  min-height: 48px;
+  padding: 0 var(--space-5);
+}
+
+/* ---- Decline and flag pages (R03) ---- */
+.stepPage {
+  width: 100%;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-4) var(--space-8);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  font-family: var(--font-sans);
+
+  @media (--viewportBooking) {
+    padding: var(--space-5) var(--space-5) var(--space-9);
+  }
+}
+
+.backLink {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--text-primary);
+    text-decoration: none;
+  }
+}
+
+/* Phone: form, then the preview, then the buttons. Desktop: form and buttons left, preview
+   right (review.css .dc-grid). */
+.declineGrid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+
+  @media (--viewportBooking) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 460px;
+    grid-template-areas:
+      'form preview'
+      'actions preview';
+    grid-template-rows: auto 1fr;
+    column-gap: var(--space-7);
+    row-gap: var(--space-6);
+    align-items: start;
+  }
+}
+
+.declineForm {
+  grid-area: form;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.declinePreview {
+  grid-area: preview;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  @media (--viewportBooking) {
+    position: sticky;
+    top: var(--space-5);
+  }
+}
+
+.declineActions {
+  grid-area: actions;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 420px;
+
+  & button {
+    min-height: 48px;
+  }
+}
+
+.flagForm {
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.reasonList {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.fieldLegend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+}
+
+/* Each reason is a 44px+ card; the selected one gets an ink keyline (review.css .radio-card). */
+.reasonCard {
+  min-height: 44px;
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-hair) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--white);
+
+  &:has(input:checked) {
+    border-color: var(--ink-900);
+    box-shadow: inset 0 0 0 1px var(--ink-900);
+  }
+
+  &:has(input:focus-visible) {
+    box-shadow: var(--shadow-focus);
+  }
+}
+
+.reasonLabel {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.4;
+
+  & b {
+    font-weight: var(--weight-semibold);
+    color: var(--text-primary);
+  }
+
+  & small {
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+  }
+}
+
+.charCount {
+  margin: calc(-1 * var(--space-2)) 0 0;
+  padding: 0;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  text-align: right;
+}
