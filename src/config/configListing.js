@@ -275,12 +275,16 @@ export const listingFields = [
       isRequired: true,
     },
   },
+  // PC-10 / L6 (29/11/2026): ethnicity is special category data. Optional, never a search
+  // filter, and saved and shown only with the model's own consent tick (see
+  // src/util/ethnicityConsent.js). Its multi-enum search schema is not keyword searchable;
+  // Sharetribe keyword search covers only title, description and `text` fields.
   {
     key: 'ethnicity',
     scope: 'public',
     schemaType: 'multi-enum',
     listingTypeConfig: MODEL_PROFILE_ONLY,
-    helpText: 'Helps clients cast for specific briefs. Select all that apply.',
+    helpText: 'Shown on your profile only if you tick the box below. Select all that apply.',
     enumOptions: [
       { option: 'asian', label: 'Asian' },
       { option: 'black', label: 'Black' },
@@ -291,12 +295,9 @@ export const listingFields = [
       { option: 'other', label: 'Other' },
     ],
     filterConfig: {
-      indexForSearch: true,
-      showFilter: true,
-      group: 'primary',
+      indexForSearch: false,
+      showFilter: false,
       label: 'Ethnicity',
-      // Match any of the chosen values (B02: "Shows models who do any of the categories you pick").
-      searchMode: 'has_any',
     },
     showConfig: {
       label: 'Ethnicity',
@@ -304,7 +305,7 @@ export const listingFields = [
     },
     saveConfig: {
       label: 'Ethnicity',
-      isRequired: true,
+      isRequired: false,
     },
   },
   {

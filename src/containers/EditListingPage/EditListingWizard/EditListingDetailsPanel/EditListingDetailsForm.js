@@ -15,11 +15,18 @@ import {
 } from '../../../../util/fieldHelpers';
 import { maxLength, required, composeValidators } from '../../../../util/validators';
 import { UNIT_IN, swapLabelUnit } from '../../../../util/lengthUnits';
+import {
+  ETHNICITY_CONSENT_FORM_FIELD,
+  ETHNICITY_CONSENT_FORM_VALUE,
+  ETHNICITY_FIELD_KEY,
+  isEthnicityConsentTicked,
+} from '../../../../util/ethnicityConsent';
 
 // Import shared components
 import {
   Form,
   Button,
+  FieldCheckbox,
   FieldSelect,
   FieldTextInput,
   Heading,
@@ -302,6 +309,31 @@ const isInchesSwitchField = fieldConfig =>
   INCHES_SWITCH_FIELD_KEYS.includes(fieldConfig?.key) &&
   fieldConfig?.schemaType === SCHEMA_TYPE_LONG;
 
+// PC-10: ethnicity's own explicit-consent tick, under the ethnicity field. The value is saved
+// only if this is ticked (EditListingDetailsPanel), so say so when it's filled in but unticked.
+const EthnicityConsent = props => {
+  const { formId, values, namespacedKey } = props;
+  const consentId = `${formId}.${ETHNICITY_CONSENT_FORM_FIELD}`;
+  const selected = values[namespacedKey];
+  const hasSelection = Array.isArray(selected) ? selected.length > 0 : selected != null;
+  const isTicked = isEthnicityConsentTicked(values[ETHNICITY_CONSENT_FORM_FIELD]);
+  return (
+    <div className={css.ethnicityConsent}>
+      <FieldCheckbox
+        id={consentId}
+        name={ETHNICITY_CONSENT_FORM_FIELD}
+        value={ETHNICITY_CONSENT_FORM_VALUE}
+        label={<FormattedMessage id="EditListingDetailsForm.ethnicityConsentLabel" />}
+      />
+      {hasSelection && !isTicked ? (
+        <p className={css.ethnicityConsentNote} role="status">
+          <FormattedMessage id="EditListingDetailsForm.ethnicityConsentNotTicked" />
+        </p>
+      ) : null}
+    </div>
+  );
+};
+
 const AddListingFields = props => {
   const {
     listingType,
@@ -311,6 +343,7 @@ const AddListingFields = props => {
     intl,
     measurementUnit,
     onMeasurementUnitChange,
+    values = {},
   } = props;
   const targetCategoryIds = Object.values(selectedCategories);
 
@@ -340,6 +373,9 @@ const AddListingFields = props => {
           displayAs={PROFILE_FIELD_DISPLAY[fieldConfig.key]}
           hintBelowInput
         />
+        {fieldConfig.key === ETHNICITY_FIELD_KEY ? (
+          <EthnicityConsent formId={formId} values={values} namespacedKey={namespacedKey} />
+        ) : null}
       </div>
     );
   };
@@ -601,6 +637,7 @@ const EditListingDetailsForm = props => (
               intl={intl}
               measurementUnit={measurementUnit}
               onMeasurementUnitChange={setMeasurementUnit}
+              values={values}
             />
           )}
 

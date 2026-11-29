@@ -188,6 +188,40 @@ describe('EditListingDetailsForm "Your profile" step (sign-up journey screen 09)
     expect(ethnicity).toHaveTextContent('Mixed, White');
   });
 
+  it('marks ethnicity optional and gives it its own consent tick, unticked by default (PC-10)', () => {
+    renderProfileForm();
+    expect(screen.getByRole('button', { name: /Ethnicity \(optional\)/ })).toBeInTheDocument();
+    const consent = screen.getByRole('checkbox', {
+      name: 'EditListingDetailsForm.ethnicityConsentLabel',
+    });
+    expect(consent).not.toBeChecked();
+    // The tick sits with the ethnicity field.
+    expect(document.getElementById('field-pub_ethnicity')).toContainElement(consent);
+    // Nothing chosen yet, so no "won't be saved" note.
+    expect(
+      screen.queryByText('EditListingDetailsForm.ethnicityConsentNotTicked')
+    ).not.toBeInTheDocument();
+  });
+
+  it('says ethnicity will not be saved until the consent box is ticked (PC-10)', async () => {
+    const user = userEvent.setup();
+    renderProfileForm();
+
+    await user.click(screen.getByRole('button', { name: /Ethnicity/ }));
+    await user.click(screen.getByRole('checkbox', { name: 'Mixed' }));
+    await user.keyboard('{Escape}');
+    expect(
+      screen.getByText('EditListingDetailsForm.ethnicityConsentNotTicked')
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('checkbox', { name: 'EditListingDetailsForm.ethnicityConsentLabel' })
+    );
+    expect(
+      screen.queryByText('EditListingDetailsForm.ethnicityConsentNotTicked')
+    ).not.toBeInTheDocument();
+  });
+
   it('shows all 13 modelling categories as pills from the start', () => {
     renderProfileForm();
     const group = screen.getByRole('group', { name: /Modelling categories/ });

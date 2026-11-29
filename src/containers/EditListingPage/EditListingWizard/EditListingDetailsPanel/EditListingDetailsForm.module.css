@@ -196,3 +196,15 @@
   border-color: var(--accent-500);
   box-shadow: 0 0 0 3px var(--accent-100);
 }
+
+/* PC-10: ethnicity's own consent tick, under the ethnicity dropdown. */
+.ethnicityConsent {
+  margin-top: var(--space-3);
+}
+
+.ethnicityConsentNote {
+  margin: var(--space-2) 0 0 0;
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+  color: var(--text-secondary);
+}

@@ -15,6 +15,12 @@ import {
   isFieldForListingType,
   pickCategoryFields,
 } from '../../../../util/fieldHelpers';
+import {
+  ETHNICITY_CONSENT_FORM_FIELD,
+  ETHNICITY_FIELD_KEY,
+  ethnicityPublicDataForSave,
+  initialEthnicityConsentFormValue,
+} from '../../../../util/ethnicityConsent';
 import { isBookingProcessAlias } from '../../../../transactions/transaction';
 
 // Import shared components
@@ -273,6 +279,8 @@ const getInitialValues = (
       nestedCategories,
       listingFields
     ),
+    // PC-10: the ethnicity consent tick starts ticked only when consent is recorded.
+    [ETHNICITY_CONSENT_FORM_FIELD]: initialEthnicityConsentFormValue(publicData),
   };
 };
 
@@ -405,6 +413,7 @@ const EditListingDetailsPanel = props => {
               listingType,
               transactionProcessAlias,
               unitType,
+              [ETHNICITY_CONSENT_FORM_FIELD]: ethnicityConsentFormValue,
               ...rest
             } = values;
 
@@ -428,6 +437,15 @@ const EditListingDetailsPanel = props => {
               nestedCategories,
               listingFields
             );
+            // PC-10: ethnicity is saved only with its consent tick; otherwise it is cleared.
+            const hasEthnicityField = listingFields.some(f => f.key === ETHNICITY_FIELD_KEY);
+            const ethnicityMaybe = hasEthnicityField
+              ? ethnicityPublicDataForSave({
+                  ethnicity: publicListingFields[ETHNICITY_FIELD_KEY],
+                  consentFormValue: ethnicityConsentFormValue,
+                  existingPublicData: publicData,
+                })
+              : {};
             // New values for listing attributes
             const updateValues = {
               title: title.trim(),
@@ -438,6 +456,7 @@ const EditListingDetailsPanel = props => {
                 unitType,
                 ...cleanedNestedCategories,
                 ...publicListingFields,
+                ...ethnicityMaybe,
               },
               privateData: privateListingFields,
               ...setNoAvailabilityForUnbookableListings(transactionProcessAlias),

@@ -781,6 +781,8 @@
   "EditListingDetailsForm.description": "Listing description",
   "EditListingDetailsForm.descriptionPlaceholder": "Describe your listing in more detail.",
   "EditListingDetailsForm.descriptionRequired": "You need to add a description.",
+  "EditListingDetailsForm.ethnicityConsentLabel": "I agree to Rogue Talent showing my ethnicity on my profile. This is optional and you can remove it at any time.",
+  "EditListingDetailsForm.ethnicityConsentNotTicked": "Your ethnicity won't be saved unless you tick the box above.",
   "EditListingDetailsForm.howToMeasureBust": "around the fullest part of your chest, under the arms.",
   "EditListingDetailsForm.howToMeasureBustTerm": "Bust/chest:",
   "EditListingDetailsForm.howToMeasureHips": "around the fullest part of your hips and bottom, with feet together.",

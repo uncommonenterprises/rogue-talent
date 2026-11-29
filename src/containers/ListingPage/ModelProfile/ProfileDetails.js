@@ -4,6 +4,7 @@ import { FormattedMessage, useIntl } from '../../../util/reactIntl';
 import { formatMoneyCompact } from '../../../util/currency';
 import { types as sdkTypes } from '../../../util/sdkLoader';
 import { getModelCity, getOptionLabel } from '../../../util/modelProfile';
+import { hasEthnicityConsent } from '../../../util/ethnicityConsent';
 
 import { Avatar, ExternalLink, RtIcon, UserDisplayName } from '../../../components';
 
@@ -143,9 +144,11 @@ const ProfileDetails = props => {
     typeof publicData[key] === 'number'
       ? intl.formatMessage({ id: 'ListingPage.valueCm' }, { value: publicData[key] })
       : null;
-  const ethnicity = Array.isArray(publicData.ethnicity)
-    ? publicData.ethnicity.map(o => getOptionLabel(intl, config, 'ethnicity', o)).join(', ')
-    : null;
+  // PC-10: ethnicity is shown only when the model's consent is recorded.
+  const ethnicity =
+    Array.isArray(publicData.ethnicity) && hasEthnicityConsent(publicData)
+      ? publicData.ethnicity.map(o => getOptionLabel(intl, config, 'ethnicity', o)).join(', ')
+      : null;
   const shoe =
     typeof publicData.shoe_size_uk === 'number'
       ? intl.formatMessage({ id: 'ListingPage.valueShoeUk' }, { value: publicData.shoe_size_uk })

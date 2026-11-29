@@ -1,9 +1,28 @@
 import React from 'react';
 import '@testing-library/jest-dom';
 
-import { renderWithProviders as render } from '../../../util/testHelpers';
+import { getDefaultConfiguration, renderWithProviders as render } from '../../../util/testHelpers';
 
-import { ProfileAbout } from './ProfileDetails';
+import ProfileDetails, { ProfileAbout } from './ProfileDetails';
+
+describe('ProfileDetails ethnicity (PC-10)', () => {
+  const config = getDefaultConfiguration();
+  const renderDetails = publicData =>
+    render(<ProfileDetails publicData={publicData} config={config} reviews={[]} />, { config });
+
+  it('hides an ethnicity saved without consent', () => {
+    const { queryByText } = renderDetails({ ethnicity: ['black'], gender: 'female' });
+    expect(queryByText('ListingPage.factEthnicity')).not.toBeInTheDocument();
+  });
+
+  it('shows ethnicity when the model has consented', () => {
+    const { getByText } = renderDetails({
+      ethnicity: ['black'],
+      ethnicityConsent: { version: 'ethnicity-display-v1', agreedAt: '2026-11-29T12:00:00Z' },
+    });
+    expect(getByText('ListingPage.factEthnicity')).toBeInTheDocument();
+  });
+});
 
 const authorWithBio = bio => ({ attributes: { profile: { bio } } });
 

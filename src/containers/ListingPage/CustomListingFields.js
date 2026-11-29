@@ -9,6 +9,7 @@ import {
   pickCustomFieldProps,
 } from '../../util/fieldHelpers.js';
 import { formatMoney } from '../../util/currency';
+import { withConsentedEthnicityOnly } from '../../util/ethnicityConsent';
 import { types as sdkTypes } from '../../util/sdkLoader';
 import { RATE_LISTING_FIELD_KEYS } from '../EditListingPage/EditListingWizard/rateFields';
 
@@ -27,13 +28,15 @@ const { Money } = sdkTypes;
  */
 const CustomListingFields = props => {
   const {
-    publicData,
+    publicData: rawPublicData,
     metadata,
     listingFieldConfigs,
     categoryConfiguration,
     marketplaceCurrency,
     intl,
   } = props;
+  // PC-10: ethnicity is shown only when the model's consent is recorded.
+  const publicData = withConsentedEthnicityOnly(rawPublicData) || {};
 
   const { key: categoryPrefix, categories: listingCategoriesConfig } = categoryConfiguration;
   const categoriesObj = pickCategoryFields(publicData, categoryPrefix, 1, listingCategoriesConfig);
@@ -58,6 +61,7 @@ const CustomListingFields = props => {
 
   const sectionDetailsProps = {
     ...props,
+    publicData,
     isFieldForCategory: isFieldForSelectedCategories,
     fieldConfigs: displayableFieldConfigs,
     heading: 'ListingPage.detailsTitle',
