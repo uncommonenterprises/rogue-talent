@@ -1741,6 +1741,7 @@
   "ReviewNoAccess.homeLink": "Go to the home page",
   "ReviewNoAccess.title": "You don't have access to this page",
   "ReviewAction.error.admin-only": "Only an admin can do this.",
+  "ReviewAction.error.age-check-failed": "Their ID check shows they may be under 18, so they can't be approved. If you're worried, use \"Flag a safety concern\".",
   "ReviewAction.error.already-decided": "Someone else has already decided on this person. The page now shows their decision.",
   "ReviewAction.error.bad-origin": "That didn't come from the review tool page. Reload the page and try again.",
   "ReviewAction.error.busy": "The review tool is busy right now. Nothing was saved. Wait a moment and try again.",

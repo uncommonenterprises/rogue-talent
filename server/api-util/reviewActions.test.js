@@ -374,6 +374,52 @@ describe('planAction', () => {
     expect(getRequiredChecklist('client', 'limited_company')).toEqual(CHECKLISTS.company);
   });
 
+  it('approve refuses anyone whose ID check showed they are under 18, retries included (finding 4)', () => {
+    const failed = { age_check_failed: true };
+    expect(
+      plan('approve', clientTarget(failed, 'limited_company'), { checklist: CHECKLISTS.company })
+    ).toEqual({ ok: false, status: 409, body: { error: 'age-check-failed', status: 409 } });
+    // A re-sent approve on someone already approved never re-grants either.
+    expect(
+      plan('approve', clientTarget({ ...failed, reviewDecision: 'approved' }), {
+        checklist: CHECKLISTS.company,
+      })
+    ).toMatchObject({ status: 409, body: { error: 'age-check-failed' } });
+    // The metadata flag counts for models too (the RT-FB-03 hook adds the Stripe DOB check).
+    expect(plan('approve', modelTarget(failed), { checklist: CHECKLISTS.model })).toMatchObject({
+      status: 409,
+      body: { error: 'age-check-failed' },
+    });
+    // Only exactly true: anything else is not a failed check.
+    [false, 'true', null].forEach(value => {
+      expect(
+        plan('approve', clientTarget({ age_check_failed: value }, 'limited_company'), {
+          checklist: CHECKLISTS.company,
+        })
+      ).toMatchObject({ ok: true });
+    });
+    // Decline and flag stay available.
+    expect(plan('decline', clientTarget(failed), { reason: 'missing-info' })).toMatchObject({
+      ok: true,
+    });
+    expect(plan('flag', clientTarget(failed), { reason: 'under-18', note: 'ID.' })).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it('a client whose 18+ check failed: approve writes nothing and grants nothing', async () => {
+    const sdk = makeSdk({ user: clientUser({ age_check_failed: true }) });
+    const res = await run(sdk, reviewer, {
+      userId: CLIENT,
+      action: 'approve',
+      checklist: CHECKLISTS.company,
+    });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe('age-check-failed');
+    expect(sdk.users.updateProfile).not.toHaveBeenCalled();
+    expect(sdk.users.updatePermissions).not.toHaveBeenCalled();
+  });
+
   it('an open flag blocks approve, decline and reopen, for admins too', () => {
     const held = modelTarget({ reviewHold: true, reviewCase: 'x' });
     ['approve', 'decline'].forEach(action => {

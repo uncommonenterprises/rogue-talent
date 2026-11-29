@@ -308,6 +308,35 @@ const loadTarget = (integrationSdk, userId) =>
 
 // ================ The rules (pure) ================ //
 
+// Finding 4: a verified ID showing the person is UNDER 18 (SAF-03; metadata written only by
+// stripeIdentity.js, sticky, never cleared by code) means they can never be approved.
+const AGE_CHECK_FAILED_METADATA_KEY = 'age_check_failed';
+
+/**
+ * Hook for the model 18+ check.
+ * TODO(RT-FB-03): when the model check merges (branch rt-fb-03-verified-id-age-check: the Stripe
+ * KYC date of birth must show 18+), return true here when it shows the model is under 18, so
+ * approve refuses models on the same terms as clients. Until then models are covered only by the
+ * metadata flag below (if it is ever set on them) and the reviewer's "over18" checklist item.
+ *
+ * @param {Object} target - from loadTarget
+ * @returns {boolean}
+ */
+const modelAgeCheckFailed = target => false; // eslint-disable-line no-unused-vars
+
+/**
+ * Has an ID check shown this person is under 18?
+ * @param {Object} target - from loadTarget
+ * @returns {boolean}
+ */
+const hasFailedAgeCheck = target => {
+  const metadata = target?.user?.attributes?.profile?.metadata || {};
+  if (metadata[AGE_CHECK_FAILED_METADATA_KEY] === true) {
+    return true;
+  }
+  return target?.kind === KIND_MODEL ? modelAgeCheckFailed(target) : false;
+};
+
 /**
  * Decide what to do. Pure: no I/O.
  *
@@ -339,6 +368,10 @@ const planAction = ({ request, access, target, caseStoreReady = true }) => {
     }
     if (decision === REVIEW_DECISION_DECLINED) {
       return fail(409, 'already-decided', { decision });
+    }
+    // Before the idempotent retry too, so a re-sent approve never grants rights to them either.
+    if (hasFailedAgeCheck(target)) {
+      return fail(409, 'age-check-failed');
     }
     if (decision === REVIEW_DECISION_APPROVED) {
       return { ok: true, already: true };
@@ -928,6 +961,7 @@ module.exports = {
   buildRejectionReasonText,
   loadTarget,
   planAction,
+  hasFailedAgeCheck,
   appendReviewLog,
   buildApproveUpdate,
   buildDeclineUpdate,
