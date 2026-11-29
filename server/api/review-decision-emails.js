@@ -24,6 +24,11 @@
  * runQueueStampSweep), reported as `queueStamps`. It runs separately and cannot change what the
  * email sweep does or reports.
  *
+ * Then (also never on a dry run, also separately) the review invariant sweep
+ * (api-util/reviewInvariants.js, Fable finding 2): it hides any published model profile whose
+ * author fails Gate A and removes booking rights from any client without an approved decision.
+ * Reported as `invariants` (counts only).
+ *
  * TO ACTIVATE (Neil): every 10 minutes,
  *   POST {ROOT_URL}/api/cron/review-decision-emails   header  X-Cron-Secret: <CRON_SECRET>
  *
@@ -32,6 +37,7 @@
 
 const { runDecisionEmailSweep } = require('../api-util/decisionEmails');
 const { runQueueStampSweep } = require('../api-util/reviewQueue');
+const { runInvariantSweep } = require('../api-util/reviewInvariants');
 const {
   getCronSecret,
   extractProvidedSecret,
@@ -63,11 +69,16 @@ module.exports = (req, res) => {
   }
 
   const dryRun = isDryRun(req);
+  const skipped = () => Promise.resolve({ skipped: 'dry-run' });
   return runDecisionEmailSweep({ dryRun })
     .then(summary =>
-      (dryRun ? Promise.resolve({ skipped: 'dry-run' }) : runQueueStampSweep())
+      (dryRun ? skipped() : runQueueStampSweep())
         .catch(() => ({ reason: 'error' }))
-        .then(queueStamps => respond(200, { ok: true, ...summary, queueStamps }))
+        .then(queueStamps =>
+          (dryRun ? skipped() : runInvariantSweep())
+            .catch(() => ({ reason: 'error' }))
+            .then(invariants => respond(200, { ok: true, ...summary, queueStamps, invariants }))
+        )
     )
     .catch(err => {
       // The sweep never rejects, but guarantee a clean response.

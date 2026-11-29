@@ -9,6 +9,10 @@ const mockStampSweep = jest.fn();
 jest.mock('../api-util/reviewQueue', () => ({
   runQueueStampSweep: (...args) => mockStampSweep(...args),
 }));
+const mockInvariantSweep = jest.fn();
+jest.mock('../api-util/reviewInvariants', () => ({
+  runInvariantSweep: (...args) => mockInvariantSweep(...args),
+}));
 jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 
 const endpoint = require('./review-decision-emails');
@@ -45,6 +49,7 @@ const call = ({ headers = {}, query = {} } = {}) =>
 beforeEach(() => {
   mockSweep.mockReset().mockResolvedValue({ configured: true, sent: 0 });
   mockStampSweep.mockReset().mockResolvedValue({ configured: true, stamped: 1 });
+  mockInvariantSweep.mockReset().mockResolvedValue({ configured: true, rightsDenied: 0 });
 });
 afterAll(() => {
   if (originalSecret === undefined) {
@@ -76,11 +81,25 @@ describe('POST /api/cron/review-decision-emails', () => {
     const result = await call({ headers: { 'x-cron-secret': 'right-secret' } });
     expect(result).toEqual({
       status: 200,
-      body: { ok: true, configured: true, sent: 0, queueStamps: { configured: true, stamped: 1 } },
+      body: {
+        ok: true,
+        configured: true,
+        sent: 0,
+        queueStamps: { configured: true, stamped: 1 },
+        invariants: { configured: true, rightsDenied: 0 },
+      },
     });
     expect(mockSweep).toHaveBeenCalledWith({ dryRun: false });
-    // Stage 2: the queue stamp sweep runs after the email sweep, separately.
+    // Stage 2: the queue stamp sweep runs after the email sweep, separately; then (finding 2)
+    // the invariant sweep, after both.
     expect(mockStampSweep).toHaveBeenCalledTimes(1);
+    expect(mockInvariantSweep).toHaveBeenCalledTimes(1);
+    expect(mockStampSweep.mock.invocationCallOrder[0]).toBeLessThan(
+      mockInvariantSweep.mock.invocationCallOrder[0]
+    );
+    expect(mockSweep.mock.invocationCallOrder[0]).toBeLessThan(
+      mockStampSweep.mock.invocationCallOrder[0]
+    );
   });
 
   it('a failing queue stamp sweep never changes the email sweep summary', async () => {
@@ -89,7 +108,26 @@ describe('POST /api/cron/review-decision-emails', () => {
     const result = await call({ headers: { 'x-cron-secret': 'right-secret' } });
     expect(result).toEqual({
       status: 200,
-      body: { ok: true, configured: true, sent: 0, queueStamps: { reason: 'error' } },
+      body: {
+        ok: true,
+        configured: true,
+        sent: 0,
+        queueStamps: { reason: 'error' },
+        invariants: { configured: true, rightsDenied: 0 },
+      },
+    });
+  });
+
+  it('a failing invariant sweep never changes the other summaries (finding 2)', async () => {
+    process.env.CRON_SECRET = 'right-secret';
+    mockInvariantSweep.mockRejectedValue(new Error('boom'));
+    const result = await call({ headers: { 'x-cron-secret': 'right-secret' } });
+    expect(result.body).toEqual({
+      ok: true,
+      configured: true,
+      sent: 0,
+      queueStamps: { configured: true, stamped: 1 },
+      invariants: { reason: 'error' },
     });
   });
 
@@ -97,7 +135,8 @@ describe('POST /api/cron/review-decision-emails', () => {
     process.env.CRON_SECRET = 'right-secret';
     await call({ headers: { authorization: 'Bearer right-secret' }, query: { dryRun: 'true' } });
     expect(mockSweep).toHaveBeenCalledWith({ dryRun: true });
-    // A dry run writes nothing, so no queue stamps either.
+    // A dry run writes nothing, so no queue stamps and no invariant fixes either.
     expect(mockStampSweep).not.toHaveBeenCalled();
+    expect(mockInvariantSweep).not.toHaveBeenCalled();
   });
 });
