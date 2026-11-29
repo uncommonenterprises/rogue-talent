@@ -1,3 +1,5 @@
+> **SUPERSEDED 29/11/2026** by `docs/ceo/packs/accountant-brief-v2.md` (minimum residual scope after Fable's accounting pass, `docs/ceo/advisor-2026-11-29-legal-accounting.md`). Do not send this version. Kept for the record.
+
 # Accountant brief - Rogue Talent: VAT, platform tax reporting (DAC7) and which entity invoices
 
 Prepared 29/11/2026 for Neil to send. Status: DRAFT, not sent.

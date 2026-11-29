@@ -1,3 +1,5 @@
+> **SUPERSEDED 29/11/2026** by `docs/legal/drafts/content-licence-v4-DRAFT.md` (Fable's L1 fixes applied). Kept for the record.
+
 # Rogue Talent — Content Licence & Model Release  ·  **DRAFT v3 (for solicitor review)**
 
 > ⚠️ **DRAFT — not legal advice.** Written by the Rogue Talent team as a starting point; **must be
