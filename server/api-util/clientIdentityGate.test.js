@@ -187,6 +187,13 @@ describe('client booking gate: flag ON, identity NOT configured', () => {
     ).rejects.toMatchObject(approvalBlocked);
   });
 
+  it('still gates an account with no userType at all', async () => {
+    const sdk = sdkFor({ userType: undefined });
+    await expect(
+      enforceClientIdentityVerification({ sdk, isSpeculative: false })
+    ).rejects.toMatchObject(approvalBlocked);
+  });
+
   it('allows an approved client (identity fails open while unconfigured, as today)', async () => {
     const sdk = sdkFor({ metadata: { reviewDecision: 'approved' } });
     await expect(
@@ -221,6 +228,27 @@ describe('client booking gate: flag OFF (unchanged behaviour)', () => {
     await expect(
       enforceClientIdentityVerification({ sdk, isSpeculative: false })
     ).rejects.toMatchObject(identityBlocked);
+  });
+
+  // The UI never asks an account with no client userType to verify (clientNeedsIdentityVerification
+  // needs userType 'client'); the server must refuse it anyway (investigated 29/11/2026).
+  it.each([undefined, ''])(
+    'identity configured: an account whose userType is %p is blocked for identity',
+    async userType => {
+      process.env.STRIPE_SECRET_KEY = 'configured-in-test';
+      const sdk = sdkFor({ userType, metadata: { reviewDecision: 'approved' } });
+      await expect(
+        enforceClientIdentityVerification({ sdk, isSpeculative: false })
+      ).rejects.toMatchObject(identityBlocked);
+    }
+  );
+
+  it('identity configured: an identity-verified account with no userType can book (flag off)', async () => {
+    process.env.STRIPE_SECRET_KEY = 'configured-in-test';
+    const sdk = sdkFor({ userType: undefined, metadata: { identity_verified: true } });
+    await expect(
+      enforceClientIdentityVerification({ sdk, isSpeculative: false })
+    ).resolves.toBeUndefined();
   });
 
   it('identity configured: an unverified client is blocked for identity, as today', async () => {

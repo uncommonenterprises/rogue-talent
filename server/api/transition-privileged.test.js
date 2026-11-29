@@ -297,6 +297,32 @@ describe('a client who rewrites their own publicData.userType is still gated', (
     setup({ customer: customerUser({ userType: 'model' }) });
     expectRefused(await run(bookingBody()), 'client-account-required', 403);
   });
+
+  // Investigated 29/11/2026: the UI never asks an account with no client userType to verify
+  // (clientNeedsIdentityVerification needs userType 'client'), so the server must refuse it.
+  describe('an account with no userType at all', () => {
+    const withoutUserType = metadata => ({
+      id: { uuid: 'client-1' },
+      attributes: { state: 'active', profile: { publicData: {}, metadata } },
+    });
+
+    it('not approved: refused', async () => {
+      setup({ customer: withoutUserType({ identity_verified: true }) });
+      expectRefused(await run(bookingBody()), 'account-approval-required', 403);
+    });
+
+    it('approved but not identity-verified: refused', async () => {
+      setup({ customer: withoutUserType({ reviewDecision: 'approved' }) });
+      expectRefused(await run(bookingBody()), 'identity-verification-required', 403);
+    });
+
+    it('approved and identity-verified: goes through, the same as any client', async () => {
+      setup({ customer: withoutUserType(approvedVerifiedClient) });
+      const result = await run(bookingBody());
+      expect(result.ok).toBe(true);
+      expect(mockState.trustedSdk.transactions.transition).toHaveBeenCalledTimes(1);
+    });
+  });
 });
 
 // ---- speculative (price preview) calls -------------------------------------------------

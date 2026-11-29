@@ -45,6 +45,11 @@ const customerUser = ({ userType = 'client', metadata } = {}) => ({
   id: { uuid: 'client-1' },
   attributes: { state: 'active', profile: { publicData: { userType }, metadata } },
 });
+// An account whose publicData has no userType at all (it is user-writable, so it can be removed).
+const customerWithoutUserType = ({ metadata } = {}) => ({
+  id: { uuid: 'client-1' },
+  attributes: { state: 'active', profile: { publicData: {}, metadata } },
+});
 const providerUser = ({ metadata = { reviewDecision: 'approved' }, privateData = {} } = {}) => ({
   data: { data: { attributes: { state: 'active', profile: { metadata, privateData } } } },
 });
@@ -121,6 +126,32 @@ describe('initiate-privileged booking gates (shared helper)', () => {
       customer: customerUser({ userType: 'foo', metadata: { reviewDecision: 'approved' } }),
     });
     expect(codeOf(await run(body()))).toBe('identity-verification-required');
+  });
+
+  // Investigated 29/11/2026: the UI never asks an account with no client userType to verify
+  // (clientNeedsIdentityVerification needs userType 'client'), so the server must refuse it.
+  describe('an account with no userType at all is gated as a client', () => {
+    it('refused when not review-approved', async () => {
+      setup({ customer: customerWithoutUserType({ metadata: { identity_verified: true } }) });
+      expect(codeOf(await run(body()))).toBe('account-approval-required');
+      expect(mockState.trustedSdk.transactions.initiate).not.toHaveBeenCalled();
+    });
+
+    it('refused when approved but not identity-verified (18+)', async () => {
+      setup({ customer: customerWithoutUserType({ metadata: { reviewDecision: 'approved' } }) });
+      expect(codeOf(await run(body()))).toBe('identity-verification-required');
+      expect(mockState.trustedSdk.transactions.initiate).not.toHaveBeenCalled();
+    });
+
+    it('allowed only when approved AND identity-verified, the same as any client', async () => {
+      setup({
+        customer: customerWithoutUserType({
+          metadata: { reviewDecision: 'approved', identity_verified: true },
+        }),
+      });
+      expect(await run(body())).toMatchObject({ ok: true, statusCode: 200 });
+      expect(mockState.trustedSdk.transactions.initiate).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('refuses a model account', async () => {
