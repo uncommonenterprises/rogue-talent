@@ -450,6 +450,15 @@ describe('planAction', () => {
     expect(
       plan('decline', clientTarget({}, 'limited_company', 'unreadable'), { reason: 'missing-info' })
     ).toMatchObject({ ok: true });
+    // Fable 5: the same for a model's avatar.
+    ['unreadable', 'not-read'].forEach(photoState => {
+      expect(
+        plan('approve', { ...modelTarget({}), photoState }, { checklist: CHECKLISTS.model })
+      ).toMatchObject({ status: 409, body: { error: 'photo-unreadable' } });
+    });
+    expect(
+      plan('approve', { ...modelTarget({}), photoState: 'shown' }, { checklist: CHECKLISTS.model })
+    ).toMatchObject({ ok: true });
   });
 
   it('approve re-reads the photo: id without a loadable image, or no relationship, writes nothing', async () => {

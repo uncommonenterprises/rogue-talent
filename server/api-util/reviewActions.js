@@ -376,7 +376,8 @@ const planAction = ({ request, access, target, caseStoreReady = true }) => {
     // PC-19 Fable 2: "Profile photo is appropriate" means nothing if the photo could not be
     // loaded, or if the read could not say whether there is one. Only "no photo" and "a photo
     // the page could show" can be approved; anything else (missing included) fails closed.
-    if (target.kind === KIND_CLIENT && !isProfilePhotoApprovable(target)) {
+    // Fable 5: the same for a model's avatar, which the model review page now shows.
+    if (!isProfilePhotoApprovable(target)) {
       return fail(409, 'photo-unreadable');
     }
     // Finding 14: the whole checklist, ticked afresh, even for a re-sent approve on someone

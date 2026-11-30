@@ -1973,6 +1973,8 @@
   "ReviewProfilePage.emailVerified": "Email verified",
   "ReviewProfilePage.industry": "Industry",
   "ReviewProfilePage.jumpToPanel": "Go to checklist and decision",
+  "ReviewProfilePage.modelAvatar": "Profile picture",
+  "ReviewProfilePage.modelAvatarHint": "Clients see this beside their messages and bookings. Check it like the gallery photos.",
   "ReviewProfilePage.noProfilePhoto": "No photo uploaded",
   "ReviewProfilePage.notGiven": "Not given",
   "ReviewProfilePage.notWaitingText": "The person may have deleted their account or withdrawn their submission.",

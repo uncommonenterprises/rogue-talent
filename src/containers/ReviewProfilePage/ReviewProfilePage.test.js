@@ -59,7 +59,7 @@ const modelProfile = {
     },
     images: [],
   },
-  author: { displayName: 'Imogen H', bio: null },
+  author: { displayName: 'Imogen H', bio: null, hasPhoto: false, photo: null },
   account: { createdAt: '2026-11-01T09:00:00.000Z', emailVerified: true },
 };
 
@@ -638,6 +638,42 @@ describe('ReviewProfilePage', () => {
     expect(screen.getByText('Tick all 5 to approve.')).toBeInTheDocument();
     // Reviews and "Checked before going live" are left out of the reviewer view.
     expect(screen.queryByText(enMessages['ListingPage.checkedTitle'])).toBeNull();
+  });
+
+  it('PC-19 Fable 5: the model avatar is shown to check; one that will not load blocks Approve', async () => {
+    const user = userEvent.setup();
+    const withAvatar = {
+      ...modelProfile,
+      author: {
+        ...modelProfile.author,
+        hasPhoto: true,
+        photo: {
+          id: 'avatar-m',
+          variants: { 'scaled-medium': { name: 'scaled-medium', url: 'https://img/m.jpg' } },
+        },
+      },
+    };
+    const { unmount } = renderPage({ profile: withAvatar, params: { userId: 'm1' } });
+    expect(screen.getByRole('heading', { name: 'Profile picture' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: "Imogen's profile photo" })).toHaveAttribute(
+      'src',
+      'https://img/m.jpg'
+    );
+    unmount();
+    const broken = { ...withAvatar, author: { ...withAvatar.author, photo: null } };
+    renderPage({ profile: broken, params: { userId: 'm1' } });
+    expect(screen.getByText(/Photo could not be loaded, do not approve/)).toBeInTheDocument();
+    for (const label of [
+      'Photos clearly show the same person',
+      'Appears to be over 18',
+      'No nudity in photos',
+      'Display name looks like a real name, not a business or contact detail',
+      'Rates look plausible',
+    ]) {
+      // eslint-disable-next-line no-await-in-loop
+      await user.click(screen.getByLabelText(label));
+    }
+    expect(screen.getByRole('button', { name: 'Approve profile' })).toBeDisabled();
   });
 
   it('already decided: says so and hides the checklist', () => {

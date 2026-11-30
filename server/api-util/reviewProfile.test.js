@@ -244,6 +244,21 @@ describe('computeReviewFingerprint (finding 6, approve what you saw)', () => {
     ].forEach(changed => expect(changed).not.toBe(base));
   });
 
+  it('model: changes when the profile picture (avatar) is added or replaced (PC-19 Fable 5)', () => {
+    const withAvatar = imageId => ({
+      ...user(),
+      relationships: {
+        profileImage: { data: imageId ? { id: { uuid: imageId }, type: 'image' } : null },
+      },
+    });
+    const base = print(withAvatar(null), listing());
+    expect(print(withAvatar('avatar-a'), listing())).not.toBe(base);
+    expect(print(withAvatar('avatar-a'), listing())).not.toBe(
+      print(withAvatar('avatar-b'), listing())
+    );
+    expect(print(withAvatar('avatar-a'), listing())).toBe(print(withAvatar('avatar-a'), listing()));
+  });
+
   it('ignores what the checklist does not judge (status, the Stripe id stamp, other users)', () => {
     const base = print(user(), listing());
     const stamped = listing({
@@ -396,6 +411,42 @@ describe('loadReviewProfile', () => {
       expect.objectContaining({ authorId: MODEL_ID, include: ['images'] })
     );
     expect(JSON.stringify(payload)).not.toMatch(FORBIDDEN);
+  });
+
+  it('PC-19 Fable 5: a model payload carries the avatar; a read without it fails', async () => {
+    const model = fullUser(MODEL_ID, { publicData: { userType: 'model' } });
+    model.relationships = { profileImage: { data: { id: { uuid: 'avatar-m' }, type: 'image' } } };
+    const avatar = {
+      id: { uuid: 'avatar-m' },
+      type: 'image',
+      attributes: {
+        variants: { 'scaled-medium': { name: 'scaled-medium', url: 'https://img/avatar-m.jpg' } },
+      },
+    };
+    const sdk = makeSdk({
+      userRes: { data: { data: model, included: [avatar] } },
+      listings: [modelListing('pendingApproval')],
+      included: [image],
+    });
+    const payload = await loadReviewProfile({
+      integrationSdk: sdk,
+      userId: MODEL_ID,
+      getStripeStatus: stripe,
+      now: () => NOW,
+    });
+    expect(payload.author).toMatchObject({
+      hasPhoto: true,
+      photo: { id: 'avatar-m', variants: { 'scaled-medium': { url: 'https://img/avatar-m.jpg' } } },
+    });
+    // The same profile without the relationship in the read: refused, not "no photo".
+    delete model.relationships;
+    const blind = makeSdk({
+      userRes: { data: { data: model } },
+      listings: [modelListing('pendingApproval')],
+    });
+    await expect(
+      loadReviewProfile({ integrationSdk: blind, userId: MODEL_ID, getStripeStatus: stripe })
+    ).rejects.toMatchObject({ code: 'profile-photo-not-read' });
   });
 
   it('a model with only a draft is not waiting', async () => {

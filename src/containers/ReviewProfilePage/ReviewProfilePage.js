@@ -188,6 +188,46 @@ const MiniSummary = ({ profile }) => (
 );
 
 /**
+ * The profile photo itself (uncropped), "could not be loaded, do not approve", or "No photo
+ * uploaded". Shared by the client photo row and the model avatar block.
+ */
+const ReviewPhoto = ({ photo, name }) => {
+  const intl = useIntl();
+  return photo.url ? (
+    <img
+      className={css.profilePhoto}
+      src={photo.url}
+      alt={intl.formatMessage({ id: 'ReviewProfilePage.profilePhotoAlt' }, { name: name || '' })}
+    />
+  ) : photo.unreadable ? (
+    <span className={css.photoError} role="alert">
+      <FormattedMessage id="ReviewProfilePage.profilePhotoUnreadable" />
+    </span>
+  ) : (
+    <span className={css.notGiven}>
+      <FormattedMessage id="ReviewProfilePage.noProfilePhoto" />
+    </span>
+  );
+};
+
+/**
+ * PC-19 Fable 5: the model's profile picture (avatar). Clients see it beside messages and
+ * bookings, not in the gallery, and the model can set it to any image, so it is shown here to be
+ * checked with the photos.
+ */
+const ModelAvatar = ({ profile, name }) => (
+  <section className={css.avatarCheck} aria-labelledby="review-avatar">
+    <h2 id="review-avatar" className={css.avatarCheckTitle}>
+      <FormattedMessage id="ReviewProfilePage.modelAvatar" />
+    </h2>
+    <ReviewPhoto photo={getReviewPhoto(profile)} name={name} />
+    <p className={css.hint}>
+      <FormattedMessage id="ReviewProfilePage.modelAvatarHint" />
+    </p>
+  </section>
+);
+
+/**
  * R02: the model's profile as clients will see it (the B03 profile sections, read-only, minus
  * reviews and "Checked before going live") with the review panel in the booking panel's place.
  */
@@ -236,6 +276,7 @@ const ModelReview = ({ profile, config, onManageDisableScrolling, panelProps }) 
           />
         </article>
         <aside className={`${profileCss.aside} ${css.panelAside}`}>
+          <ModelAvatar profile={profile} name={modelName} />
           <ReviewPanel
             profile={profile}
             firstName={modelName}
@@ -271,7 +312,6 @@ const NotGiven = () => (
  * phone and date of birth are deliberately not shown (the server never sends them).
  */
 const ClientReview = ({ profile, config, onManageDisableScrolling, panelProps }) => {
-  const intl = useIntl();
   const { business = {}, person = {}, account = {} } = profile;
   const isSoleTrader = business.businessType === BUSINESS_TYPE_SOLE_TRADER;
   const companiesHouseUrl = getCompaniesHouseSearchUrl(business.companyNumber);
@@ -399,24 +439,7 @@ const ClientReview = ({ profile, config, onManageDisableScrolling, panelProps })
                 {person.bio ? <span className={css.bioText}>{person.bio}</span> : <NotGiven />}
               </Row>
               <Row labelId="ReviewProfilePage.profilePhoto">
-                {photo.url ? (
-                  <img
-                    className={css.profilePhoto}
-                    src={photo.url}
-                    alt={intl.formatMessage(
-                      { id: 'ReviewProfilePage.profilePhotoAlt' },
-                      { name: person.name || '' }
-                    )}
-                  />
-                ) : photo.unreadable ? (
-                  <span className={css.photoError} role="alert">
-                    <FormattedMessage id="ReviewProfilePage.profilePhotoUnreadable" />
-                  </span>
-                ) : (
-                  <span className={css.notGiven}>
-                    <FormattedMessage id="ReviewProfilePage.noProfilePhoto" />
-                  </span>
-                )}
+                <ReviewPhoto photo={photo} name={person.name} />
               </Row>
             </dl>
           </section>

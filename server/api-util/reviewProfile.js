@@ -13,7 +13,8 @@
  * session ids, the decline note.
  *
  * Model payload: the listing as clients will see it (title, description, public listing fields
- * except internal stamps, price, images as variant URLs), the author's display name and bio, and
+ * except internal stamps, price, images as variant URLs), the author's display name, bio and
+ * profile photo (PC-19 Fable 5), and
  * the review panel facts (decision, submitted date, Stripe identity + bank words, resubmission).
  * Client payload: name, bio, profile photo (PC-19: hasPhoto plus variant URLs), company, company number, business
  * type, industry, website, business address, identity + 18+ flags, current transaction rights,
@@ -230,7 +231,8 @@ const stableStringify = value => {
 
 /**
  * A fingerprint of the content a reviewer judges: for a model the profile as clients see it
- * (title, description, price, public listing fields, the photos in order, display name, bio);
+ * (title, description, price, public listing fields, the photos in order, display name, bio,
+ * profile photo id);
  * for a client the person and business details, the bio and the profile photo (PC-19; the user
  * must be read with REVIEW_USER_INCLUDE so the relationship is there). Computed on the server when the
  * review page is loaded, and again immediately before an approve is written: if they differ, the
@@ -266,6 +268,9 @@ const computeReviewFingerprint = ({ kind, user, listing }) => {
       images: (listing?.relationships?.images?.data || [])
         .map(ref => ref?.id?.uuid)
         .filter(Boolean),
+      // PC-19 Fable 5: the avatar clients see beside messages and bookings. It is set in the
+      // browser, so a model can set any image through the API; the reviewer checks it too.
+      profileImageId: getProfileImageId(user),
     };
   } else {
     const publicData = profile.publicData || {};
@@ -312,12 +317,14 @@ const accountFacts = user => ({
  * @param {Object} params.listing - the model-profile listing
  * @param {Array<Object>} params.images - the listing's image resources, in listing order
  * @param {{identity: string, bank: string}} params.stripeStatus
+ * @param {Map} [params.included] - the users.show included resources (for the profile photo)
  * @param {Date} params.now
  * @returns {Object}
  */
-const buildModelReviewPayload = ({ user, listing, images, stripeStatus, now }) => {
+const buildModelReviewPayload = ({ user, listing, images, stripeStatus, included, now }) => {
   const attrs = listing?.attributes || {};
   const profile = user?.attributes?.profile || {};
+  const photo = getProfilePhoto(user, included);
   const { submittedAt, submittedAtSource } = getModelSubmittedAt(listing, user);
   const title = stringOrNull(attrs.title) || getFullName(user);
   return {
@@ -342,6 +349,9 @@ const buildModelReviewPayload = ({ user, listing, images, stripeStatus, now }) =
     author: {
       displayName: stringOrNull(profile.displayName),
       bio: stringOrNull(profile.bio),
+      // PC-19 Fable 5: the avatar, sent like a client's photo (hasPhoto on its own).
+      hasPhoto: photo.state !== PROFILE_PHOTO_NONE,
+      photo: photo.image,
     },
     account: accountFacts(user),
   };
@@ -571,6 +581,12 @@ const loadReviewProfile = ({
         return NOT_WAITING;
       }
       const userIncluded = indexIncluded(userRes?.data?.included);
+      // PC-19 Fable 2 and 5: both fingerprints include the profile photo id, so without the
+      // relationship the page cannot say whether there is a photo. Not shown at all (the
+      // endpoint answers 500; the reviewer retries).
+      if (!hasProfileImageRelationship(user)) {
+        throw profilePhotoNotReadError();
+      }
       return integrationSdk.listings
         .query({
           authorId: userId,
@@ -595,6 +611,7 @@ const loadReviewProfile = ({
                   listing,
                   images,
                   stripeStatus,
+                  included: userIncluded,
                   now: now(),
                 }),
               })
@@ -602,11 +619,6 @@ const loadReviewProfile = ({
           }
           const isClient = user.attributes?.profile?.publicData?.userType === 'client';
           if (isClient && hasSubmittedBusinessDetails(user)) {
-            // PC-19 Fable 2: without the relationship the page cannot say whether there is a
-            // photo, so it is not shown at all (the endpoint answers 500; the reviewer retries).
-            if (!hasProfileImageRelationship(user)) {
-              throw profilePhotoNotReadError();
-            }
             const permissionSetId = user.relationships?.effectivePermissionSet?.data?.id?.uuid;
             const permissionSet = permissionSetId
               ? userIncluded.get(`permissionSet/${permissionSetId}`)
