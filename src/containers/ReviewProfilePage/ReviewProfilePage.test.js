@@ -142,6 +142,28 @@ describe('ReviewProfilePage', () => {
     expect(screen.queryByRole('img', { name: "Hannah Reeve's profile photo" })).toBeNull();
   });
 
+  it('PC-19 Fable 2: a photo that could not be loaded says do not approve, and Approve stays off', async () => {
+    const user = userEvent.setup();
+    const profile = clientProfile();
+    profile.person = { ...profile.person, hasPhoto: true, photo: null };
+    renderPage({ profile });
+    expect(screen.getByText(/Photo could not be loaded, do not approve/)).toBeInTheDocument();
+    expect(screen.queryByText('No photo uploaded')).toBeNull();
+    expect(screen.getByText(/The profile photo could not be loaded/)).toBeInTheDocument();
+    for (const label of [
+      'Company number found on Companies House',
+      'Company name matches what they entered',
+      'Company is active, not dissolved',
+      'Industry and website look like a business that would book models',
+      'Contact name looks like a real person, not a placeholder',
+      'Profile photo is appropriate',
+    ]) {
+      // eslint-disable-next-line no-await-in-loop
+      await user.click(screen.getByLabelText(label));
+    }
+    expect(screen.getByRole('button', { name: 'Approve client' })).toBeDisabled();
+  });
+
   it('under-18 ID result is shown as a warning', () => {
     const profile = clientProfile();
     profile.identity.ageCheckFailed = true;

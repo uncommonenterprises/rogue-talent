@@ -59,7 +59,11 @@ const {
   isValidUserId,
   pickSubmittedModelListing,
   computeReviewFingerprint,
+  getProfilePhoto,
   REVIEW_USER_INCLUDE,
+  REVIEW_USER_IMAGE_FIELDS,
+  PROFILE_PHOTO_NONE,
+  PROFILE_PHOTO_SHOWN,
 } = require('./reviewProfile');
 const {
   CASE_METADATA_KEY,
@@ -243,8 +247,9 @@ const getEffectiveRights = (user, permissionSet) =>
  */
 const loadTarget = (integrationSdk, userId) =>
   integrationSdk.users
-    // The same include as the review page, so the fingerprint sees the profile photo (PC-19).
-    .show({ id: userId, include: REVIEW_USER_INCLUDE })
+    // The same include and photo variants as the review page, so the fingerprint sees the
+    // profile photo (PC-19) and the approve can tell whether it could be loaded (Fable 2).
+    .show({ id: userId, include: REVIEW_USER_INCLUDE, 'fields.image': REVIEW_USER_IMAGE_FIELDS })
     .catch(e => {
       if ((e?.status || e?.statusCode) === 404) {
         return null;
@@ -280,6 +285,8 @@ const loadTarget = (integrationSdk, userId) =>
             businessType: profile.protectedData?.business_type || null,
             rights: getEffectiveRights(user, permissionSet),
             stripeAccountId: listing ? getStripeAccountIdFor(user, included, listing) : null,
+            // PC-19 Fable 2: none | shown | unreadable | not-read
+            photoState: getProfilePhoto(user, included).state,
           };
         });
     });
@@ -316,6 +323,15 @@ const hasFailedAgeCheck = target => {
 };
 
 /**
+ * Can the profile photo be approved as read: either there is none, or there is one the review
+ * page could show? A photo that could not be loaded, or a read without the relationship, cannot.
+ * @param {Object} target - from loadTarget
+ * @returns {boolean}
+ */
+const isProfilePhotoApprovable = target =>
+  target?.photoState === PROFILE_PHOTO_NONE || target?.photoState === PROFILE_PHOTO_SHOWN;
+
+/**
  * Decide what to do. Pure: no I/O.
  *
  * @param {Object} params
@@ -350,6 +366,12 @@ const planAction = ({ request, access, target, caseStoreReady = true }) => {
     // Before the idempotent retry too, so a re-sent approve never grants rights to them either.
     if (hasFailedAgeCheck(target)) {
       return fail(409, 'age-check-failed');
+    }
+    // PC-19 Fable 2: "Profile photo is appropriate" means nothing if the photo could not be
+    // loaded, or if the read could not say whether there is one. Only "no photo" and "a photo
+    // the page could show" can be approved; anything else (missing included) fails closed.
+    if (target.kind === KIND_CLIENT && !isProfilePhotoApprovable(target)) {
+      return fail(409, 'photo-unreadable');
     }
     // Finding 14: the whole checklist, ticked afresh, even for a re-sent approve on someone
     // already approved (which re-grants booking rights / re-runs going live).

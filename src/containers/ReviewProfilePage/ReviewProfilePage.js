@@ -15,6 +15,7 @@ import {
   formatUkDate,
   getReviewActionState,
   getCompaniesHouseSearchUrl,
+  getReviewPhoto,
   getUserFieldOptionLabel,
   isReviewBusyError,
   isReviewNoAccessError,
@@ -277,8 +278,7 @@ const ClientReview = ({ profile, config, onManageDisableScrolling, panelProps })
   const websiteHref = getWebsiteHref(business.website);
   const firstName = (person.name || '').split(/\s+/)[0] || '';
   // PC-19: shown uncropped, as "Profile photo is appropriate" is on the checklist.
-  const photoVariants = person.photo?.variants || {};
-  const photoUrl = (photoVariants['scaled-medium'] || photoVariants['square-small2x'])?.url;
+  const photo = getReviewPhoto(profile);
   const businessTypeId = isSoleTrader
     ? 'ReviewProfilePage.businessTypeSoleTrader'
     : business.businessType
@@ -392,15 +392,19 @@ const ClientReview = ({ profile, config, onManageDisableScrolling, panelProps })
             <dl className={css.factRows}>
               <Row labelId="ReviewProfilePage.contactName">{person.name || <NotGiven />}</Row>
               <Row labelId="ReviewProfilePage.profilePhoto">
-                {photoUrl ? (
+                {photo.url ? (
                   <img
                     className={css.profilePhoto}
-                    src={photoUrl}
+                    src={photo.url}
                     alt={intl.formatMessage(
                       { id: 'ReviewProfilePage.profilePhotoAlt' },
                       { name: person.name || '' }
                     )}
                   />
+                ) : photo.unreadable ? (
+                  <span className={css.photoError} role="alert">
+                    <FormattedMessage id="ReviewProfilePage.profilePhotoUnreadable" />
+                  </span>
                 ) : (
                   <span className={css.notGiven}>
                     <FormattedMessage id="ReviewProfilePage.noProfilePhoto" />

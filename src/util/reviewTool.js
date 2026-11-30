@@ -338,6 +338,21 @@ export const toMoney = price =>
     : null;
 
 /**
+ * PC-19: the profile photo on a review payload (the client's, or the model author's), as the
+ * page should show it. `unreadable` = the server says there is a photo but sent no viewable
+ * variant: the page says "do not approve" and Approve is disabled (the server refuses it too).
+ * @param {Object} profile - review payload
+ * @returns {{hasPhoto: boolean, url: string|null, unreadable: boolean}}
+ */
+export const getReviewPhoto = profile => {
+  const who = profile?.kind === REVIEW_KIND_CLIENT ? profile?.person : profile?.author;
+  const variants = who?.photo?.variants || {};
+  const url = (variants['scaled-medium'] || variants['square-small2x'])?.url || null;
+  const hasPhoto = who?.hasPhoto === true;
+  return { hasPhoto, url, unreadable: hasPhoto && !url };
+};
+
+/**
  * A minimal author entity for the profile sections (display name + bio only).
  * @param {Object} author - { displayName, bio }
  * @returns {Object}

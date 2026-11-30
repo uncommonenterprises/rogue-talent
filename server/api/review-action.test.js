@@ -84,6 +84,9 @@ const targetClient = (metadata = {}) => ({
           metadata,
         },
       },
+      // As the Integration API returns it with include profileImage and no photo (checked on
+      // ndstealth1-test, 30/11/2026).
+      relationships: { profileImage: { data: null } },
     },
     included: [],
   },
@@ -282,6 +285,14 @@ describe('POST /api/review/action: who gets in', () => {
   it('approve what you saw (PC-19): a profile photo swapped after the page loaded is refused, 409', async () => {
     asReviewer();
     const photo = uuid => ({ profileImage: { data: { id: { uuid }, type: 'image' } } });
+    const image = uuid => ({
+      id: { uuid },
+      type: 'image',
+      attributes: {
+        variants: { 'scaled-medium': { name: 'scaled-medium', url: `https://img/${uuid}.jpg` } },
+      },
+    });
+    target.data.included = [image('avatar-1'), image('avatar-2')];
     target.data.data.relationships = photo('avatar-1');
     const page = await call(reviewProfile, { params: { userId: CLIENT_ID } });
     // Both reads include the profile photo, so the same photo approves...

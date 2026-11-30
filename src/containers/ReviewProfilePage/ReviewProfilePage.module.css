@@ -936,3 +936,9 @@
     margin-left: auto;
   }
 }
+
+/* PC-19 Fable 2: a photo the server says exists but could not be loaded. */
+.photoError {
+  font-weight: var(--weight-semibold);
+  color: var(--status-error);
+}

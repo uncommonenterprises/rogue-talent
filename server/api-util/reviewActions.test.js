@@ -67,6 +67,9 @@ const userResource = (
       metadata,
     },
   },
+  // As the Integration API returns it with include profileImage and no photo (checked on
+  // ndstealth1-test, 30/11/2026).
+  relationships: { profileImage: { data: null } },
 });
 const modelUser = (metadata = {}, rights = 'permission/deny') =>
   userResource(MODEL, { publicData: { userType: 'model' }, metadata, rights });
@@ -104,12 +107,17 @@ const applyData = (target, patch) => {
 const makeSdk = ({
   user,
   listings = [],
+  included = [],
   failPermissions = false,
   failUpdate = false,
   delay = () => Promise.resolve(),
 } = {}) => {
   const calls = [];
-  const state = { user: user ? clone(user) : null, listings: clone(listings) };
+  const state = {
+    user: user ? clone(user) : null,
+    listings: clone(listings),
+    included: clone(included),
+  };
   return {
     calls,
     state,
@@ -118,7 +126,7 @@ const makeSdk = ({
         delay().then(() => {
           calls.push('users.show');
           return state.user
-            ? { data: { data: clone(state.user), included: [] } }
+            ? { data: { data: clone(state.user), included: clone(state.included) } }
             : Promise.reject({ status: 404 });
         })
       ),
@@ -214,6 +222,8 @@ const run = (sdk, access, body, overrides) =>
     body: withPrint(sdk, body),
     deps: makeDeps(sdk, overrides),
   });
+
+const approveClientBody = { userId: CLIENT, action: 'approve', checklist: CHECKLISTS.company };
 
 const callNames = sdk =>
   sdk.calls.map(c =>
@@ -335,11 +345,18 @@ const plan = (action, target, extra = {}, access = reviewer) =>
     access,
     target,
   });
-const modelTarget = metadata => ({ user: modelUser(metadata), kind: 'model', businessType: null });
-const clientTarget = (metadata, businessType) => ({
+const modelTarget = metadata => ({
+  user: modelUser(metadata),
+  kind: 'model',
+  businessType: null,
+  photoState: 'none',
+});
+// photoState: pass null for a target without one (not read at all).
+const clientTarget = (metadata, businessType, photoState = 'none') => ({
   user: clientUser(metadata, 'permission/deny', businessType),
   kind: 'client',
   businessType,
+  ...(photoState === null ? {} : { photoState }),
 });
 
 describe('planAction', () => {
@@ -404,6 +421,89 @@ describe('planAction', () => {
       already: false,
     });
     expect(getRequiredChecklist('client', 'limited_company')).toEqual(CHECKLISTS.company);
+  });
+
+  it('approve refuses a client photo that could not be read (PC-19 Fable 2), fail closed', () => {
+    const tick = { checklist: CHECKLISTS.company };
+    // No photo, or a photo the page could show: approvable.
+    expect(plan('approve', clientTarget({}, 'limited_company', 'none'), tick)).toMatchObject({
+      ok: true,
+    });
+    expect(plan('approve', clientTarget({}, 'limited_company', 'shown'), tick)).toMatchObject({
+      ok: true,
+    });
+    // Id present but the image or its variants missing; the relationship missing from the read;
+    // or no photo state at all: refused, re-sent approves included.
+    ['unreadable', 'not-read', null].forEach(photoState => {
+      expect(plan('approve', clientTarget({}, 'limited_company', photoState), tick)).toEqual({
+        ok: false,
+        status: 409,
+        body: { error: 'photo-unreadable', status: 409 },
+      });
+      expect(
+        plan('approve', clientTarget({ reviewDecision: 'approved' }, 'sole_trader', photoState), {
+          checklist: CHECKLISTS.soleTrader,
+        })
+      ).toMatchObject({ status: 409, body: { error: 'photo-unreadable' } });
+    });
+    // Decline and flag stay available.
+    expect(
+      plan('decline', clientTarget({}, 'limited_company', 'unreadable'), { reason: 'missing-info' })
+    ).toMatchObject({ ok: true });
+  });
+
+  it('approve re-reads the photo: id without a loadable image, or no relationship, writes nothing', async () => {
+    const withPhoto = clientUser();
+    withPhoto.relationships = {
+      profileImage: { data: { id: { uuid: 'avatar-1' }, type: 'image' } },
+    };
+    const noRelationship = clientUser();
+    delete noRelationship.relationships;
+    const scenarios = [
+      // The image is not in `included` at all.
+      makeSdk({ user: withPhoto, included: [] }),
+      // The image is there but without either variant the page shows.
+      makeSdk({
+        user: withPhoto,
+        included: [
+          {
+            id: { uuid: 'avatar-1' },
+            type: 'image',
+            attributes: { variants: { default: { name: 'default', url: 'https://img/d.jpg' } } },
+          },
+        ],
+      }),
+      // The read did not return the relationship.
+      makeSdk({ user: noRelationship }),
+    ];
+    for (const sdk of scenarios) {
+      // eslint-disable-next-line no-await-in-loop
+      const res = await run(sdk, reviewer, approveClientBody);
+      expect(res).toEqual({ status: 409, body: { error: 'photo-unreadable', status: 409 } });
+      expect(sdk.users.updateProfile).not.toHaveBeenCalled();
+      expect(sdk.users.updatePermissions).not.toHaveBeenCalled();
+      // The re-read asks for the same photo variants as the review page.
+      expect(sdk.users.show).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: expect.arrayContaining(['profileImage']),
+          'fields.image': ['variants.square-small2x', 'variants.scaled-medium'],
+        })
+      );
+    }
+    // With the image and a viewable variant, the same approve goes through.
+    const ok = makeSdk({
+      user: withPhoto,
+      included: [
+        {
+          id: { uuid: 'avatar-1' },
+          type: 'image',
+          attributes: {
+            variants: { 'scaled-medium': { name: 'scaled-medium', url: 'https://img/m.jpg' } },
+          },
+        },
+      ],
+    });
+    expect((await run(ok, reviewer, approveClientBody)).status).toBe(200);
   });
 
   it('approve needs the fingerprint the page was loaded with (finding 6)', () => {

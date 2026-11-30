@@ -15,7 +15,7 @@
  * Model payload: the listing as clients will see it (title, description, public listing fields
  * except internal stamps, price, images as variant URLs), the author's display name and bio, and
  * the review panel facts (decision, submitted date, Stripe identity + bank words, resubmission).
- * Client payload: name, profile photo (PC-19, variant URLs), company, company number, business
+ * Client payload: name, profile photo (PC-19: hasPhoto plus variant URLs), company, company number, business
  * type, industry, website, business address, identity + 18+ flags, current transaction rights,
  * sign-up and submission dates.
  *
@@ -68,6 +68,10 @@ const PROFILE_IMAGE_VARIANTS = ['square-small2x', 'scaled-medium'];
 // relationships (the profile photo id) on both reads.
 const REVIEW_USER_INCLUDE = ['effectivePermissionSet', 'stripeAccount', 'profileImage'];
 
+// Both reads also ask for the same photo variants, so the approve re-read can tell a photo the
+// reviewer could see from one that could not be loaded (without it only `default` comes back).
+const REVIEW_USER_IMAGE_FIELDS = PROFILE_IMAGE_VARIANTS.map(v => `variants.${v}`);
+
 // Listing publicData keys that are internal stamps, not profile content.
 const INTERNAL_LISTING_PUBLIC_DATA_KEYS = ['stripeAccountId'];
 
@@ -114,15 +118,71 @@ const pickImage = image => {
  */
 const getProfileImageId = user => user?.relationships?.profileImage?.data?.id?.uuid || null;
 
+// PC-19 Fable 2: "no photo" and "photo could not be read" are different answers.
+const PROFILE_PHOTO_NONE = 'none'; // the relationship came back empty: no photo uploaded
+const PROFILE_PHOTO_SHOWN = 'shown'; // id, image and a viewable variant all came back
+const PROFILE_PHOTO_UNREADABLE = 'unreadable'; // id came back, but not the image or its variants
+const PROFILE_PHOTO_NOT_READ = 'not-read'; // the relationship itself is missing from the read
+
+/**
+ * Did the read return the profileImage relationship at all? With REVIEW_USER_INCLUDE the
+ * Integration API returns `relationships.profileImage` as `{ data: null }` for someone with no
+ * photo (checked on ndstealth1-test, 30/11/2026), so a missing key means the read did not
+ * include it, not that there is no photo.
+ * @param {Object} user - Integration API user
+ * @returns {boolean}
+ */
+const hasProfileImageRelationship = user => {
+  const rel = user?.relationships?.profileImage;
+  return !!rel && typeof rel === 'object' && rel.data !== undefined;
+};
+
+/**
+ * Is there a variant the review page can show? (The same two it looks for.)
+ * @param {Object|null} picked - from pickImage
+ * @returns {boolean}
+ */
+const isViewableProfileImage = picked =>
+  !!picked && PROFILE_IMAGE_VARIANTS.some(name => !!picked.variants?.[name]?.url);
+
+/**
+ * PC-19: the user's profile photo, and whether it could be read.
+ * @param {Object} user - Integration API user, read with REVIEW_USER_INCLUDE
+ * @param {Map} [included] - from indexIncluded
+ * @returns {{state: string, id: string|null, image: Object|null}} state is one of
+ *   PROFILE_PHOTO_NONE, PROFILE_PHOTO_SHOWN, PROFILE_PHOTO_UNREADABLE, PROFILE_PHOTO_NOT_READ
+ */
+const getProfilePhoto = (user, included) => {
+  if (!hasProfileImageRelationship(user)) {
+    return { state: PROFILE_PHOTO_NOT_READ, id: null, image: null };
+  }
+  const id = getProfileImageId(user);
+  if (!id) {
+    return { state: PROFILE_PHOTO_NONE, id: null, image: null };
+  }
+  const picked = included ? pickImage(included.get(`image/${id}`)) : null;
+  return isViewableProfileImage(picked)
+    ? { state: PROFILE_PHOTO_SHOWN, id, image: picked }
+    : { state: PROFILE_PHOTO_UNREADABLE, id, image: null };
+};
+
 /**
  * PC-19: the user's profile photo as variant URLs, from the users.show `included`, or null.
  * @param {Object} user - Integration API user
  * @param {Map} included - from indexIncluded
  * @returns {Object|null}
  */
-const pickProfileImage = (user, included) => {
-  const id = getProfileImageId(user);
-  return id && included ? pickImage(included.get(`image/${id}`)) : null;
+const pickProfileImage = (user, included) => getProfilePhoto(user, included).image;
+
+/**
+ * The error loadReviewProfile rejects with when the profile photo relationship was not read
+ * (fail closed: the page would otherwise say "No photo uploaded" for a photo it never saw).
+ * @returns {Error}
+ */
+const profilePhotoNotReadError = () => {
+  const e = new Error('Review read is missing the profileImage relationship');
+  e.code = 'profile-photo-not-read';
+  return e;
 };
 
 /**
@@ -309,6 +369,7 @@ const buildClientReviewPayload = ({ user, permissionSet, included, now }) => {
   const metadata = profile.metadata || {};
   const { submittedAt, submittedAtSource } = getClientSubmittedAt(user);
   const name = getFullName(user);
+  const photo = getProfilePhoto(user, included);
   return {
     kind: 'client',
     userId: user?.id?.uuid,
@@ -318,7 +379,14 @@ const buildClientReviewPayload = ({ user, permissionSet, included, now }) => {
     submittedAtSource,
     overdue: submittedAt ? isOverdue(submittedAt, now) : false,
     resubmission: isResubmission({ user }),
-    person: { name, initials: getInitials(name), photo: pickProfileImage(user, included) },
+    // hasPhoto is sent on its own: true with photo null means the photo could not be loaded
+    // (the page says "do not approve" and the server refuses the approve).
+    person: {
+      name,
+      initials: getInitials(name),
+      hasPhoto: photo.state !== PROFILE_PHOTO_NONE,
+      photo: photo.image,
+    },
     business: {
       businessType: stringOrNull(protectedData.business_type),
       companyName: stringOrNull(publicData.company_name),
@@ -481,7 +549,7 @@ const loadReviewProfile = ({
     .show({
       id: userId,
       include: REVIEW_USER_INCLUDE,
-      'fields.image': PROFILE_IMAGE_VARIANTS.map(v => `variants.${v}`),
+      'fields.image': REVIEW_USER_IMAGE_FIELDS,
     })
     .catch(e => {
       if (isNotFound(e)) {
@@ -526,6 +594,11 @@ const loadReviewProfile = ({
           }
           const isClient = user.attributes?.profile?.publicData?.userType === 'client';
           if (isClient && hasSubmittedBusinessDetails(user)) {
+            // PC-19 Fable 2: without the relationship the page cannot say whether there is a
+            // photo, so it is not shown at all (the endpoint answers 500; the reviewer retries).
+            if (!hasProfileImageRelationship(user)) {
+              throw profilePhotoNotReadError();
+            }
             const permissionSetId = user.relationships?.effectivePermissionSet?.data?.id?.uuid;
             const permissionSet = permissionSetId
               ? userIncluded.get(`permissionSet/${permissionSetId}`)
@@ -551,7 +624,15 @@ module.exports = {
   IMAGE_VARIANTS,
   PROFILE_IMAGE_VARIANTS,
   REVIEW_USER_INCLUDE,
+  REVIEW_USER_IMAGE_FIELDS,
+  PROFILE_PHOTO_NONE,
+  PROFILE_PHOTO_SHOWN,
+  PROFILE_PHOTO_UNREADABLE,
+  PROFILE_PHOTO_NOT_READ,
   computeReviewFingerprint,
+  getProfileImageId,
+  getProfilePhoto,
+  hasProfileImageRelationship,
   pickProfileImage,
   NOT_WAITING,
   isValidUserId,

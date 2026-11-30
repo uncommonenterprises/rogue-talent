@@ -10,6 +10,7 @@ import {
   formatUkDateTime,
   getChecklistIds,
   getReviewActionState,
+  getReviewPhoto,
 } from '../../util/reviewTool';
 
 import {
@@ -234,13 +235,16 @@ const ChecklistForm = props => {
   // Finding 14: switching booking rights on again (a re-sent approve) needs the whole checklist
   // ticked afresh, so it is the same form with its own button and no Decline or confirm step.
   const isRightsRetry = mode === CHECKLIST_MODE_RIGHTS;
+  // PC-19 Fable 2: a photo that could not be loaded cannot be judged, so it cannot be approved
+  // (the server refuses it as well).
+  const photoUnreadable = getReviewPhoto(profile).unreadable;
   return (
     <FinalForm
       onSubmit={() => {}}
       initialValues={CHECKLIST_INITIAL_VALUES}
       render={({ values }) => {
         const ticked = (values.checklist || []).filter(v => ids.includes(v));
-        const ready = ticked.length === total;
+        const ready = ticked.length === total && !photoUnreadable;
         return (
           <form className={css.checklistForm} onSubmit={e => e.preventDefault()}>
             <div className={css.sec}>
@@ -272,6 +276,11 @@ const ChecklistForm = props => {
               </p>
             </div>
             <div className={css.actions}>
+              {photoUnreadable ? (
+                <Notice variant="error" role="alert">
+                  <FormattedMessage id="ReviewPanel.photoUnreadable" />
+                </Notice>
+              ) : null}
               <ReviewActionError error={actionError} />
               {isRightsRetry ? (
                 <SecondaryButton

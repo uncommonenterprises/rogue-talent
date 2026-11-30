@@ -73,6 +73,9 @@ const fullUser = (
       metadata: { identity_verification_session_id: SECRETS.session, ...metadata },
     },
   },
+  // As the Integration API returns it with include profileImage and no photo (checked on
+  // ndstealth1-test, 30/11/2026).
+  relationships: { profileImage: { data: null } },
 });
 
 const modelListing = (state = 'pendingApproval') => ({
@@ -168,7 +171,7 @@ describe('buildClientReviewPayload', () => {
       submittedAtSource: 'businessDetailsSubmittedAt',
       overdue: true,
       resubmission: false,
-      person: { name: 'Hannah Reeve', initials: 'HR', photo: null },
+      person: { name: 'Hannah Reeve', initials: 'HR', hasPhoto: false, photo: null },
       business: {
         businessType: 'limited_company',
         companyName: 'Northlight Studio Ltd',
@@ -432,6 +435,7 @@ describe('loadReviewProfile', () => {
     expect(payload.kind).toBe('client');
     expect(payload.transactionRights).toBe('allowed');
     // PC-19: the profile photo is shown, and it is part of the fingerprint.
+    expect(payload.person.hasPhoto).toBe(true);
     expect(payload.person.photo).toEqual({
       id: 'avatar-1',
       variants: {
@@ -445,6 +449,54 @@ describe('loadReviewProfile', () => {
     });
     expect(payload.fingerprint).toBe(computeReviewFingerprint({ kind: 'client', user: client }));
     expect(JSON.stringify(payload)).not.toMatch(FORBIDDEN);
+  });
+
+  const submittedClient = relationships => {
+    const client = fullUser(CLIENT_ID, {
+      publicData: { userType: 'client' },
+      privateData: { businessDetailsSubmittedAt: '2026-11-01T17:42:00Z' },
+    });
+    client.relationships = relationships;
+    return client;
+  };
+
+  it('PC-19 Fable 2: a client read without the profileImage relationship fails, not "no photo"', async () => {
+    for (const relationships of [undefined, {}, { profileImage: {} }]) {
+      const sdk = makeSdk({ userRes: { data: { data: submittedClient(relationships) } } });
+      // eslint-disable-next-line no-await-in-loop
+      await expect(
+        loadReviewProfile({ integrationSdk: sdk, userId: CLIENT_ID, now: () => NOW })
+      ).rejects.toMatchObject({ code: 'profile-photo-not-read' });
+    }
+  });
+
+  it('PC-19 Fable 2: a photo id without a loadable image is "has a photo", not "no photo"', async () => {
+    const photo = { profileImage: { data: { id: { uuid: 'avatar-1' }, type: 'image' } } };
+    const defaultOnly = {
+      id: { uuid: 'avatar-1' },
+      type: 'image',
+      attributes: { variants: { default: { name: 'default', url: 'https://img/d.jpg' } } },
+    };
+    for (const included of [[], [defaultOnly]]) {
+      const sdk = makeSdk({ userRes: { data: { data: submittedClient(photo), included } } });
+      // eslint-disable-next-line no-await-in-loop
+      const payload = await loadReviewProfile({
+        integrationSdk: sdk,
+        userId: CLIENT_ID,
+        now: () => NOW,
+      });
+      expect(payload.person).toMatchObject({ hasPhoto: true, photo: null });
+    }
+    // No photo at all.
+    const none = makeSdk({
+      userRes: { data: { data: submittedClient({ profileImage: { data: null } }) } },
+    });
+    const payload = await loadReviewProfile({
+      integrationSdk: none,
+      userId: CLIENT_ID,
+      now: () => NOW,
+    });
+    expect(payload.person).toMatchObject({ hasPhoto: false, photo: null });
   });
 
   it('a client who has not submitted, a staff account, or a banned account is not waiting', async () => {

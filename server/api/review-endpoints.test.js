@@ -97,6 +97,9 @@ const targetClient = () => ({
           metadata: {},
         },
       },
+      // As the Integration API returns it with include profileImage and no photo (checked on
+      // ndstealth1-test, 30/11/2026).
+      relationships: { profileImage: { data: null } },
     },
     included: [],
   },
