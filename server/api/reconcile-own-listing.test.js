@@ -89,7 +89,10 @@ const run = () =>
 beforeEach(() => {
   mockCurrentUserShow.mockReset();
   mockReconcile.mockReset().mockResolvedValue({ reconciled: false });
-  mockReadFlags.mockReset().mockResolvedValue(null);
+  // Fable finding 4: Verified needs a fresh Stripe read. Default: complete + adult.
+  mockReadFlags
+    .mockReset()
+    .mockResolvedValue({ charges_enabled: true, payouts_enabled: true, ageStatus: 'adult' });
   mockAlert.mockReset().mockResolvedValue(true);
   process.env[FLAG] = 'true';
 });
@@ -141,6 +144,11 @@ describe('reconcile-own-listing: RT-FB-03 18+ check (flag ON)', () => {
   const approved = { metadata: { reviewDecision: 'approved' } };
 
   it('an approved, Stripe-complete model shown UNDER 18 reconciles as not Verified', async () => {
+    mockReadFlags.mockResolvedValue({
+      charges_enabled: true,
+      payouts_enabled: true,
+      ageStatus: 'under-18',
+    });
     mockCurrentUserShow.mockResolvedValue(
       showResponse({
         ...approved,
@@ -152,6 +160,13 @@ describe('reconcile-own-listing: RT-FB-03 18+ check (flag ON)', () => {
     expect(mockAlert).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'under-18', userType: 'model' })
     );
+  });
+
+  it("Sharetribe's cached copy looks adult but the fresh Stripe read is unreadable: not Verified", async () => {
+    mockReadFlags.mockResolvedValue(null);
+    mockCurrentUserShow.mockResolvedValue(showResponse(approved));
+    await run();
+    expect(mockReconcile).toHaveBeenCalledWith(expect.objectContaining({ verified: false }));
   });
 
   it('no DOB in the account and Stripe unreadable: not Verified (fail closed)', async () => {

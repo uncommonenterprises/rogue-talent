@@ -27,6 +27,13 @@ jest.mock('./safeguardingAlert', () => ({
   ...jest.requireActual('./safeguardingAlert'),
   sendSafeguardingAlert: (...args) => mockAlert(...args),
 }));
+// Fable finding 4: the fresh Stripe read every publish depends on. Default: complete + adult.
+const mockReadFlags = jest.fn();
+jest.mock('./stripeConnectStatus', () => ({
+  ...jest.requireActual('./stripeConnectStatus'),
+  getStripeAccountFlags: (...args) => mockReadFlags(...args),
+}));
+const FRESH_ADULT = { charges_enabled: true, payouts_enabled: true, ageStatus: 'adult' };
 
 // RT-FB-03 Fable 1: a users.show response (include stripeAccount) for a user whose OWN connected
 // account is `accountId`, from a plain { data: { data: user } } response.
@@ -55,7 +62,7 @@ beforeAll(() => {
 
 const {
   computeModelVerified,
-  resolveModelAgeStatus,
+  assessModelForReconcile,
   recordModelAgeOutcome,
   decideTransition,
   reconcileModelListingVisibility,
@@ -93,6 +100,7 @@ beforeEach(() => {
   mockSdk.users.show.mockReset();
   mockSdk.users.updateProfile.mockReset().mockResolvedValue({});
   mockAlert.mockReset().mockResolvedValue(true);
+  mockReadFlags.mockReset().mockResolvedValue(FRESH_ADULT);
 });
 
 // ---- computeModelVerified ----------------------------------------------------
@@ -714,41 +722,78 @@ describe('RT-FB-03 model 18+ check (fails closed)', () => {
     });
   });
 
-  describe('resolveModelAgeStatus', () => {
-    it('uses the account it already holds when that settles the age (no Stripe call)', async () => {
-      const readFlags = jest.fn();
-      const status = await resolveModelAgeStatus({
-        stripeAccountData: kyc({ day: 1, month: 1, year: 1990 }),
+  // Fable finding 4: snapshots may only hide; publish and flag writes need a fresh Stripe read.
+  describe('assessModelForReconcile (fresh read before any publish or adult-flag write)', () => {
+    const freshAdult = { charges_enabled: true, payouts_enabled: true, ageStatus: 'adult' };
+    const sdkWith = () => ({ users: { updateProfile: jest.fn().mockResolvedValue({}) } });
+    const run = (snapshot, readFlags, metadata = {}) => {
+      const integrationSdk = sdkWith();
+      return assessModelForReconcile({
+        userId: 'u1',
+        user: modelUser({ reviewDecision: 'approved', ...metadata }),
+        stripeAccountData: snapshot,
         stripeAccountId: 'acct_1',
-        readStripe: true,
-        readFlags,
-        now,
+        reason: 'test',
+        deps: { readFlags, integrationSdk, alert: jest.fn().mockResolvedValue(true), now },
+      }).then(a => ({ a, integrationSdk }));
+    };
+
+    it('an adult snapshot alone never publishes: the fresh read decides', async () => {
+      const readFlags = jest.fn().mockResolvedValue(freshAdult);
+      const { a, integrationSdk } = await run(kyc({ day: 1, month: 1, year: 1990 }), readFlags);
+      expect(readFlags).toHaveBeenCalledWith('acct_1', { now });
+      expect(a).toMatchObject({ verified: true, fresh: true });
+      expect(integrationSdk.users.updateProfile).toHaveBeenCalledWith({
+        id: 'u1',
+        metadata: expect.objectContaining({ age_verified_18plus: true }),
       });
-      expect(status).toBe('adult');
-      expect(readFlags).not.toHaveBeenCalled();
     });
 
-    it('reads Stripe when the held account has no DOB, and fails closed on a Stripe error', async () => {
-      const ok = jest.fn().mockResolvedValue({ ageStatus: 'adult' });
-      const base = { stripeAccountData: { charges_enabled: true }, stripeAccountId: 'acct_1' };
-      expect(await resolveModelAgeStatus({ ...base, readStripe: true, readFlags: ok })).toBe(
-        'adult'
-      );
-      const rejecting = jest.fn().mockRejectedValue(new Error('boom'));
-      expect(await resolveModelAgeStatus({ ...base, readStripe: true, readFlags: rejecting })).toBe(
-        'stripe-error'
-      );
-      const unreadable = jest.fn().mockResolvedValue(null);
-      expect(
-        await resolveModelAgeStatus({ ...base, readStripe: true, readFlags: unreadable })
-      ).toBe('stripe-error');
+    it('stale adult snapshot, fresh read shows Stripe lapsed: hidden, no adult flag', async () => {
+      const readFlags = jest
+        .fn()
+        .mockResolvedValue({ charges_enabled: false, payouts_enabled: false, ageStatus: 'adult' });
+      const { a } = await run(kyc({ day: 1, month: 1, year: 1990 }), readFlags);
+      expect(a.verified).toBe(false);
     });
 
-    it('does not call Stripe unless allowed', async () => {
+    it('stale snapshot looks adult but Stripe now shows under 18: hidden and flagged', async () => {
+      const readFlags = jest.fn().mockResolvedValue({ ...freshAdult, ageStatus: 'under-18' });
+      const { a, integrationSdk } = await run(kyc({ day: 1, month: 1, year: 1990 }), readFlags);
+      expect(a.verified).toBe(false);
+      expect(integrationSdk.users.updateProfile.mock.calls[0][0].metadata.age_check_failed).toBe(
+        true
+      );
+    });
+
+    it('Stripe unreadable: not Verified and nothing recorded', async () => {
+      for (const readFlags of [
+        jest.fn().mockResolvedValue(null),
+        jest.fn().mockRejectedValue(new Error('down')),
+      ]) {
+        const { a, integrationSdk } = await run(kyc({ day: 1, month: 1, year: 1990 }), readFlags);
+        expect(a).toMatchObject({ verified: false, ageStatus: 'stripe-error' });
+        expect(integrationSdk.users.updateProfile).not.toHaveBeenCalled();
+      }
+    });
+
+    it('an incomplete snapshot only hides: no Stripe call, no write', async () => {
       const readFlags = jest.fn();
-      expect(
-        await resolveModelAgeStatus({ stripeAccountId: 'acct_1', readStripe: false, readFlags })
-      ).toBe('dob-unavailable');
+      const { a, integrationSdk } = await run(
+        { charges_enabled: false, payouts_enabled: false },
+        readFlags
+      );
+      expect(a.verified).toBe(false);
+      expect(readFlags).not.toHaveBeenCalled();
+      expect(integrationSdk.users.updateProfile).not.toHaveBeenCalled();
+    });
+
+    it('a held (flagged) model: no Stripe call, never Verified', async () => {
+      const readFlags = jest.fn();
+      const { a } = await run(kyc({ day: 1, month: 1, year: 1990 }), readFlags, {
+        age_check_failed: true,
+      });
+      expect(a.verified).toBe(false);
       expect(readFlags).not.toHaveBeenCalled();
     });
   });
@@ -922,10 +967,13 @@ describe('RT-FB-03 model 18+ check (fails closed)', () => {
         modelListing('published', { authorId: 'u1', publicData: { stripeAccountId: 'acct_1' } })
       );
       mockSdk.users.show.mockResolvedValue(withOwnAccount(approvedUser({})));
+      mockReadFlags.mockResolvedValue({ ...FRESH_ADULT, ageStatus: 'under-18' });
       const result = await reconcileFromConnectEvent({
         account: 'acct_1',
         data: { object: { metadata: {}, ...kyc({ day: 1, month: 1, year: 2015 }) } },
       });
+      // The fresh read used the user's own account id.
+      expect(mockReadFlags).toHaveBeenCalledWith('acct_1', expect.anything());
       expect(mockSdk.listings.close).toHaveBeenCalledWith({ id: 'listing-1' });
       expect(result).toMatchObject({ reconciled: true, action: 'close', verified: false });
       const { metadata } = mockSdk.users.updateProfile.mock.calls[0][0];
@@ -934,8 +982,26 @@ describe('RT-FB-03 model 18+ check (fails closed)', () => {
       expect(mockAlert).toHaveBeenCalledTimes(1);
     });
 
+    it('out of order: an old "complete + adult" event after a lapse does not re-open', async () => {
+      mockSdk.listings.query.mockResolvedValue(
+        modelListing('closed', { authorId: 'u1', publicData: { stripeAccountId: 'acct_1' } })
+      );
+      mockSdk.users.show.mockResolvedValue(
+        withOwnAccount(approvedUser({ age_verified_18plus: true }))
+      );
+      mockReadFlags.mockResolvedValue({ ...FRESH_ADULT, payouts_enabled: false });
+      const result = await reconcileFromConnectEvent({
+        account: 'acct_1',
+        data: {
+          object: { metadata: {}, charges_enabled: true, payouts_enabled: true, ...ADULT_KYC },
+        },
+      });
+      expect(mockSdk.listings.open).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ verified: false });
+    });
+
     it('an approved model whose event carries no DOB is not published when Stripe cannot be read', async () => {
-      delete process.env.STRIPE_SECRET_KEY; // the direct Stripe read is unavailable
+      mockReadFlags.mockResolvedValue(null); // the fresh Stripe read is unavailable
       mockSdk.listings.query.mockResolvedValue(
         modelListing('pendingApproval', {
           authorId: 'u1',

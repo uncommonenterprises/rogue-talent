@@ -59,9 +59,10 @@
  * company account), no/invalid DOB, KYC not verified, under 18, or Stripe unreadable => not
  * Verified => never published. A model already flagged `age_check_failed` (sticky) stays not
  * Verified even if a later read looks adult (held for the operator, as for clients).
- * Source of the account object: the signed Connect `account.updated` event, or Sharetribe's
- * denormalised `stripeAccountData` on the own-session path; when that does not settle the age,
- * the account is read directly from Stripe (stripeConnectStatus.getStripeAccountFlags).
+ * SNAPSHOTS MAY ONLY HIDE (Fable finding 4): the signed Connect `account.updated` event and
+ * Sharetribe's denormalised `stripeAccountData` can be stale or arrive out of order, so they
+ * only decide whether to read; any publish or derived-flag write follows a FRESH read of the
+ * user's own account (stripeConnectStatus.getStripeAccountFlags; assessModelForReconcile).
  *
  * DOB HANDLING (DPIA): the DOB is read in memory only and reduced to a status word. Only
  * derived booleans are stored on the user's metadata (recordModelAgeOutcome):
@@ -89,7 +90,6 @@ const {
   AGE_STATUS_ADULT,
   AGE_STATUS_UNDER_18,
   AGE_STATUS_UNDER_18_UNVERIFIED,
-  AGE_STATUS_DOB_UNAVAILABLE,
   AGE_STATUS_STRIPE_ERROR,
   isUnder18Status,
 } = require('./ageCheck');
@@ -211,7 +211,7 @@ const assessModelVerified = ({
  * @param {Object} [params.stripeAccountData] - the raw Stripe Account object
  *   (charges_enabled / payouts_enabled, and individual.dob / verification when ageStatus is
  *   not given)
- * @param {string} [params.ageStatus] - an age status already derived (resolveModelAgeStatus or
+ * @param {string} [params.ageStatus] - an age status already derived (readFreshStripeFlags or
  *   getStripeAccountFlags). When omitted it is derived from stripeAccountData. Anything other
  *   than 'adult' (including null) is not Verified.
  * @param {boolean} [params.ageCheckFailed] - the user's sticky under-18 flag
@@ -222,42 +222,26 @@ const assessModelVerified = ({
 const computeModelVerified = params => assessModelVerified(params).verified;
 
 /**
- * RT-FB-03: the model's age status, reading Stripe directly only when needed. Never throws.
- *
- *   1. If the account object we already hold (signed webhook event, or Sharetribe's
- *      denormalised stripeAccountData) settles it ('adult' or 'under-18'), use that.
- *   2. Otherwise, when `readStripe` is true and there is an account id, read the account from
- *      Stripe with the platform key. A failed or unconfigured read is 'stripe-error'.
- *   3. Otherwise the local result ('dob-unavailable' / 'kyc-unverified').
- * Callers pass readStripe only once the model's Stripe account is complete (and they are not
- * already flagged), so a model mid-onboarding never triggers a Stripe call on a page load.
+ * RT-FB-03 Fable finding 4: a FRESH read of the model's own Connect account from Stripe (platform
+ * key), reduced to { charges_enabled, payouts_enabled, ageStatus } by
+ * stripeConnectStatus.getStripeAccountFlags. Resolves null on any failure (not configured,
+ * network, 4xx/5xx), so the caller never publishes or records on a guess. Never throws.
  *
  * @param {Object} params
- * @param {Object} [params.stripeAccountData] - the raw Stripe Account object we already have
- * @param {string} [params.stripeAccountId] - acct_...
- * @param {boolean} [params.readStripe] - allow the direct Stripe read
+ * @param {string} [params.stripeAccountId] - the user's OWN acct_... (getOwnStripeAccountId)
  * @param {Function} [params.readFlags] - inject stripeConnectStatus.getStripeAccountFlags (tests)
  * @param {Date} [params.now]
- * @returns {Promise<string>} an age status word
+ * @returns {Promise<{charges_enabled: boolean, payouts_enabled: boolean, ageStatus: string}|null>}
  */
-const resolveModelAgeStatus = ({
-  stripeAccountData,
-  stripeAccountId,
-  readStripe = false,
-  readFlags = getStripeAccountFlags,
-  now,
-} = {}) => {
-  const local = getConnectAccountAgeStatus(stripeAccountData, { now });
-  if (local === AGE_STATUS_ADULT || isUnder18Status(local)) {
-    return Promise.resolve(local);
-  }
-  if (!readStripe || !stripeAccountId) {
-    return Promise.resolve(local);
-  }
-  return Promise.resolve()
-    .then(() => readFlags(stripeAccountId, { now }))
-    .then(flags => flags?.ageStatus || AGE_STATUS_STRIPE_ERROR, () => AGE_STATUS_STRIPE_ERROR);
-};
+const readFreshStripeFlags = ({ stripeAccountId, readFlags = getStripeAccountFlags, now } = {}) =>
+  !stripeAccountId
+    ? Promise.resolve(null)
+    : Promise.resolve()
+        .then(() => readFlags(stripeAccountId, { now }))
+        .then(
+          flags => (flags && typeof flags === 'object' && flags.ageStatus ? flags : null),
+          () => null
+        );
 
 /**
  * RT-FB-03: log loudly when a model is held back by the 18+ check. "Age unconfirmed" is logged
@@ -417,18 +401,26 @@ const recordModelAgeOutcome = ({
 };
 
 /**
- * RT-FB-03: the one-stop model assessment used by every reconcile trigger. Resolves the age
- * status (reading Stripe only when it is the last open question), records the derived outcome,
- * logs a block, and returns the assessment. Never throws.
+ * RT-FB-03: the one-stop model assessment used by every reconcile trigger. Never throws.
+ *
+ * SNAPSHOTS MAY ONLY HIDE (Fable finding 4). The account object the caller holds (a webhook
+ * event, possibly stale or out of order, or Sharetribe's cached stripeAccountData) is used only
+ * to decide whether a fresh read is worth making. Every publish and every derived-flag write is
+ * based on a FRESH read of the user's OWN account from Stripe (readFreshStripeFlags):
+ *   - snapshot shows Stripe incomplete (and not under 18), the user is held, or there is no own
+ *     account id → not Verified (hide), no Stripe call, nothing recorded;
+ *   - otherwise read Stripe now. Unreadable → not Verified, nothing recorded. Readable → record
+ *     the outcome (adult flag / under-18 flags + alerts) and decide Verified from the fresh
+ *     charges/payouts flags and age status.
  *
  * @param {Object} params
  * @param {string} params.userId
  * @param {Object} params.user - the user entity (state, metadata)
- * @param {Object} [params.stripeAccountData] - the raw Stripe Account object we hold
- * @param {string} [params.stripeAccountId]
+ * @param {Object} [params.stripeAccountData] - the raw Stripe Account object we hold (snapshot)
+ * @param {string} [params.stripeAccountId] - the user's OWN account id (never a listing stamp)
  * @param {string} params.reason - log tag
  * @param {Object} [params.deps] - { readFlags, integrationSdk, alert, now } (tests)
- * @returns {Promise<Object>} the assessModelVerified result
+ * @returns {Promise<Object>} an assessModelVerified result (+ fresh: boolean)
  */
 const assessModelForReconcile = ({
   userId,
@@ -442,30 +434,44 @@ const assessModelForReconcile = ({
   const base = {
     userState: user?.attributes?.state,
     reviewDecision: getReviewDecision(user),
-    stripeAccountData,
     ageCheckFailed: hasFailedAgeCheck(user),
     now,
   };
-  const pre = assessModelVerified({ ...base, ageStatus: AGE_STATUS_DOB_UNAVAILABLE });
-  return resolveModelAgeStatus({
-    stripeAccountData,
-    stripeAccountId,
-    // Read Stripe once their Stripe account is complete (before review too, so the 18+ flag
-    // is banked and an under-18 model is flagged before anyone reviews them).
-    readStripe: pre.stripeComplete && !pre.held,
-    ...(readFlags ? { readFlags } : {}),
-    now,
-  })
-    .then(ageStatus =>
-      recordModelAgeOutcome({ userId, user, ageStatus, integrationSdk, alert, now }).then(
-        () => ageStatus
-      )
-    )
-    .then(ageStatus => {
-      const assessment = assessModelVerified({ ...base, ageStatus });
-      logModelAgeBlock(assessment, { userId, reason });
-      return assessment;
-    });
+  const snapshot = assessModelVerified({ ...base, stripeAccountData });
+  const worthReading =
+    !!stripeAccountId &&
+    !snapshot.held &&
+    (snapshot.stripeComplete || isUnder18Status(snapshot.ageStatus));
+
+  const finish = assessment => {
+    logModelAgeBlock(assessment, { userId, reason });
+    return assessment;
+  };
+
+  if (!worthReading) {
+    // The snapshot can only hide.
+    return Promise.resolve(finish({ ...snapshot, verified: false, fresh: false }));
+  }
+  return readFreshStripeFlags({ stripeAccountId, ...(readFlags ? { readFlags } : {}), now }).then(
+    flags => {
+      if (!flags) {
+        return finish({
+          ...snapshot,
+          ageStatus: AGE_STATUS_STRIPE_ERROR,
+          verified: false,
+          fresh: false,
+        });
+      }
+      const { ageStatus } = flags;
+      return recordModelAgeOutcome({ userId, user, ageStatus, integrationSdk, alert, now }).then(
+        () =>
+          finish({
+            ...assessModelVerified({ ...base, stripeAccountData: flags, ageStatus }),
+            fresh: true,
+          })
+      );
+    }
+  );
 };
 
 // The listing publicData key that stores the connected Stripe account id. This is the
@@ -874,7 +880,7 @@ module.exports = {
   computeModelVerified,
   assessModelVerified,
   assessModelForReconcile,
-  resolveModelAgeStatus,
+  readFreshStripeFlags,
   recordModelAgeOutcome,
   logModelAgeBlock,
   hasFailedAgeCheck,

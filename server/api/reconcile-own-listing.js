@@ -79,8 +79,10 @@ module.exports = (req, res) => {
       // Gate A reads the operator's review decision from the user's own metadata (the
       // Marketplace API returns profile.metadata on currentUser; only the operator can write
       // it). RT-FB-03: the 18+ check on the Stripe-verified DOB is part of Verified and fails
-      // closed; when Sharetribe's copy of the account does not settle the age, it is read
-      // directly from Stripe (only once Gate A and Stripe are otherwise complete).
+      // closed. Sharetribe's cached stripeAccountData is a snapshot and may only HIDE: once it
+      // shows Stripe complete (or under 18), the model's own account (stripeAccountId, from
+      // their own session) is read fresh from Stripe, and that read decides publishing and
+      // the stored age flags (Fable finding 4).
       return modelVisibility
         .assessModelForReconcile({
           userId,
