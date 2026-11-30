@@ -53,7 +53,7 @@ const TRUST = [
   {
     title: 'Two-way reviews',
     text:
-      'Models and businesses review each other after every job. The best talent and the best clients rise to the top.',
+      'Models and businesses review each other after every job, so every profile builds a track record over time.',
   },
 ];
 
@@ -123,10 +123,7 @@ export const GeneralLandingPage = () => {
             <div className={css.statGrid}>
               {STATS.map(s => (
                 <div key={s.label} className={css.statCell}>
-                  <div className={css.statNumber}>
-                    {s.stat}
-                    {s.plus ? <span className={css.statPlus}>+</span> : null}
-                  </div>
+                  <div className={css.statNumber}>{s.stat}</div>
                   <div className={css.statLabel}>{s.label}</div>
                 </div>
               ))}

@@ -188,9 +188,6 @@
   letter-spacing: -0.03em;
   color: var(--white);
 }
-.statPlus {
-  color: var(--accent-400);
-}
 .statLabel {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -279,62 +276,6 @@
   font-size: 13px;
   color: var(--accent-600);
   text-decoration: none;
-}
-.talentCard {
-  background: var(--white);
-  border: var(--border-hair) solid var(--border-hairline);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-.talentPhoto {
-  position: relative;
-  aspect-ratio: 4 / 5;
-  /* Standard "no photo yet" placeholder stripe — matches the DS rt-talent spec
-     (design-system/components.css). Keep in sync with .featureMedia below. */
-  background: repeating-linear-gradient(135deg, #ecedef 0 12px, #f4f5f6 12px 24px);
-}
-.verified {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  font-family: var(--font-sans);
-  font-weight: var(--weight-bold);
-  font-size: 9px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  background: var(--accent-50);
-  color: var(--accent-700);
-  padding: 3px 7px;
-  border-radius: var(--radius-sm);
-}
-.talentBody {
-  padding: 14px;
-}
-.talentName {
-  font-family: var(--font-display);
-  font-weight: var(--weight-extrabold);
-  font-size: 18px;
-  letter-spacing: -0.01em;
-  color: var(--text-primary);
-}
-.talentMeta {
-  font-family: var(--font-sans);
-  font-size: 13px;
-  color: var(--text-muted);
-  margin-top: 3px;
-}
-.talentPrice {
-  font-family: var(--font-display);
-  font-weight: var(--weight-extrabold);
-  font-size: 16px;
-  margin-top: 10px;
-  color: var(--text-primary);
-}
-.talentPrice small {
-  font-family: var(--font-sans);
-  font-weight: var(--weight-regular);
-  font-size: 11px;
-  color: var(--text-muted);
 }
 
 /* ---------- 5. FEATURES ---------- */
@@ -539,92 +480,10 @@
   padding: 6px 12px;
   border-radius: var(--radius-pill);
 }
-.tagAccent {
-  background: var(--accent-50);
-  color: var(--accent-700);
-}
 
 /* portrait feature media */
 .featureMediaPortrait {
   aspect-ratio: 4 / 5;
-}
-
-/* ---------- testimonial (dark) ---------- */
-.testimonial {
-  padding: 96px 24px;
-  background: var(--ink-950);
-}
-.quote {
-  font-family: var(--font-display);
-  font-weight: var(--weight-extrabold);
-  font-size: clamp(26px, 2.6vw, 36px);
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  color: var(--white);
-  max-width: 780px;
-}
-.attribution {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--accent-400);
-  margin-top: 24px;
-}
-
-/* ---------- available badge (clients carousel) ---------- */
-.availableBadge {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-family: var(--font-sans);
-  font-weight: var(--weight-bold);
-  font-size: 9px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--status-success);
-  padding: 3px 7px;
-  border-radius: var(--radius-sm);
-}
-.availableDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--status-success);
-}
-
-/* ---------- trust bar (clients logos) ---------- */
-.trustBar {
-  padding: 44px 24px;
-  background: var(--surface-subtle);
-  border-bottom: var(--border-hair) solid var(--border-hairline);
-  text-align: center;
-}
-.trustBarText {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  margin-bottom: 22px;
-}
-.logoRow {
-  display: flex;
-  justify-content: center;
-  gap: 40px;
-  align-items: center;
-  flex-wrap: wrap;
-  opacity: 0.5;
-}
-.logo {
-  width: 104px;
-  height: 26px;
-  background: var(--ink-300);
-  border-radius: var(--radius-sm);
 }
 
 /* ---------- responsive ---------- */

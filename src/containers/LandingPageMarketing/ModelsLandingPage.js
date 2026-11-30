@@ -17,7 +17,11 @@ const VALUE = [
     text: 'No commission. You keep 100% of your day rate - the business pays the platform fee.',
   },
   { glyph: 'You', title: 'Set your own rates', text: 'You decide your day rate and which work you take on.' },
-  { glyph: '↗', title: 'Get discovered', text: 'Reviewed brands search Rogue for talent like you every day.' },
+  {
+    glyph: '↗',
+    title: 'Get discovered',
+    text: 'Reviewed businesses can find you by city, category and availability.',
+  },
   {
     glyph: '✓',
     title: 'Reviewed businesses only',
@@ -74,7 +78,7 @@ export const ModelsLandingPage = () => {
             <div className={css.eyebrowLight}>For models</div>
             <h1 className={css.heroTitle}>Your face. Your rates. No middleman.</h1>
             <p className={css.heroIngress}>
-              Build a profile, get discovered by real brands, and keep everything you earn.
+              Build a profile, get discovered by reviewed businesses, and keep everything you earn.
             </p>
             <div className={css.heroButtons}>
               <NamedLink name="SignupPage" className={css.btnPrimary}>
@@ -115,7 +119,6 @@ export const ModelsLandingPage = () => {
                 </p>
                 <div className={css.tags}>
                   <span className={css.tag}>Editorial</span>
-                  <span className={`${css.tag} ${css.tagAccent}`}>Top booked</span>
                   <span className={css.tag}>Runway</span>
                 </div>
               </div>
@@ -156,16 +159,6 @@ export const ModelsLandingPage = () => {
                 </div>
               ))}
             </div>
-          </div>
-        </section>
-
-        {/* TESTIMONIAL */}
-        <section className={css.testimonial}>
-          <div className={css.inner}>
-            <div className={css.quote}>
-              “I left my agency and doubled my take-home. Same shoots, none of the cut.”
-            </div>
-            <div className={css.attribution}>Mara Voss · Editorial model, London</div>
           </div>
         </section>
 

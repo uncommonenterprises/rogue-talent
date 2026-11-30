@@ -16,13 +16,6 @@ const CAST = [
   { n: '03', title: 'Shoot', text: 'Contracts, releases and payment handled in-platform.' },
 ];
 
-const TALENT = [
-  { name: 'Mara Voss', meta: 'London · £1,200/day', available: true },
-  { name: 'Aïcha Ndiaye', meta: 'Paris · €1,600/day' },
-  { name: 'Lena Kaur', meta: 'Berlin · €1,100/day' },
-  { name: 'Theo Adeyemi', meta: 'NYC · $1,400/day', available: true },
-];
-
 const PROTECT = [
   {
     title: 'Escrow payments',
@@ -37,7 +30,7 @@ const PROTECT = [
   {
     title: 'Reviewed talent',
     text:
-      'See real ratings on professionalism, punctuality and quality from other businesses before you book. No more casting blind.',
+      'Every model profile is reviewed by our team before it goes live. After each booking, businesses and models review each other.',
   },
 ];
 
@@ -80,22 +73,10 @@ export const ClientsLandingPage = () => {
           </div>
         </section>
 
-        {/* TRUST BAR */}
-        <section className={css.trustBar}>
-          <div className={css.inner}>
-            <div className={css.trustBarText}>Trusted by studios, brands &amp; photographers</div>
-            <div className={css.logoRow}>
-              {[0, 1, 2, 3, 4].map(i => (
-                <div key={i} className={css.logo} />
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* CAST IN HOURS */}
+        {/* HOW CASTING WORKS */}
         <section className={css.section}>
           <div className={css.inner}>
-            <h2 className={css.sectionTitle}>Cast in hours, not weeks</h2>
+            <h2 className={css.sectionTitle}>Cast direct, in three steps</h2>
             <p className={css.sectionIngress}>
               Skip the agency back-and-forth. Find, book and pay talent yourself.
             </p>
@@ -105,35 +86,6 @@ export const ClientsLandingPage = () => {
                   <div className={css.stepNum}>{s.n}</div>
                   <div className={css.stepTitle}>{s.title}</div>
                   <div className={css.stepText}>{s.text}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* AVAILABLE THIS WEEK */}
-        <section className={css.featured}>
-          <div className={css.inner}>
-            <div className={css.featuredHead}>
-              <h2 className={css.sectionTitleTight}>Available this week</h2>
-              <NamedLink name="SearchPage" className={css.viewAll}>
-                View all →
-              </NamedLink>
-            </div>
-            <div className={css.grid4}>
-              {TALENT.map(t => (
-                <div key={t.name} className={css.talentCard}>
-                  <div className={css.talentPhoto}>
-                    {t.available ? (
-                      <span className={css.availableBadge}>
-                        <span className={css.availableDot} /> Available
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className={css.talentBody}>
-                    <div className={css.talentName}>{t.name}</div>
-                    <div className={css.talentMeta}>{t.meta}</div>
-                  </div>
                 </div>
               ))}
             </div>
