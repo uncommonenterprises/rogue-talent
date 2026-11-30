@@ -942,3 +942,13 @@
   font-weight: var(--weight-semibold);
   color: var(--status-error);
 }
+
+/* PC-19 Fable 4: a client's bio, as typed (line breaks kept, long words wrap), left-aligned as
+   running text even where the other values sit on the right. */
+.bioText {
+  display: block;
+  font-weight: var(--weight-regular);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+}

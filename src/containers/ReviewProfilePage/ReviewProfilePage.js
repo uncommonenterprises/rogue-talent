@@ -391,6 +391,13 @@ const ClientReview = ({ profile, config, onManageDisableScrolling, panelProps })
             </h2>
             <dl className={css.factRows}>
               <Row labelId="ReviewProfilePage.contactName">{person.name || <NotGiven />}</Row>
+              <Row
+                labelId="ReviewProfilePage.clientBio"
+                hint={<FormattedMessage id="ReviewProfilePage.clientBioHint" />}
+              >
+                {/* PC-19 Fable 4: plain text, never links, exactly as typed. */}
+                {person.bio ? <span className={css.bioText}>{person.bio}</span> : <NotGiven />}
+              </Row>
               <Row labelId="ReviewProfilePage.profilePhoto">
                 {photo.url ? (
                   <img

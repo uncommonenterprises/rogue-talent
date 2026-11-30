@@ -15,7 +15,7 @@
  * Model payload: the listing as clients will see it (title, description, public listing fields
  * except internal stamps, price, images as variant URLs), the author's display name and bio, and
  * the review panel facts (decision, submitted date, Stripe identity + bank words, resubmission).
- * Client payload: name, profile photo (PC-19: hasPhoto plus variant URLs), company, company number, business
+ * Client payload: name, bio, profile photo (PC-19: hasPhoto plus variant URLs), company, company number, business
  * type, industry, website, business address, identity + 18+ flags, current transaction rights,
  * sign-up and submission dates.
  *
@@ -208,7 +208,10 @@ const pickPrice = price =>
 // ================ "Approve what you saw" fingerprint (finding 6, spike 5.3 rule 2) ================ //
 
 // v2 (PC-19): client content includes the profile photo id.
-const FINGERPRINT_VERSION = 'v2';
+// v3 (PC-19 Fable 4 and 5): client content includes the bio; model content includes the profile
+// photo (avatar) id. The version is part of the compared string, so a page loaded before a
+// deploy that changes the content is refused (409 profile-changed) and just needs a reload.
+const FINGERPRINT_VERSION = 'v3';
 
 // JSON with object keys sorted at every level, so the same content always gives the same text.
 const stableStringify = value => {
@@ -228,8 +231,8 @@ const stableStringify = value => {
 /**
  * A fingerprint of the content a reviewer judges: for a model the profile as clients see it
  * (title, description, price, public listing fields, the photos in order, display name, bio);
- * for a client the person and business details and the profile photo (PC-19; the user must be
- * read with REVIEW_USER_INCLUDE so the relationship is there). Computed on the server when the
+ * for a client the person and business details, the bio and the profile photo (PC-19; the user
+ * must be read with REVIEW_USER_INCLUDE so the relationship is there). Computed on the server when the
  * review page is loaded, and again immediately before an approve is written: if they differ, the
  * profile changed after the reviewer opened it and the approve is refused (409 profile-changed).
  * Status words (Stripe, identity, dates) are deliberately left out: they are not what the
@@ -278,6 +281,9 @@ const computeReviewFingerprint = ({ kind, user, listing }) => {
       address: privateData.business_address || null,
       declared18Plus: protectedData.ageConfirmed18Plus === true,
       profileImageId: getProfileImageId(user),
+      // PC-19 Fable 4: clients can write a bio (Profile settings), and models can read it on the
+      // client's profile page, so the reviewer sees it and the approve is tied to it.
+      bio: profile.bio || null,
     };
   }
   const text = stableStringify({ kind, userId: user?.id?.uuid || null, content });
@@ -386,6 +392,8 @@ const buildClientReviewPayload = ({ user, permissionSet, included, now }) => {
       initials: getInitials(name),
       hasPhoto: photo.state !== PROFILE_PHOTO_NONE,
       photo: photo.image,
+      // Fable 4: shown to models on the client's profile page (/u/:id), so it is reviewed.
+      bio: stringOrNull(profile.bio),
     },
     business: {
       businessType: stringOrNull(protectedData.business_type),

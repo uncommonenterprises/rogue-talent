@@ -165,13 +165,19 @@ describe('buildClientReviewPayload', () => {
     expect(payload).toEqual({
       kind: 'client',
       userId: CLIENT_ID,
-      fingerprint: expect.stringMatching(/^v2\.[A-Za-z0-9_-]{43}$/),
+      fingerprint: expect.stringMatching(/^v3\.[A-Za-z0-9_-]{43}$/),
       status: { decision: null, waiting: true },
       submittedAt: '2026-11-01T17:42:00.000Z',
       submittedAtSource: 'businessDetailsSubmittedAt',
       overdue: true,
       resubmission: false,
-      person: { name: 'Hannah Reeve', initials: 'HR', hasPhoto: false, photo: null },
+      person: {
+        name: 'Hannah Reeve',
+        initials: 'HR',
+        hasPhoto: false,
+        photo: null,
+        bio: 'Bio text',
+      },
       business: {
         businessType: 'limited_company',
         companyName: 'Northlight Studio Ltd',
@@ -220,7 +226,7 @@ describe('computeReviewFingerprint (finding 6, approve what you saw)', () => {
       publicData: { hair: 'brown', height_cm: 175, listingType: 'model-profile' },
     });
     expect(print(user(), reordered)).toBe(a);
-    expect(a).toMatch(/^v2\.[A-Za-z0-9_-]{43}$/);
+    expect(a).toMatch(/^v3\.[A-Za-z0-9_-]{43}$/);
   });
 
   it('changes when anything the reviewer judges changes', () => {
@@ -275,6 +281,18 @@ describe('computeReviewFingerprint (finding 6, approve what you saw)', () => {
     expect(
       computeReviewFingerprint({ kind: 'client', user: client({ company_name: 'Other Ltd' }) })
     ).not.toBe(base);
+  });
+
+  it('client: changes when the bio is added or edited (PC-19 Fable 4)', () => {
+    const client = bio => ({
+      id: { uuid: CLIENT_ID },
+      attributes: { profile: { firstName: 'Hannah', bio, publicData: { userType: 'client' } } },
+      relationships: { profileImage: { data: null } },
+    });
+    const print = bio => computeReviewFingerprint({ kind: 'client', user: client(bio) });
+    expect(print('We shoot lookbooks')).toBe(print('We shoot lookbooks'));
+    expect(print('We shoot lookbooks')).not.toBe(print(undefined));
+    expect(print('We shoot lookbooks')).not.toBe(print('Call me on 07700 900123'));
   });
 
   it('client: changes when the profile photo is added or replaced (PC-19)', () => {

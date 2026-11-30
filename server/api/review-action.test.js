@@ -262,7 +262,7 @@ describe('POST /api/review/action: who gets in', () => {
   it('approve what you saw (finding 6): a profile edited after the page loaded is refused, 409', async () => {
     asReviewer();
     const page = await call(reviewProfile, { params: { userId: CLIENT_ID } });
-    expect(page.body.fingerprint).toMatch(/^v2\./);
+    expect(page.body.fingerprint).toMatch(/^v3\./);
     // The client edits their company name after the reviewer opened the page.
     target.data.data.attributes.profile.publicData.company_name = 'Different Ltd';
     const stale = await call(reviewAction, {

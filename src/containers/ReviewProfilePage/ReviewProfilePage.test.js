@@ -169,6 +169,21 @@ describe('ReviewProfilePage', () => {
     expect(screen.getByRole('button', { name: 'Approve client' })).toBeDisabled();
   });
 
+  it('PC-19 Fable 4: the client bio is shown as plain text, or "Not given"', () => {
+    const profile = clientProfile();
+    profile.person = { ...profile.person, bio: 'We shoot lookbooks.\nSee www.example.com' };
+    const { unmount } = renderPage({ profile });
+    expect(screen.getByText(/We shoot lookbooks\./)).toBeInTheDocument();
+    expect(
+      screen.getByText("Models can see this on the client's profile page.")
+    ).toBeInTheDocument();
+    // Never turned into a link.
+    expect(screen.queryByRole('link', { name: /example\.com/ })).toBeNull();
+    unmount();
+    renderPage({ profile: clientProfile() });
+    expect(screen.getByText('Bio')).toBeInTheDocument();
+  });
+
   it('under-18 ID result is shown as a warning', () => {
     const profile = clientProfile();
     profile.identity.ageCheckFailed = true;

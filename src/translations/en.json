@@ -1959,6 +1959,8 @@
   "ReviewProfilePage.businessDetailsSubmitted": "Business details submitted",
   "ReviewProfilePage.businessTypeLimited": "Limited company",
   "ReviewProfilePage.businessTypeSoleTrader": "Sole trader",
+  "ReviewProfilePage.clientBio": "Bio",
+  "ReviewProfilePage.clientBioHint": "Models can see this on the client's profile page.",
   "ReviewProfilePage.clientEyebrow": "Client",
   "ReviewProfilePage.companiesHouse": "Companies House",
   "ReviewProfilePage.companiesHouseHint": "Companies House opens in a new tab with the number already searched. Check that the company is active, the name matches, and the number is the one above.",
