@@ -17,6 +17,9 @@
  *      whose sealed case record has no alertSentAt, the alert is sent again (marked as delayed,
  *      with the bookings in progress) and alertSentAt is recorded. A record the server cannot
  *      open is counted (alertsUnreadable) and logged, never guessed at.
+ *   4. (RT-FB-03 Fable finding 6) No under-18 flag (age_check_failed, Stripe-verified) whose
+ *      safety@ alert was never recorded (no age_alert_sent_at): the alert is re-sent, marked as
+ *      delayed, and age_alert_sent_at is recorded.
  *
  * Each candidate is RE-READ inside the same per-user lock the review actions use (userLock.js),
  * immediately before anything is changed, so the sweep never undoes an approval that landed
@@ -37,7 +40,7 @@ const { getIntegrationSdk, scanPages, scanModelListings, indexIncluded } = requi
 const { reconcileModelListingVisibility } = require('./modelVisibility');
 const { withUserLock } = require('./userLock');
 const { readCase, buildAlertSentUpdate, CASE_STATUS_OPEN } = require('./reviewCaseStore');
-const { sendSafeguardingAlert, ALERT_REVIEW_FLAG } = require('./safeguardingAlert');
+const { sendSafeguardingAlert, ALERT_REVIEW_FLAG, ALERT_UNDER_18 } = require('./safeguardingAlert');
 const { listOpenTransactions } = require('./openTransactions');
 const log = require('../log');
 
@@ -77,6 +80,17 @@ const authorFailsGateA = author => !isUserGateAPassed(author, { flowEnabled: tru
 const authorFailsAgeCheck = author => {
   const metadata = author?.attributes?.profile?.metadata || {};
   return metadata.age_verified_18plus !== true || metadata.age_check_failed === true;
+};
+
+/**
+ * RT-FB-03 Fable finding 6: is this person flagged under 18 (sticky, Stripe-verified) but the
+ * safety@ alert was never recorded as sent? Pure.
+ * @param {Object} user
+ * @returns {boolean}
+ */
+const needsAgeAlert = user => {
+  const metadata = user?.attributes?.profile?.metadata || {};
+  return metadata.age_check_failed === true && !metadata.age_alert_sent_at;
 };
 
 /**
@@ -136,8 +150,17 @@ const runInvariantSweep = ({
     alertsResent: 0,
     alertsResendFailed: 0,
     alertsUnreadable: 0,
+    ageAlertsMissing: 0,
+    ageAlertsResent: 0,
+    ageAlertsResendFailed: 0,
   };
   const heldSeen = new Map(); // id -> user, for step 3
+  const ageAlertSeen = new Set(); // ids flagged under 18 with no alert recorded, for step 4
+  const noteAgeAlert = user => {
+    if (needsAgeAlert(user)) {
+      ageAlertSeen.add(getId(user));
+    }
+  };
   if (!flowEnabled || !integrationSdk) {
     summary.reason = !flowEnabled ? 'account-status-flow-disabled' : 'not-configured';
     return Promise.resolve(summary);
@@ -205,6 +228,7 @@ const runInvariantSweep = ({
         if (isReviewHeld(user)) {
           heldSeen.set(getId(user), user);
         }
+        noteAgeAlert(user);
         return clientHasRightsWithoutApproval(user);
       });
       return candidates.reduce(
@@ -292,6 +316,9 @@ const runInvariantSweep = ({
           if (r?.type === 'user' && isReviewHeld(r)) {
             heldSeen.set(getId(r), r);
           }
+          if (r?.type === 'user') {
+            noteAgeAlert(r);
+          }
         });
       })
       .catch(err => {
@@ -304,6 +331,43 @@ const runInvariantSweep = ({
           Promise.resolve()
         )
       );
+
+  // 4. (RT-FB-03 Fable finding 6) Under-18 flags whose safety@ alert was never recorded as sent:
+  // re-read in the lock, re-send (marked delayed), then stamp age_alert_sent_at. Clients come
+  // from step 2's scan, models from step 3's.
+  const resendAgeAlert = userId =>
+    lock(userId, () =>
+      showUser(integrationSdk, userId).then(fresh => {
+        if (!fresh || !needsAgeAlert(fresh)) {
+          return null;
+        }
+        summary.ageAlertsMissing += 1;
+        return sendAlert({
+          kind: ALERT_UNDER_18,
+          userId,
+          userType: fresh.attributes?.profile?.publicData?.userType || null,
+          source: 'Stripe ID check (delayed alert, re-sent by the 10-minute check)',
+        }).then(sent => {
+          if (!sent) {
+            summary.ageAlertsResendFailed += 1;
+            return null;
+          }
+          summary.ageAlertsResent += 1;
+          return integrationSdk.users
+            .updateProfile({ id: userId, metadata: { age_alert_sent_at: now().toISOString() } })
+            .catch(err => log.error(err, 'review-invariant-age-alert-stamp-failed'));
+        });
+      })
+    ).catch(err => {
+      summary.ageAlertsResendFailed += 1;
+      log.error(err, 'review-invariant-age-alert-failed');
+    });
+
+  const resendMissingAgeAlerts = () =>
+    [...ageAlertSeen].reduce(
+      (chain, userId) => chain.then(() => resendAgeAlert(userId)),
+      Promise.resolve()
+    );
 
   // Each part runs even if another failed.
   return closeUnapprovedListings()
@@ -320,6 +384,10 @@ const runInvariantSweep = ({
     .catch(err => {
       log.error(err, 'review-invariant-alert-step-failed');
     })
+    .then(() => resendMissingAgeAlerts())
+    .catch(err => {
+      log.error(err, 'review-invariant-age-alert-step-failed');
+    })
     .then(() => {
       log.info('Review invariant sweep finished', 'review-invariant-sweep', summary);
       return summary;
@@ -333,6 +401,7 @@ module.exports = {
   clientHasRightsWithoutApproval,
   authorFailsGateA,
   authorFailsAgeCheck,
+  needsAgeAlert,
   publishedModelMustHide,
   runInvariantSweep,
 };

@@ -10,6 +10,7 @@ const {
   clientHasRightsWithoutApproval,
   authorFailsGateA,
   authorFailsAgeCheck,
+  needsAgeAlert,
 } = require('./reviewInvariants');
 
 const ALLOW = 'permission/allow';
@@ -186,6 +187,46 @@ describe('runInvariantSweep', () => {
     ]);
     expect(summary).toMatchObject({ listingsClosed: 3, listingsClosedAge: 3 });
     expect(authorFailsAgeCheck(null)).toBe(true);
+  });
+
+  // RT-FB-03 Fable finding 6: a failed under-18 alert is re-sent and then recorded.
+  it('re-sends under-18 alerts that were never recorded as sent, clients and models', async () => {
+    const flagged = { age_check_failed: true };
+    const sdk = makeSdk({
+      people: [
+        person('c-flag', { metadata: { ...flagged } }),
+        person('c-sent', { metadata: { ...flagged, age_alert_sent_at: 'earlier' } }),
+        person('m-flag', { userType: 'model', metadata: { ...flagged } }),
+        person('m-ok', { userType: 'model', metadata: { age_verified_18plus: true } }),
+      ],
+    });
+    const sendAlert = jest.fn(() => Promise.resolve(true));
+    const summary = await runInvariantSweep({
+      integrationSdk: sdk,
+      flowEnabled: true,
+      reconcile: okReconcile(),
+      sendAlert,
+      now: () => new Date('2026-11-30T10:00:00Z'),
+    });
+    expect(sendAlert.mock.calls.map(c => [c[0].userId, c[0].kind, c[0].userType])).toEqual([
+      ['c-flag', 'under-18', 'client'],
+      ['m-flag', 'under-18', 'model'],
+    ]);
+    expect(sdk.byId.get('c-flag').attributes.profile.metadata.age_alert_sent_at).toBe(
+      '2026-11-30T10:00:00.000Z'
+    );
+    expect(summary).toMatchObject({ ageAlertsMissing: 2, ageAlertsResent: 2 });
+
+    // A failed send is not recorded, so the next sweep tries again.
+    const again = makeSdk({ people: [person('c2', { metadata: { ...flagged } })] });
+    const failed = await runInvariantSweep({
+      integrationSdk: again,
+      flowEnabled: true,
+      reconcile: okReconcile(),
+      sendAlert: jest.fn(() => Promise.resolve(false)),
+    });
+    expect(failed).toMatchObject({ ageAlertsResendFailed: 1, ageAlertsResent: 0 });
+    expect(needsAgeAlert(again.byId.get('c2'))).toBe(true);
   });
 
   it('removes booking rights from clients without an approved decision, and only those', async () => {

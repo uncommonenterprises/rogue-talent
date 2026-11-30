@@ -882,12 +882,16 @@ describe('RT-FB-03 model 18+ check (fails closed)', () => {
       ).toBe(false);
     });
 
-    it('under 18 again: no repeat write or alert', async () => {
+    it('under 18 again (alert already sent): no repeat write or alert', async () => {
       const integrationSdk = sdk();
       const alert = jest.fn();
       const r = await recordModelAgeOutcome({
         userId: 'u1',
-        user: modelUser({ age_check_failed: true, age_verified_18plus: false }),
+        user: modelUser({
+          age_check_failed: true,
+          age_verified_18plus: false,
+          age_alert_sent_at: 'x',
+        }),
         ageStatus: 'under-18',
         integrationSdk,
         alert,
@@ -895,6 +899,41 @@ describe('RT-FB-03 model 18+ check (fails closed)', () => {
       expect(r).toEqual({ written: false, alerted: false });
       expect(integrationSdk.users.updateProfile).not.toHaveBeenCalled();
       expect(alert).not.toHaveBeenCalled();
+    });
+
+    // Fable finding 6: an alert that failed is retried and only stamped once accepted.
+    it('under 18: age_alert_sent_at is stamped only after the alert is accepted', async () => {
+      const failing = sdk();
+      const r1 = await recordModelAgeOutcome({
+        userId: 'u1',
+        user: modelUser({}),
+        ageStatus: 'under-18',
+        integrationSdk: failing,
+        alert: jest.fn().mockResolvedValue(false),
+        now,
+      });
+      expect(r1).toEqual({ written: true, alerted: false });
+      expect(failing.users.updateProfile).toHaveBeenCalledTimes(1);
+      expect(failing.users.updateProfile.mock.calls[0][0].metadata.age_alert_sent_at).toBe(
+        undefined
+      );
+
+      const retry = sdk();
+      const alert = jest.fn().mockResolvedValue(true);
+      const r2 = await recordModelAgeOutcome({
+        userId: 'u1',
+        user: modelUser({ age_check_failed: true, age_verified_18plus: false }),
+        ageStatus: 'under-18',
+        integrationSdk: retry,
+        alert,
+        now,
+      });
+      expect(r2.alerted).toBe(true);
+      expect(alert).toHaveBeenCalledWith(expect.objectContaining({ kind: 'under-18' }));
+      expect(retry.users.updateProfile).toHaveBeenCalledWith({
+        id: 'u1',
+        metadata: { age_alert_sent_at: now.toISOString() },
+      });
     });
 
     it('adult: writes age_verified_18plus once; not for someone already flagged under 18', async () => {

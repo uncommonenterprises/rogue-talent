@@ -1117,6 +1117,7 @@ describe('applyReviewAction', () => {
         age_check_failed: true,
         age_verified_18plus: false,
         age_checked_at: NOW_ISO,
+        age_alert_sent_at: NOW_ISO,
       });
       expect(metadataOf(sdk).reviewDecision).toBeUndefined();
       expect(alert).toHaveBeenCalledTimes(1);

@@ -19,6 +19,12 @@ jest.mock('sharetribe-flex-integration-sdk', () => ({
   createInstance: () => mockIntegrationSdk,
 }));
 jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
+// The safety@ alert. Default: not sent (as when Postmark is not configured).
+const mockAlert = jest.fn(() => Promise.resolve(false));
+jest.mock('./safeguardingAlert', () => ({
+  ...jest.requireActual('./safeguardingAlert'),
+  sendSafeguardingAlert: (...args) => mockAlert(...args),
+}));
 
 const https = require('https');
 const log = require('../log');
@@ -104,6 +110,7 @@ beforeEach(() => {
   https.request.mockReset();
   log.error.mockReset();
   mockIntegrationSdk.users.updateProfile.mockReset().mockResolvedValue({});
+  mockAlert.mockReset().mockResolvedValue(false);
   mockIntegrationSdk.users.show
     .mockReset()
     .mockResolvedValue({ data: { data: { attributes: { profile: { metadata: {} } } } } });
@@ -170,6 +177,22 @@ describe('processVerifiedSession - under 18', () => {
     });
     expect(log.error.mock.calls.map(c => c[1])).toContain('rtfb03-age-check-under-18');
     expectNoDobLeak(MINOR_DOB);
+  });
+
+  // RT-FB-03 Fable finding 6: the sweep re-sends unless age_alert_sent_at is recorded.
+  it('records age_alert_sent_at only after the alert is accepted', async () => {
+    mockStripeResponse(200, session({ dob: MINOR_DOB }));
+    mockAlert.mockResolvedValueOnce(true);
+    await processVerifiedSession({ userId: 'user-1', sessionId: 'vs_test_1', now: NOW });
+    const calls = mockIntegrationSdk.users.updateProfile.mock.calls.map(c => c[0].metadata);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toEqual({ age_alert_sent_at: expect.any(String) });
+
+    mockIntegrationSdk.users.updateProfile.mockClear();
+    mockStripeResponse(200, session({ dob: MINOR_DOB }));
+    mockAlert.mockResolvedValueOnce(false);
+    await processVerifiedSession({ userId: 'user-1', sessionId: 'vs_test_1', now: NOW });
+    expect(mockIntegrationSdk.users.updateProfile).toHaveBeenCalledTimes(1);
   });
 
   it('turns 18 tomorrow -> still under 18 today', async () => {

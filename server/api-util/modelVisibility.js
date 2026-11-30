@@ -105,6 +105,10 @@ const log = require('../log');
 const AGE_VERIFIED_METADATA_KEY = 'age_verified_18plus';
 const AGE_CHECK_FAILED_METADATA_KEY = 'age_check_failed';
 const AGE_CHECKED_AT_METADATA_KEY = 'age_checked_at';
+// When the safety@ alert for a sticky (Stripe-verified) under-18 flag was accepted (Fable
+// finding 6). Missing while age_check_failed is true = the alert is re-sent (any trigger, and
+// the 10-minute invariant sweep). Shared with clients (stripeIdentity.js).
+const AGE_ALERT_SENT_AT_METADATA_KEY = 'age_alert_sent_at';
 // When the "self-declared, unverified under 18" alert was sent (dedupes it; not a block).
 const AGE_UNVERIFIED_ALERT_AT_METADATA_KEY = 'age_unverified_under18_alerted_at';
 
@@ -332,6 +336,7 @@ const recordModelAgeOutcome = ({
         [AGE_CHECKED_AT_METADATA_KEY]: nowIso,
       };
       alertKind = ALERT_UNDER_18;
+      alertStampKey = AGE_ALERT_SENT_AT_METADATA_KEY;
       log.error(
         new Error(
           'RT-FB-03 SAFEGUARDING: Stripe-verified Connect account shows this model is UNDER 18 ' +
@@ -342,6 +347,11 @@ const recordModelAgeOutcome = ({
       );
     } else {
       update = revokeAdult();
+      // Fable finding 6: flagged earlier but the alert never went - send it now.
+      if (!metadata[AGE_ALERT_SENT_AT_METADATA_KEY]) {
+        alertKind = ALERT_UNDER_18;
+        alertStampKey = AGE_ALERT_SENT_AT_METADATA_KEY;
+      }
     }
   } else if (ageStatus === AGE_STATUS_UNDER_18_UNVERIFIED) {
     // SELF-DECLARED under 18 (Stripe has not verified it): blocks (not 'adult'), but it is not
@@ -898,4 +908,5 @@ module.exports = {
   STRIPE_ACCOUNT_ID_PUBLIC_DATA_KEY,
   AGE_VERIFIED_METADATA_KEY,
   AGE_CHECK_FAILED_METADATA_KEY,
+  AGE_ALERT_SENT_AT_METADATA_KEY,
 };

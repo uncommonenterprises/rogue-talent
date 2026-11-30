@@ -94,6 +94,8 @@ const IDENTITY_VERIFIED_METADATA_KEY = 'identity_verified';
 const AGE_VERIFIED_METADATA_KEY = 'age_verified_18plus';
 const AGE_CHECK_FAILED_METADATA_KEY = 'age_check_failed';
 const AGE_CHECKED_AT_METADATA_KEY = 'age_checked_at';
+// When the under-18 safety@ alert was accepted (Fable finding 6; the sweep re-sends if missing).
+const AGE_ALERT_SENT_AT_METADATA_KEY = 'age_alert_sent_at';
 
 // Outcomes of processVerifiedSession (returned for logging/tests; never contain a DOB).
 const AGE_OUTCOME_ADULT = 'adult';
@@ -414,6 +416,31 @@ const writeIdentityVerifiedFlag = ({
     });
 };
 
+/**
+ * RT-FB-03 Fable finding 6: record that the under-18 safety@ alert was accepted. Best-effort;
+ * a failure only means the invariant sweep sends the alert again.
+ * @param {string} userId
+ * @returns {Promise<boolean>}
+ */
+const stampAgeAlertSent = userId => {
+  const integrationSdk = getIntegrationSdk();
+  if (!integrationSdk) {
+    return Promise.resolve(false);
+  }
+  return integrationSdk.users
+    .updateProfile({
+      id: userId,
+      metadata: { [AGE_ALERT_SENT_AT_METADATA_KEY]: new Date().toISOString() },
+    })
+    .then(
+      () => true,
+      err => {
+        log.error(err, 'rtfb03-age-alert-stamp-failed', { userId });
+        return false;
+      }
+    );
+};
+
 // `expand[]=verified_outputs.dob` - requests ONLY the DOB from the verified outputs
 // (data minimisation: we do not ask for the name/address we don't need).
 const DOB_EXPAND_QUERY = `expand${encodeURIComponent('[]')}=verified_outputs.dob`;
@@ -558,18 +585,22 @@ const processVerifiedSession = ({ userId, sessionId, now } = {}) =>
         'rtfb03-age-check-under-18',
         { userId, sessionId }
       );
-      return Promise.all([
-        write({ verified: false, ageCheckFailed: true }),
-        sendSafeguardingAlert({
-          kind: ALERT_UNDER_18,
-          userId,
-          userType: 'client',
-          source: 'Stripe Identity (client ID check)',
-        }),
-      ]).then(([persisted]) => ({
-        persisted,
-        outcome: AGE_OUTCOME_UNDER_18,
-      }));
+      // Flag first, then the alert, then stamp age_alert_sent_at so the invariant sweep re-sends
+      // an alert that failed (RT-FB-03 Fable finding 6).
+      return write({ verified: false, ageCheckFailed: true }).then(persisted =>
+        Promise.resolve()
+          .then(() =>
+            sendSafeguardingAlert({
+              kind: ALERT_UNDER_18,
+              userId,
+              userType: 'client',
+              source: 'Stripe Identity (client ID check)',
+            })
+          )
+          .then(sent => (sent ? stampAgeAlertSent(userId) : null))
+          .catch(() => null)
+          .then(() => ({ persisted, outcome: AGE_OUTCOME_UNDER_18 }))
+      );
     }
 
     log.error(
