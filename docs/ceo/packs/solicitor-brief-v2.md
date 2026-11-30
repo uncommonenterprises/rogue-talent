@@ -1,8 +1,9 @@
-# Solicitor brief v2.2 - Rogue Talent: light-touch wording review (fixed fee)
+# Solicitor brief v2.3 - Rogue Talent: light-touch wording review (fixed fee)
 
 Prepared 29/11/2026; v2.1 restructured the same day; v2.2 reduced the same day to the wording review only,
-following the board decision of 29/11/2026 on the payment structure. Status: DRAFT, not sent. Supersedes
-`docs/ceo/packs/solicitor-brief-tranche-a.md`.
+following the board decision of 29/11/2026 on the payment structure; v2.3 (30/11/2026) applies Fable's
+review of the payment clauses and briefs (`docs/ceo/reviews/2026-11-30-payment-clauses-fable.md`, finding
+11). Status: DRAFT, not sent. Supersedes `docs/ceo/packs/solicitor-brief-tranche-a.md`.
 
 **For the CEO and Neil, before this is sent (delete this box and the change log before sending):**
 1. **Board approval to seek quotes.** B4 is "Not yet" (Neil, 29/11/2026). This brief is ready for when the
@@ -14,13 +15,27 @@ following the board decision of 29/11/2026 on the payment structure. Status: DRA
    internal risk analysis, to this brief or its attachments.
 3. **Governance (Fable first).** The release points in section 4 come from Fable's reviews of the release
    (v3 questions and the v4 fixes); the Terms points come from Fable's review of Terms v2. Why each still
-   needs a professional is given in one line under each point. **Still to do:** Fable reviews the
-   redrafted Terms clauses 14, 17, 22 and 23 and release clause 1A(e) before this is sent.
+   needs a professional is given in one line under each point. Fable reviewed the redrafted Terms
+   clauses 14, 17, 22 and 23 and release clause 1A(e) on 30/11/2026; its fixes are in Terms v2.2 and this
+   brief.
 4. Fill in [NUMBER] and [REGISTERED OFFICE].
-5. **Attach clean copies:** the agreement text of the release v4.1 and the Terms v2.1 only. Remove the
+5. **Attach clean copies:** the agreement text of the release v4.1 and the Terms v2.2 only. Remove the
    status blocks, change logs, the record of Fable's answers, the Part C reviewers' note and every
-   [DRAFTING NOTE], [BOARD], [CEO] and [DEVELOPER] bracket first. Keep only [FOR SOLICITOR] brackets.
-6. Send from hi@roguetalent.co only with Neil's yes.
+   [DRAFTING NOTE], [BOARD], [CEO], [DEVELOPER] and [LAUNCH GATE] bracket first. No [FOR SOLICITOR]
+   brackets remain in the Terms (v2.2 deleted them).
+6. **B26 and B23 must be answered by the board before this is sent** (Fable, 30/11/2026). The clean copies
+   must carry the board's answers, not brackets.
+7. **B12 (make the repo private) before this is sent** (Fable, 30/11/2026, finding 3; Neil's item).
+8. Send from hi@roguetalent.co only with Neil's yes.
+
+## Change log (v2.2 to v2.3, 30/11/2026)
+
+| # | Where | Change | Why |
+| --- | --- | --- | --- |
+| 1 | Section 2 | "Not in scope" first bullet replaced with Fable's line: "Not in scope: our regulatory status and payment structure. We are not asking for advice on these." The board-decision wording is removed. | Fable finding 11: do not tell outsiders about the board's decision or reasoning. |
+| 2 | Section 3 | Release timing bracketed as B26(a); disputes: a [48-hour] window after the shoot; outcomes are release or full refund, with an agreed split arranged. | Fable findings 8(a) and 5. |
+| 3 | Section 4 | Dropped: the first half of old point 11 (do clauses 14, 17, 22 and 23 describe the flow) and old point 13 (clause 13). Old point 14: the rate question dropped (the Terms now use a contractual 4% above base). Kept: points 1 to 10, old 12 and 15, and the second halves of old 11 and 14; old 16 marked optional. Renumbered 11 to 15. | Fable finding 11. |
+| 4 | Internal box; sections 2 and 5 | Terms v2.2. B26 and B23 to be answered before sending; B12 first. [FOR SOLICITOR] brackets in Terms clauses 4 and 24 deleted (and in 18(e)). | Fable findings 3 and 11. |
 
 ## Change log (v2.1 to v2.2)
 
@@ -52,17 +67,16 @@ following the board decision of 29/11/2026 on the payment structure. Status: DRA
 **A light-touch wording review, with no drafting, for a fixed fee,** of two drafts:
 1. the **Model Release and Content Permission v4.1**, which forms between the client and the model on every
    booking (attachment 1); and
-2. our **Terms of Service v2.1** (attachment 2).
+2. our **Terms of Service v2.2** (attachment 2).
 
 Please read each for anything unenforceable, unclear or inaccurate, paying particular attention to the
 points in section 4.
 
-**Not in scope:**
-- employment agency status and the Conduct of Employment Agencies and Employment Businesses Regulations
-  2003, including regulation 8, and our payment structure: decided by the board 29/11/2026, not in scope.
-  Please do not advise on these;
-- Part D of the Terms (Online Safety Act), our privacy notice, Online Safety Act documents, age assurance,
-  data protection assessments and policies, and record keeping. We have settled these in-house.
+**Not in scope:** our regulatory status and payment structure. We are not asking for advice on these.
+
+Also not in scope: Part D of the Terms (Online Safety Act), our privacy notice, Online Safety Act
+documents, age assurance, data protection assessments and policies, and record keeping. We have settled
+these in-house.
 
 ## 3. How a booking works
 
@@ -72,12 +86,14 @@ points in section 4.
 - Payments run through Stripe Connect. When the client sends a booking request, their card is authorised
   for the total. The model has 48 hours to accept. When the model accepts, the total is taken in one
   payment. The model's rate goes into the model's own Stripe account, where it is held by Stripe until it
-  is released after the shoot: usually the next working day, and automatically five days after the shoot
-  if not released sooner, unless a dispute is open. Our fee comes to us.
+  is released after the shoot: [usually the next working day] [BOARD B26(a): or once the dispute window
+  has closed], and automatically five days after the shoot if not released sooner, unless a dispute is
+  open. Our fee comes to us.
 - Cancellation: the client gets a full refund if they cancel 48 hours or more before the shoot; after
   that, the model is paid in full. If the model cancels, the client gets a full refund.
-- Disputes: the client can raise a dispute between the end of the shoot and the release of the model's
-  rate. We decide whether the money is released, refunded in full or refunded in part.
+- Disputes: the client can raise a dispute for [48 hours] [BOARD B26(a)] after the shoot ends, and the
+  model's rate is not released during that time. We decide whether the money is released to the model or
+  refunded to the client in full. Where the client and the model both agree a split, we arrange it.
 - Chargebacks are taken from our Stripe account, not the model's.
 
 ## 4. Points we would like checked
@@ -103,25 +119,20 @@ points in section 4.
 *Why a professional:* this agreement is signed on every booking and both sides rely on it; an AI review
 cannot be relied on for enforceability.
 
-**Terms of Service v2.1:**
-11. **Clauses 14, 17, 22 and 23 (payment, disputes, our role, the model's payment):** do they describe the
-    flow in section 3 clearly and accurately, and is clause 17's limit ("our dispute decision governs the
-    platform payment only") effective?
-    *Why:* these are the clauses users rely on most, and the wording is new.
+**Terms of Service v2.2:**
+11. **Clause 17 (disputes):** is clause 17's limit ("our dispute decision governs the platform payment
+    only") effective?
+    *Why:* users rely on it, and the wording is new.
 12. **Clause 6 (liability):** is the 12-month cap with a floor of GBP [5,000], the narrowed 6.2 and 6.4
     likely to be reasonable under the Unfair Contract Terms Act 1977, for clients and for models?
     *Why:* reasonableness is a judgement we cannot settle ourselves.
-13. **Clause 13 (business clients only):** does the warranty do enough to keep the Terms out of consumer
-    law?
-    *Why:* our liability terms depend on it.
-14. **Clause 18 (chargebacks):** are the recovery, set-off, suspension and interest rights enforceable, and
-    should we use the statutory late-payment rate or a contractual rate?
+13. **Clause 18 (chargebacks):** are the recovery, set-off, suspension and interest rights enforceable?
     *Why:* chargebacks come out of our own account.
-15. **Clauses 12 and 16:** read with release clause 1A, can the client and the model each enforce the
+14. **Clauses 12 and 16:** read with release clause 1A, can the client and the model each enforce the
     booking terms directly against the other?
     *Why:* the model's protection on late cancellation depends on it.
-16. **Clause 9 (transfer):** is the transfer to a group company or a buyer of the business, with notice,
-    effective?
+15. **(Optional) Clause 9 (transfer):** is the transfer to a group company or a buyer of the business, with
+    notice, effective?
     *Why:* it keeps the option of moving Rogue Talent into its own company.
 
 ## 5. Documents
@@ -129,7 +140,7 @@ cannot be relied on for enforceability.
 | # | Document |
 | --- | --- |
 | 1 | Model Release and Content Permission, DRAFT v4.1 |
-| 2 | Terms of Service, DRAFT v2.1 |
+| 2 | Terms of Service, DRAFT v2.2 |
 
 We can give you access to the test site to see the booking screens.
 

@@ -1,8 +1,10 @@
-# Rogue Talent Privacy Notice - DRAFT v2.1
+# Rogue Talent Privacy Notice - DRAFT v2.2
 
-**Status:** DRAFT v2.1, prepared 29/11/2026 and revised the same day with the fixes in Fable's review
-(`docs/ceo/advisor-2026-11-29-reg8-and-draft-review.md`, "Privacy v2: fix first (small)"). **Ready for the
-board**, subject to the bracketed points. It may go onto the **test** site only. Nothing goes live, and nothing is published, until the board
+**Status:** DRAFT v2.2, 30/11/2026. v2.1 was prepared 29/11/2026 and revised the same day with the fixes
+in Fable's review (`docs/ceo/advisor-2026-11-29-reg8-and-draft-review.md`, "Privacy v2: fix first
+(small)"). v2.2 applies the privacy points from Fable's review of the payment clauses
+(`docs/ceo/reviews/2026-11-30-payment-clauses-fable.md`). **Ready for the board**, subject to the bracketed
+points. It may go onto the **test** site only. Nothing goes live, and nothing is published, until the board
 approves it. (Fable's L4 view: the privacy notice can be settled in-house; it is not in the solicitor's
 residual scope.)
 
@@ -13,6 +15,14 @@ because it described data we do not collect and cookies we will not use.
 **Square brackets** mark a placeholder or a point to resolve before use.
 
 ---
+
+## Change log (v2.1 to v2.2, 30/11/2026: Fable's review of the payment clauses)
+
+| # | Where in v2.2 | Change | Why |
+| --- | --- | --- | --- |
+| 1 | Status | Version v2.2. | Housekeeping. |
+| 2 | 2 (Models) | Display name bullet and private record bullet now carry the VAT invoice exception. New bullet: a VAT-registered model's VAT-registered name, address and VAT number, shown on the client's invoice for the model's rate. | Fable finding 4 (safety): invoice wording conflicted with the promise not to show a model's legal name or home address. Matches Terms v2.2 clauses 14, 19 and 27. |
+| 3 | 6 | Other party to a booking: the VAT invoice exception; what each of you tells us in a dispute is shared with the other. New bullet: booking evidence goes to Stripe and the card issuer if a client makes a chargeback. | Fable findings 4 and 10. |
 
 ## Change log (v2 to v2.1, Fable's review of 29/11/2026)
 
@@ -81,7 +91,8 @@ until it is, this sentence must not be published.]
 - Technical data: your IP address, browser and device type, and logs of how the site responded.
 
 **Models**
-- Your display name and city (we do not ask for your home address).
+- Your display name and city (we do not ask for your home address, except as below if you are
+  VAT-registered).
 - Profile details you choose to add, such as height, measurements, hair and eye colour, experience and
   the kinds of work you do.
 - Your ethnicity, only if you choose to add it and tick the box to consent. It is optional and is never
@@ -91,12 +102,16 @@ until it is, this sentence must not be published.]
 - Your bookings, and the payment and payout records for them.
 - When you complete your identity check, your legal name, address and date of birth, which we copy from
   Stripe into our own private record. Only a small number of our team can see it, and it is never shown on
-  your profile or to clients. We keep it because the rules for employment agencies, if they apply to us,
+  your profile or to clients, except on a VAT invoice if you are VAT-registered (the VAT bullet below).
+  We keep it because the rules for employment agencies, if they apply to us,
   require us to keep these records, and for platform tax reporting. [DEVELOPER: the private record store
   is not built yet; until it is, this bullet is not true.]
 - For platform tax reporting (section 4): your full name, address, date of birth and National Insurance
   number or Unique Taxpayer Reference. Stripe collects most of this when you set up payouts; we may ask you
   for the rest.
+- If you are VAT-registered: the name, address and VAT number under which you are registered for VAT. The
+  law requires these on the VAT invoice the client receives for your rate (section 6). Use a business
+  address, not your home address, if you can (Terms of Service, clause 27).
 
 **Clients**
 - Your company name, company registration number, business type, business address and website.
@@ -159,7 +174,13 @@ decided.
   details and rates).
 - **Approved clients:** a model's free days, when the client is booking.
 - **The other party to a booking:** the booking details, messages and the names needed to deliver the
-  shoot. Models see the client's company name and the booking information.
+  shoot. Models see the client's company name and the booking information. The client's invoice for the
+  model's rate shows the model's display name and the booking reference; if the model is VAT-registered,
+  it also shows the name, address and VAT number under which the model is registered for VAT, as the law
+  requires. If there is a dispute about a booking, what each of you tells us about it is shared with the
+  other, so that each of you can respond.
+- **Stripe and the card issuer, if a client makes a chargeback:** the booking details and the evidence we
+  hold about the booking, so that the chargeback can be decided.
 - **Free and busy days:** your free and busy days are not shown on your public profile, but they are not
   secret. Someone with technical knowledge can fetch them from our marketplace software's public interface.
   They show only whether a day is free, never times, locations or client details.

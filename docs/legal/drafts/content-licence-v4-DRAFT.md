@@ -16,6 +16,17 @@ are moved to the review list at the end.
 
 ---
 
+## Change log (v4.1 third revision, 30/11/2026: Fable's review of the payment clauses)
+
+Source: `docs/ceo/reviews/2026-11-30-payment-clauses-fable.md`. Version label not changed (instruction:
+only the Terms, privacy notice and briefs are re-versioned); this note records the edits.
+
+| # | Where | Change | Why |
+| --- | --- | --- | --- |
+| 1 | Plain-English summary, first bullet | Release timing bracketed: "after the shoot [and the dispute window]", marked B26(a). | Fable finding 8(a): bracket the dispute window everywhere it appears, including the release summary. |
+| 2 | Clause 1A(b), (c), (d) | Orphan board brackets labelled B26(e) (overtime), B26(f) (materially different work) and B26(g) (client no-show). | Fable finding 8: orphan brackets added to B26 as (e) to (h). |
+| 3 | Clause 1A(e), VAT | "invoice issued to the Client in the Model's name" becomes "on the Model's behalf". | Consistency with Terms v2.2 clause 14 (Fable finding 4: the invoice shows the display name, plus VAT-registered details only where the law requires). |
+
 ## Change log (v4.1 second revision, 29/11/2026: payment mechanics)
 
 | # | Where | Change | Why |
@@ -77,7 +88,8 @@ on the booking form changes in Terms clause 15; and strings for clause 1A.
 ## The key terms, in plain English (this box is a summary; the clauses below are what's binding)
 - **The booking is on the terms you both agreed in the booking request** - the date, hours, location
   and type of work. The Client pays the Model's rate through Rogue Talent when the Model accepts; it is
-  held in the Model's own Stripe account and released to the Model after the shoot. If the Client cancels
+  held in the Model's own Stripe account and released to the Model after the shoot [and the dispute
+  window] [BOARD B26(a)]. If the Client cancels
   48 hours or more before the shoot starts, the Model is not paid; if the Client cancels later than that,
   the Model is paid in full. If the Model cancels, the Model is not paid. The Model can enforce these
   booking terms directly against the Client.
@@ -130,12 +142,12 @@ Booking (including the type of work, whether the location is a private home, any
 risks and how they are controlled, any experience required, and any expenses) forms part of this
 agreement.
 
-(b) **Hours.** The Model's rate covers the hours stated in the Schedule. [BOARD: overtime rule - for
+(b) **Hours.** The Model's rate covers the hours stated in the Schedule. [BOARD B26(e): overtime rule - for
 example, extra time only if both agree at the time, paid at the Model's hourly rate shown on their
 profile.]
 
 (c) **Changes.** The date, start time, hours, location or type of work can change only if both parties
-agree through the Platform's booking page. [BOARD: proposed model protection - "The Model does not have to
+agree through the Platform's booking page. [BOARD B26(f): proposed model protection - "The Model does not have to
 do work that is materially different from the Booking, and declining it is not a cancellation by the
 Model."]
 
@@ -143,7 +155,7 @@ Model."]
 - If the Client cancels 48 hours or more before the shoot start time, the Model is not paid the Model's
   rate.
 - If the Client cancels less than 48 hours before the shoot start time, the Model is entitled to the
-  Model's rate in full. [BOARD: should a Client no-show, or a shoot the Client stops on the day, count as
+  Model's rate in full. [BOARD B26(g): should a Client no-show, or a shoot the Client stops on the day, count as
   a late cancellation? Terms clause 16 does not say.]
 - If the Model cancels, at any time, the Model is not paid the Model's rate.
 
@@ -164,8 +176,8 @@ to the Model.
   refunded accordingly. That decision covers the payment made through the Platform only; it does not
   affect either party's other rights under this agreement.
 - **VAT.** The Model's rate stated in the Schedule does not include VAT. If the Model is registered for
-  VAT, VAT is added to it, paid through the Platform and shown on the invoice issued to the Client in the
-  Model's name. [DEVELOPER: the VAT line for VAT-registered Models is not built yet (Terms of Service
+  VAT, VAT is added to it, paid through the Platform and shown on the invoice issued to the Client on the
+  Model's behalf. [DEVELOPER: the VAT line for VAT-registered Models is not built yet (Terms of Service
   clause 14).]
 
 **2. Release and permission to use.** The Model:

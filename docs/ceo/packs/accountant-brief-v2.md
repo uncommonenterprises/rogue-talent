@@ -1,9 +1,18 @@
-# Accountant brief v2 - Rogue Talent: three confirmations
+# Accountant brief v2.1 - Rogue Talent: three confirmations
 
-Prepared 29/11/2026; taken off hold the same day, after the board confirmed the payment structure.
+Prepared 29/11/2026; taken off hold the same day, after the board confirmed the payment structure. v2.1
+(30/11/2026) applies Fable's review (`docs/ceo/reviews/2026-11-30-payment-clauses-fable.md`, finding 12).
 Status: DRAFT, not sent. Supersedes `docs/ceo/packs/accountant-brief.md`.
 
-## Change log
+## Change log (v2 to v2.1, 30/11/2026)
+
+| # | Where | Change | Why |
+| --- | --- | --- | --- |
+| 1 | Question 1 | Says invoices are not yet built. The clause 14 quote updated to Terms v2.2 (invoice issued on the model's behalf, showing her display name; VAT-registered details only where the law requires). | Fable finding 12; Terms v2.2 (Fable finding 4). |
+| 2 | Question 2 | Replaced with Fable's wording. The line "We may be an employment agency ..." is removed. | Fable finding 12. |
+| 3 | Internal box | Attach only Terms v2.2 clauses 3, 13 to 18, 22, 23 and 28, not Part C. Question 3: ask Neil first (B18); drop it if he knows. B12 before sending. | Fable findings 12 and 3. |
+
+## Change log (v2)
 
 | # | Where | Change | Why |
 | --- | --- | --- | --- |
@@ -18,10 +27,13 @@ accountant. Everything else in the old brief (VAT on the fee, registration thres
 cancellations, platform reporting, which entity, group bookings) has been settled in-house.
 
 **For the CEO and Neil, before this is sent (delete this box and the change log before sending):**
-1. Neil may already know the answer to question 3 (VAT status). If so, record it and drop the question.
-2. Attach a clean copy of the Terms of Service v2.1 (agreement text only; no status block, change logs or
-   internal brackets), after Fable has reviewed the redrafted clauses 14, 17, 22 and 23.
-3. Send from hi@roguetalent.co only with Neil's yes. Any fee is a CFO decision.
+1. **Question 3: ask Neil first (B18).** If he knows whether Uncommon Enterprises Ltd is VAT-registered or
+   in a VAT group, record it and drop the question (and item 3 of the covering email).
+2. Attach a clean copy of **only** Terms of Service v2.2 clauses 3, 13 to 18, 22, 23 and 28 (agreement
+   text only; no status block, change logs or internal brackets). Do not attach Part C as a whole. Fable
+   reviewed the redrafted payment clauses on 30/11/2026.
+3. **B12 (make the repo private) before this is sent** (Fable, 30/11/2026, finding 3; Neil's item).
+4. Send from hi@roguetalent.co only with Neil's yes. Any fee is a CFO decision.
 
 ---
 
@@ -54,8 +66,8 @@ whole payment, including the model's rate, even after she has been paid; Stripe 
 dispute fee, from our balance, not the model's, and under our Terms we do not ask the model to repay it
 (except for non-attendance or fraud).
 
-Our Terms of Service v2.1 (attachment), in the form we intend to use, do not use the word "agent". They
-say, in clause 22:
+Our Terms of Service v2.2 (extracts attached), in the form we intend to use, do not use the word "agent".
+They say, in clause 22:
 
 > "Each booking is a contract between you and the client. We arrange that contract: we pass the client's
 > booking request to you, provide the standard booking terms (the Model Release and Content Permission) and
@@ -64,19 +76,19 @@ say, in clause 22:
 
 and, in clause 14: "We send you an invoice for our booking fee, which is our charge to you for using the
 Platform. The model's rate is for the model's services, which the model supplies to you, not to us. You
-receive an invoice for it, issued in the model's name on the model's behalf." Clause 3 says: "Each booking
-is a contract between the client and the model. We are not a party to it".
+receive an invoice for it, issued on the model's behalf. It shows the model's display name and the
+booking reference. If the model is VAT-registered, it also shows the name, address and VAT number under
+which the model is registered for VAT, as the law requires." Clause 3 says: "Each booking is a contract
+between the client and the model. We are not a party to it". Invoices are not yet built.
 
 **Please confirm** that, on these Terms, only the 15% fee is our supply for VAT, or tell us what must
 change. If you think it is close, should we ask HMRC for a non-statutory clearance?
 
 ### 2. Employment intermediary reporting
 
-We may be an employment agency for models under the Employment Agencies Act 1973. Our adviser's view is
-that the agency PAYE rules probably do not apply, because section 47 ITEPA 2003 excludes "a fashion,
-photographic or artist's model". **Please confirm whether we must make quarterly employment intermediary
-returns to HMRC** for the models we introduce, and if so from when. (Our adviser marked this low
-confidence.)
+We introduce self-employed models to business clients, and the client's card payment for the model's rate
+passes through Stripe Connect. Section 47 ITEPA 2003 excludes models from the agency rules. **Please
+confirm whether we must make quarterly employment intermediary returns.**
 
 ### 3. VAT status (a fact)
 
