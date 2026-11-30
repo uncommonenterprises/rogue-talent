@@ -281,6 +281,15 @@ describe('ReviewProfilePage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Someone else has already decided');
   });
 
+  it('PC-19 Fable 7: "tick every item" also says to reload (a tab open across a deploy)', () => {
+    renderPage({
+      profile: clientProfile(),
+      actionError: { error: 'checklist-incomplete', status: 400 },
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Tick every item on the checklist');
+    expect(screen.getByRole('alert')).toHaveTextContent('reload the page');
+  });
+
   it('flagged: no Approve, Decline or Flag; shows the open case', () => {
     renderPage({
       profile: {

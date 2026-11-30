@@ -1745,7 +1745,7 @@
   "ReviewAction.error.already-decided": "Someone else has already decided on this person. The page now shows their decision.",
   "ReviewAction.error.bad-origin": "That didn't come from the review tool page. Reload the page and try again.",
   "ReviewAction.error.busy": "The review tool is busy right now. Nothing was saved. Wait a moment and try again.",
-  "ReviewAction.error.checklist-incomplete": "Tick every item on the checklist to approve.",
+  "ReviewAction.error.checklist-incomplete": "Tick every item on the checklist to approve. If you have ticked them all, reload the page: the checklist may have changed since you opened it.",
   "ReviewAction.error.declined": "This person has been declined, so a safety concern cannot be flagged here. If you are worried, email safety@roguetalent.co.",
   "ReviewAction.error.flag-open": "A safety concern is open for this person, so they cannot be approved, declined or reopened until it is closed.",
   "ReviewAction.error.generic": "Something went wrong. Nothing was saved. Try again.",
