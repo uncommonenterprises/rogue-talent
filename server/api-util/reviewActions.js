@@ -74,8 +74,14 @@ const {
   buildOpenCaseRecord,
   buildAlertSentUpdate,
 } = require('./reviewCaseStore');
-const { reconcileModelListingVisibility, computeModelVerified } = require('./modelVisibility');
+const {
+  reconcileModelListingVisibility,
+  computeModelVerified,
+  recordModelAgeOutcome,
+  hasFailedAgeCheck: hasModelAgeFlag,
+} = require('./modelVisibility');
 const { getStripeAccountFlags } = require('./stripeConnectStatus');
+const { AGE_STATUS_UNDER_18 } = require('./ageCheck');
 const { sendSafeguardingAlert } = require('./safeguardingAlert');
 const { withUserLock } = require('./userLock');
 const { listOpenTransactions } = require('./openTransactions');
@@ -299,21 +305,25 @@ const loadTarget = (integrationSdk, userId) =>
 
 // ================ The rules (pure) ================ //
 
-// Finding 4: a verified ID showing the person is UNDER 18 (SAF-03; metadata written only by
-// stripeIdentity.js, sticky, never cleared by code) means they can never be approved.
+// Finding 4: a verified ID showing the person is UNDER 18 means they can never be approved. The
+// metadata flag is sticky and never cleared by code; it is written by stripeIdentity.js
+// (clients) and modelVisibility.recordModelAgeOutcome (models, RT-FB-03).
 const AGE_CHECK_FAILED_METADATA_KEY = 'age_check_failed';
 
 /**
- * Hook for the model 18+ check.
- * TODO(RT-FB-03): when the model check merges (branch rt-fb-03-verified-id-age-check: the Stripe
- * KYC date of birth must show 18+), return true here when it shows the model is under 18, so
- * approve refuses models on the same terms as clients. Until then models are covered only by the
- * metadata flag below (if it is ever set on them) and the reviewer's "over18" checklist item.
+ * RT-FB-03: the model 18+ check at approve time. `target.modelAgeStatus` is read fresh from the
+ * model's Stripe Connect account immediately before planning (attachModelAgeStatus in
+ * applyReviewAction; the DOB is reduced to a status word and never leaves
+ * stripeConnectStatus.js). Under 18 refuses approve, as for clients.
  *
- * @param {Object} target - from loadTarget
+ * A model whose age cannot be read yet (no Stripe account, KYC unfinished, Stripe unreadable)
+ * is NOT refused here: approve is Gate A, and they cannot go live until the 18+ check passes
+ * (computeModelVerified fails closed), so the approval alone grants nothing.
+ *
+ * @param {Object} target - from loadTarget (+ modelAgeStatus)
  * @returns {boolean}
  */
-const modelAgeCheckFailed = target => false; // eslint-disable-line no-unused-vars
+const modelAgeCheckFailed = target => target?.modelAgeStatus === AGE_STATUS_UNDER_18;
 
 /**
  * Has an ID check shown this person is under 18?
@@ -648,6 +658,7 @@ const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
     onWritten = () => {},
     lock = withUserLock,
     listOpenTx = listOpenTransactions,
+    recordAge = recordModelAgeOutcome,
   } = deps;
 
   const validated = validateActionRequest(body);
@@ -680,8 +691,40 @@ const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
 
   const reload = () => loadTarget(integrationSdk, request.userId);
 
+  // RT-FB-03: store the derived age outcome (booleans only; under 18 also alerts safety@ once).
+  // Best-effort: recordModelAgeOutcome never rejects, but guard anyway so it cannot block.
+  const recordModelAge = (target, ageStatus) =>
+    Promise.resolve()
+      .then(() =>
+        recordAge({ userId: target.user.id.uuid, user: target.user, ageStatus, integrationSdk })
+      )
+      .then(
+        r => {
+          if (r?.written) {
+            onWritten();
+          }
+        },
+        err => log.error(err, 'review-action-age-record-failed', ctx)
+      );
+
+  // RT-FB-03: before planning a MODEL approve, read their age status fresh from Stripe so
+  // planAction can refuse an under-18 model (modelAgeCheckFailed). null = could not read.
+  const attachModelAgeStatus = target => {
+    if (request.action !== ACTION_APPROVE || target?.kind !== KIND_MODEL || !target.user) {
+      return Promise.resolve(target);
+    }
+    return Promise.resolve()
+      .then(() => getStripeFlags(target.stripeAccountId))
+      .then(flags => flags?.ageStatus || null, () => null)
+      .then(modelAgeStatus =>
+        recordModelAge(target, modelAgeStatus).then(() => ({ ...target, modelAgeStatus }))
+      );
+  };
+
+  const reloadForPlan = () => reload().then(attachModelAgeStatus);
+
   const runLocked = () =>
-    reload().then(target => {
+    reloadForPlan().then(target => {
       const plan = planAction({
         request,
         access,
@@ -796,27 +839,37 @@ const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
               })
               .then(() => ({}));
           }
-          // Model: goes live now only if Stripe is already complete (existing rules).
-          return getStripeFlags(fresh.stripeAccountId).then(flags => {
+          // Model: goes live now only if Stripe is already complete AND (RT-FB-03) the
+          // Stripe-verified DOB shows 18+ and they are not flagged under 18. Fails closed.
+          const readFlags = Promise.resolve()
+            .then(() => getStripeFlags(fresh.stripeAccountId))
+            .catch(() => null); // a Stripe error never puts anyone live
+          return readFlags.then(flags => {
             if (!flags) {
               return { live: false };
             }
+            const ageStatus = flags.ageStatus || null;
             const verified = computeVerified({
               userState: fresh.user.attributes?.state,
               reviewDecision: getReviewDecision(fresh.user),
               stripeAccountData: flags,
+              ageStatus,
+              ageCheckFailed: hasModelAgeFlag(fresh.user),
             });
-            return reconcile({
-              userId,
-              verified,
-              reason: 'review-approve',
-              stripeAccountId: fresh.stripeAccountId,
-            }).then(r => {
-              if (!reconcileOk(r)) {
-                pending.push(STEP_PROFILE_VISIBILITY);
-              }
-              return { live: verified && reconcileOk(r) };
-            });
+            // Record the adult flag BEFORE going live: providerVerifiedGate requires it.
+            return recordModelAge(fresh, ageStatus).then(() =>
+              reconcile({
+                userId,
+                verified,
+                reason: 'review-approve',
+                stripeAccountId: fresh.stripeAccountId,
+              }).then(r => {
+                if (!reconcileOk(r)) {
+                  pending.push(STEP_PROFILE_VISIBILITY);
+                }
+                return { live: verified && reconcileOk(r) };
+              })
+            );
           });
         };
 

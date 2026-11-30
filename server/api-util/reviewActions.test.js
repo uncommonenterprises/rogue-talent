@@ -33,6 +33,7 @@ const { getVerifiedRejectionReason } = require('./reviewDeclineText');
 const log = require('../log');
 const { isReviewHeld } = require('./reviewDecision');
 const { lockedCount } = require('./userLock');
+const { computeModelVerified, recordModelAgeOutcome } = require('./modelVisibility');
 
 const REVIEWER = 'aaaaaaaa-0000-4000-8000-00000000000a';
 const ADMIN = 'aaaaaaaa-0000-4000-8000-00000000000b';
@@ -633,6 +634,28 @@ describe('planAction', () => {
       status: 409,
       body: { error: 'age-check-failed' },
     });
+    // RT-FB-03: the model's Stripe-verified DOB read at approve time (target.modelAgeStatus).
+    expect(
+      plan(
+        'approve',
+        { ...modelTarget({}), modelAgeStatus: 'under-18' },
+        {
+          checklist: CHECKLISTS.model,
+        }
+      )
+    ).toMatchObject({ status: 409, body: { error: 'age-check-failed' } });
+    // An unreadable age is not refused here (approve is Gate A); going live fails closed instead.
+    ['adult', 'dob-unavailable', 'kyc-unverified', 'stripe-error', null].forEach(status => {
+      expect(
+        plan(
+          'approve',
+          { ...modelTarget({}), modelAgeStatus: status },
+          {
+            checklist: CHECKLISTS.model,
+          }
+        )
+      ).toMatchObject({ ok: true });
+    });
     // Only exactly true: anything else is not a failed check.
     [false, 'true', null].forEach(value => {
       expect(
@@ -1017,6 +1040,86 @@ describe('applyReviewAction', () => {
     );
     expect(unknown.body).toMatchObject({ complete: true, live: false });
     expect(callNames(unknownSdk)).not.toContain('reconcile:true');
+  });
+
+  describe('RT-FB-03: the model 18+ check (Stripe-verified DOB) at approve', () => {
+    const flagsWith = ageStatus => () =>
+      Promise.resolve({ charges_enabled: true, payouts_enabled: true, ageStatus });
+    const approveModel = (sdk, overrides) =>
+      run(
+        sdk,
+        reviewer,
+        { userId: MODEL, action: 'approve', checklist: CHECKLISTS.model },
+        { computeVerified: computeModelVerified, ...overrides }
+      );
+    const metadataOf = sdk => sdk.state.user.attributes.profile.metadata;
+
+    it('under 18: refused, no decision written, the sticky flag is, safety@ alerted once', async () => {
+      const sdk = makeSdk({ user: modelUser(), listings: [modelListing()] });
+      const alert = jest.fn(() => Promise.resolve(true));
+      const res = await approveModel(sdk, {
+        getStripeFlags: flagsWith('under-18'),
+        recordAge: args => recordModelAgeOutcome({ ...args, alert, now: NOW }),
+      });
+      expect(res).toEqual({ status: 409, body: { error: 'age-check-failed', status: 409 } });
+      expect(metadataOf(sdk)).toEqual({
+        age_check_failed: true,
+        age_verified_18plus: false,
+        age_checked_at: NOW_ISO,
+      });
+      expect(metadataOf(sdk).reviewDecision).toBeUndefined();
+      expect(alert).toHaveBeenCalledTimes(1);
+      expect(callNames(sdk)).not.toContain('reconcile:true');
+      expect(sdk.users.updatePermissions).not.toHaveBeenCalled();
+    });
+
+    it('once flagged, a re-sent approve is refused even when Stripe cannot be read', async () => {
+      const sdk = makeSdk({
+        user: modelUser({ age_check_failed: true }),
+        listings: [modelListing()],
+      });
+      const res = await approveModel(sdk, { getStripeFlags: () => Promise.resolve(null) });
+      expect(res.body.error).toBe('age-check-failed');
+      expect(sdk.users.updateProfile).not.toHaveBeenCalled();
+    });
+
+    it('adult (e.g. 18 today): approved, 18+ flag recorded BEFORE the profile goes live', async () => {
+      const sdk = makeSdk({ user: modelUser(), listings: [modelListing()] });
+      const res = await approveModel(sdk, { getStripeFlags: flagsWith('adult') });
+      expect(res.body).toMatchObject({ complete: true, live: true });
+      expect(metadataOf(sdk)).toMatchObject({
+        reviewDecision: 'approved',
+        age_verified_18plus: true,
+      });
+      const ageWrite = sdk.calls.findIndex(
+        c => Array.isArray(c) && c[0] === 'updateProfile' && c[1].metadata.age_verified_18plus
+      );
+      const goLive = sdk.calls.findIndex(c => Array.isArray(c) && c[0] === 'reconcile' && c[1]);
+      expect(ageWrite).toBeGreaterThan(-1);
+      expect(ageWrite).toBeLessThan(goLive);
+      // Never the DOB: only booleans, a timestamp and the decision fields.
+      expect(JSON.stringify(sdk.users.updateProfile.mock.calls)).not.toMatch(/dob|birth/i);
+    });
+
+    it('missing DOB / unverified KYC: approved (Gate A) but NOT live (fail closed)', async () => {
+      for (const ageStatus of ['dob-unavailable', 'kyc-unverified']) {
+        const sdk = makeSdk({ user: modelUser(), listings: [modelListing()] });
+        const res = await approveModel(sdk, { getStripeFlags: flagsWith(ageStatus) });
+        expect(res.body).toMatchObject({ complete: true, live: false });
+        expect(metadataOf(sdk).reviewDecision).toBe('approved');
+        expect(metadataOf(sdk).age_verified_18plus).toBeUndefined();
+        expect(callNames(sdk)).not.toContain('reconcile:true');
+      }
+    });
+
+    it('Stripe error: approved (Gate A) but NOT live (fail closed)', async () => {
+      const sdk = makeSdk({ user: modelUser(), listings: [modelListing()] });
+      const res = await approveModel(sdk, {
+        getStripeFlags: () => Promise.reject(new Error('stripe down')),
+      });
+      expect(res.body).toMatchObject({ complete: true, live: false });
+      expect(callNames(sdk)).not.toContain('reconcile:true');
+    });
   });
 
   it('approve: a failed decision write is 502 and nothing else happens', async () => {
