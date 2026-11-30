@@ -35,6 +35,8 @@ export const REVIEW_CHECKLIST_ID = 'review-checklist';
 // panel re-renders (e.g. when the Approve dialog opens).
 const CHECKLIST_INITIAL_VALUES = { checklist: [] };
 
+const PROFILE_PHOTO_CHECK_ID = 'profilePhotoAppropriate';
+
 const CHECKLIST_MODE_APPROVE = 'approve';
 const CHECKLIST_MODE_RIGHTS = 'rights';
 
@@ -237,7 +239,15 @@ const ChecklistForm = props => {
   const isRightsRetry = mode === CHECKLIST_MODE_RIGHTS;
   // PC-19 Fable 2: a photo that could not be loaded cannot be judged, so it cannot be approved
   // (the server refuses it as well).
-  const photoUnreadable = getReviewPhoto(profile).unreadable;
+  const reviewPhoto = getReviewPhoto(profile);
+  const photoUnreadable = reviewPhoto.unreadable;
+  // PC-19 Fable 1(c): with no photo, the photo item says so honestly. It stays the same required
+  // id (the contract and the server are unchanged); the fingerprint ties the tick to "no photo",
+  // so a photo added before the approve lands is refused as a changed profile.
+  const checkLabelId = checkId =>
+    checkId === PROFILE_PHOTO_CHECK_ID && !reviewPhoto.hasPhoto
+      ? 'ReviewPanel.check.profilePhotoNone'
+      : `ReviewPanel.check.${checkId}`;
   return (
     <FinalForm
       onSubmit={() => {}}
@@ -264,7 +274,7 @@ const ChecklistForm = props => {
                     className={css.checkRow}
                     name="checklist"
                     value={checkId}
-                    label={intl.formatMessage({ id: `ReviewPanel.check.${checkId}` })}
+                    label={intl.formatMessage({ id: checkLabelId(checkId) })}
                   />
                 ))}
               </fieldset>

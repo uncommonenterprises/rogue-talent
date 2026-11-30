@@ -18,7 +18,7 @@ const clientProfile = (business = {}) => ({
   submittedAt: '2026-11-01T17:42:00.000Z',
   overdue: true,
   resubmission: false,
-  person: { name: 'Hannah Reeve', initials: 'HR' },
+  person: { name: 'Hannah Reeve', initials: 'HR', hasPhoto: false, photo: null },
   business: {
     businessType: 'limited_company',
     companyName: 'Northlight Studio Ltd',
@@ -116,7 +116,9 @@ describe('ReviewProfilePage', () => {
     expect(screen.getByText('Not applicable')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Search Companies House' })).toBeNull();
     expect(screen.getByText('Website or social link shows a real business')).toBeInTheDocument();
-    expect(screen.getByLabelText('Profile photo is appropriate')).toBeInTheDocument();
+    // PC-19 Fable 1(c): no photo, so the photo item says so; it is still one of the 6.
+    expect(screen.getByLabelText('No profile photo (nothing to check yet)')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Profile photo is appropriate')).toBeNull();
     expect(screen.getByText('Tick all 6 to approve.')).toBeInTheDocument();
   });
 
@@ -124,6 +126,7 @@ describe('ReviewProfilePage', () => {
     const profile = clientProfile();
     profile.person = {
       ...profile.person,
+      hasPhoto: true,
       photo: {
         id: 'avatar-1',
         variants: {
@@ -136,9 +139,11 @@ describe('ReviewProfilePage', () => {
       'src',
       'https://img/avatar-m.jpg'
     );
+    expect(screen.getByLabelText('Profile photo is appropriate')).toBeInTheDocument();
     unmount();
     renderPage({ profile: clientProfile() });
     expect(screen.getByText('No photo uploaded')).toBeInTheDocument();
+    expect(screen.getByLabelText('No profile photo (nothing to check yet)')).toBeInTheDocument();
     expect(screen.queryByRole('img', { name: "Hannah Reeve's profile photo" })).toBeNull();
   });
 
@@ -197,10 +202,11 @@ describe('ReviewProfilePage', () => {
       // eslint-disable-next-line no-await-in-loop
       await user.click(screen.getByLabelText(label));
     }
-    // PC-19: five of six is not enough; the profile photo check is required too.
+    // PC-19: five of six is not enough; the profile photo item is required too, even with no
+    // photo (Fable 1(c): it then reads honestly).
     expect(screen.getByText('5 of 6 checked')).toBeInTheDocument();
     expect(approve).toBeDisabled();
-    await user.click(screen.getByLabelText('Profile photo is appropriate'));
+    await user.click(screen.getByLabelText('No profile photo (nothing to check yet)'));
     expect(approve).toBeEnabled();
     expect(screen.getByText('All 6 ticked. You can approve.')).toBeInTheDocument();
   });
@@ -457,7 +463,7 @@ describe('ReviewProfilePage', () => {
       'Company is active, not dissolved',
       'Industry and website look like a business that would book models',
       'Contact name looks like a real person, not a placeholder',
-      'Profile photo is appropriate',
+      'No profile photo (nothing to check yet)',
     ]) {
       // eslint-disable-next-line no-await-in-loop
       await user.click(screen.getByLabelText(label));

@@ -1874,6 +1874,7 @@
   "ReviewPanel.check.noNudity": "No nudity in photos",
   "ReviewPanel.check.over18": "Appears to be over 18",
   "ReviewPanel.check.profilePhotoAppropriate": "Profile photo is appropriate",
+  "ReviewPanel.check.profilePhotoNone": "No profile photo (nothing to check yet)",
   "ReviewPanel.check.ratesPlausible": "Rates look plausible",
   "ReviewPanel.check.realName": "Display name looks like a real name, not a business or contact detail",
   "ReviewPanel.check.samePerson": "Photos clearly show the same person",
