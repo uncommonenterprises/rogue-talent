@@ -20,6 +20,26 @@ const pickSelectedErrors = (ignored, entry) => {
   return value === true ? [...ignored, key] : ignored;
 };
 
+/**
+ * DPIA (RT-FB-03 Fable review 30/11/2026, finding 3): never send a request body, cookies or
+ * query string to Sentry. Webhook bodies (Stripe Connect `account.updated`, Stripe Identity)
+ * carry a date of birth, name and address; form posts carry other personal data. Applied to
+ * every event Sentry is about to send, as a second line behind `maxIncomingRequestBodySize`.
+ * Pure: returns the same event with those fields removed.
+ *
+ * @param {Object} event - a Sentry event
+ * @returns {Object} the event, scrubbed
+ */
+const scrubSentryEvent = event => {
+  if (event && event.request && typeof event.request === 'object') {
+    delete event.request.data;
+    delete event.request.cookies;
+    delete event.request.query_string;
+  }
+  return event;
+};
+exports.scrubSentryEvent = scrubSentryEvent;
+
 // Initialize Sentry ~ the way their suggested approach using instrument.js would have done it.
 if (SENTRY_DSN) {
   const ignoreErrors = Object.entries(ingoreErrorsMap).reduce(pickSelectedErrors, []);
@@ -28,7 +48,16 @@ if (SENTRY_DSN) {
   // exceptions from starting the server etc. but does not catch the
   // ones thrown from Express.js middleware functions. For those
   // an error handler has to be added to the Express app.
-  Sentry.init({ dsn: SENTRY_DSN, environment: ENV, ignoreErrors });
+  Sentry.init({
+    dsn: SENTRY_DSN,
+    environment: ENV,
+    ignoreErrors,
+    // No request bodies attached at source (overrides the default Http integration)...
+    integrations: [Sentry.httpIntegration({ maxIncomingRequestBodySize: 'none' })],
+    // ...and stripped again before anything is sent.
+    beforeSend: scrubSentryEvent,
+    beforeSendTransaction: scrubSentryEvent,
+  });
 }
 
 /**

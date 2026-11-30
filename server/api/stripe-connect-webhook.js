@@ -59,10 +59,17 @@ module.exports = (req, res) => {
   return modelVisibility
     .reconcileFromConnectEvent(event)
     .then(result => {
-      log.error(
-        new Error('Account-status Connect webhook processed'),
+      // A processed event is not an error: stdout only, never Sentry (the request body holds
+      // the model's date of birth, name and address; DPIA, RT-FB-03 Fable finding 3).
+      log.info(
+        'Account-status Connect webhook processed',
         'acct-status-connect-webhook-processed',
-        { accountId: event?.account || null, result }
+        {
+          accountId: event?.account || null,
+          reconciled: result?.reconciled === true,
+          action: result?.action || null,
+          why: result?.why || null,
+        }
       );
       // Always 200 so Stripe considers the event delivered; the outcome is logged.
       return res.status(200).json({ received: true, result });
