@@ -62,8 +62,11 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 const IMAGE_VARIANTS = ['scaled-small', 'scaled-medium', 'scaled-large', 'scaled-xlarge'];
 
-// PC-19: a client's profile photo is on the checklist, so the review page shows it.
-const PROFILE_IMAGE_VARIANTS = ['square-small2x', 'scaled-medium'];
+// PC-19: a client's profile photo is on the checklist, so the review page shows it. The page
+// shows one of these two; a photo with neither cannot be approved (Fable 2).
+const PROFILE_IMAGE_DISPLAY_VARIANTS = ['square-small2x', 'scaled-medium'];
+// Fable 9: plus the full-size variant, which the photo links to (2400px on the long side).
+const PROFILE_IMAGE_VARIANTS = [...PROFILE_IMAGE_DISPLAY_VARIANTS, 'scaled-xlarge'];
 
 // What the review page and the approve re-read both include, so the fingerprint sees the same
 // relationships (the profile photo id) on both reads.
@@ -144,7 +147,7 @@ const hasProfileImageRelationship = user => {
  * @returns {boolean}
  */
 const isViewableProfileImage = picked =>
-  !!picked && PROFILE_IMAGE_VARIANTS.some(name => !!picked.variants?.[name]?.url);
+  !!picked && PROFILE_IMAGE_DISPLAY_VARIANTS.some(name => !!picked.variants?.[name]?.url);
 
 /**
  * PC-19: the user's profile photo, and whether it could be read.

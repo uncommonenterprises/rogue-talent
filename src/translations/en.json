@@ -1981,6 +1981,7 @@
   "ReviewProfilePage.notWaitingTitle": "This isn't waiting for review",
   "ReviewProfilePage.profilePhoto": "Profile photo",
   "ReviewProfilePage.profilePhotoAlt": "{name}'s profile photo",
+  "ReviewProfilePage.profilePhotoFullSize": "Open full size",
   "ReviewProfilePage.profilePhotoUnreadable": "Photo could not be loaded, do not approve. Reload the page; if it still will not load, tell the tech team.",
   "ReviewProfilePage.registeredOffice": "Registered office",
   "ReviewProfilePage.reviewerBanner": "Reviewer view. This is {name}'s profile as clients will see it once approved and verified. It is not visible to clients yet.",

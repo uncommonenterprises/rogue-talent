@@ -131,6 +131,7 @@ describe('ReviewProfilePage', () => {
         id: 'avatar-1',
         variants: {
           'scaled-medium': { name: 'scaled-medium', url: 'https://img/avatar-m.jpg' },
+          'scaled-xlarge': { name: 'scaled-xlarge', url: 'https://img/avatar-xl.jpg' },
         },
       },
     };
@@ -139,6 +140,11 @@ describe('ReviewProfilePage', () => {
       'src',
       'https://img/avatar-m.jpg'
     );
+    // Fable 9: links to the full-size image in a new tab.
+    const fullSize = screen.getByRole('link', { name: /Open full size/ });
+    expect(fullSize).toHaveAttribute('href', 'https://img/avatar-xl.jpg');
+    expect(fullSize).toHaveAttribute('target', '_blank');
+    expect(fullSize).toHaveAttribute('rel', expect.stringContaining('noopener'));
     expect(screen.getByLabelText('Profile photo is appropriate')).toBeInTheDocument();
     unmount();
     renderPage({ profile: clientProfile() });

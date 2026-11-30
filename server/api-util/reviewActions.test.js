@@ -495,7 +495,11 @@ describe('planAction', () => {
       expect(sdk.users.show).toHaveBeenCalledWith(
         expect.objectContaining({
           include: expect.arrayContaining(['profileImage']),
-          'fields.image': ['variants.square-small2x', 'variants.scaled-medium'],
+          'fields.image': [
+            'variants.square-small2x',
+            'variants.scaled-medium',
+            'variants.scaled-xlarge',
+          ],
         })
       );
     }

@@ -405,7 +405,11 @@ describe('loadReviewProfile', () => {
     expect(sdk.users.show).toHaveBeenCalledWith({
       id: MODEL_ID,
       include: ['effectivePermissionSet', 'stripeAccount', 'profileImage'],
-      'fields.image': ['variants.square-small2x', 'variants.scaled-medium'],
+      'fields.image': [
+        'variants.square-small2x',
+        'variants.scaled-medium',
+        'variants.scaled-xlarge',
+      ],
     });
     expect(sdk.listings.query).toHaveBeenCalledWith(
       expect.objectContaining({ authorId: MODEL_ID, include: ['images'] })

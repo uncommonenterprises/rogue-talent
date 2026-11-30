@@ -188,17 +188,23 @@ const MiniSummary = ({ profile }) => (
 );
 
 /**
- * The profile photo itself (uncropped), "could not be loaded, do not approve", or "No photo
- * uploaded". Shared by the client photo row and the model avatar block.
+ * The profile photo itself (uncropped, linked to the full-size image in a new tab), "could not
+ * be loaded, do not approve", or "No photo uploaded". Shared by the client photo row and the
+ * model avatar block.
  */
 const ReviewPhoto = ({ photo, name }) => {
   const intl = useIntl();
   return photo.url ? (
-    <img
-      className={css.profilePhoto}
-      src={photo.url}
-      alt={intl.formatMessage({ id: 'ReviewProfilePage.profilePhotoAlt' }, { name: name || '' })}
-    />
+    <ExternalLink href={photo.fullUrl} className={css.photoLink}>
+      <img
+        className={css.profilePhoto}
+        src={photo.url}
+        alt={intl.formatMessage({ id: 'ReviewProfilePage.profilePhotoAlt' }, { name: name || '' })}
+      />
+      <span className={css.photoLinkText}>
+        <FormattedMessage id="ReviewProfilePage.profilePhotoFullSize" />
+      </span>
+    </ExternalLink>
   ) : photo.unreadable ? (
     <span className={css.photoError} role="alert">
       <FormattedMessage id="ReviewProfilePage.profilePhotoUnreadable" />
