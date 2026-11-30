@@ -3,7 +3,7 @@
 The company's working memory. **Every CEO session reads this first and updates it before it ends.**
 Rules for who decides what: `docs/governance.md`. Full decision history: `docs/team-decision-log.md`.
 
-Last updated: 29/11/2026 16:30 (CEO report session). Owed for the 30/11 report: the secret-rotation and repo-private script for Neil (B12); put the B13 safety policy pack to Neil first (he chose 29/11: "Let's leave it for tomorrow."). Queued work from 29/11 board answers: replace "Rogue Talent Ltd" with Uncommon Enterprises Ltd in the briefs and draft legal texts; international expansion plan + free-cash-flow model, advisor-reviewed; reviewer guide and low-effort review tool.
+Last updated: 30/11/2026 10:40 (CEO 09:00 work session). Owed for the 30/11 16:00 report: put the B13 safety policy pack to Neil (deferred 29/11); B26 now (a)-(h); B12 is now also the blocker for both briefs (Fable). Next work session (13:00): Fable review of RT-FB-03 (running at close of 09:00 if not back), Fable check of the plan v2 cash table, client bio without links, operator-accept removal (finding 6).
 
 ## Objective
 
@@ -11,7 +11,9 @@ Last updated: 29/11/2026 16:30 (CEO report session). Owed for the 30/11 report: 
 - **Strategy (board, 29/11/2026):** models only; grow by rapid international expansion to become the leading global platform for booking models.
 - **Financial objective (board, 29/11/2026, replaces the GBP 10m revenue target):** free cash flow is the key metric. First milestone: **GBP 1m free cash flow a year**. Next level to be set once reached (most likely GBP 3m a year). Must not need Neil to run it.
 
-## Where we are (29/11/2026)
+## Where we are (30/11/2026)
+
+- **30/11 09:00 session:** fake social proof removed and verified live; booking window 90 -> 75 days with a server check, verified live; PC-19 Fable fixes merged; payment clauses and briefs updated for Fable's review (not sendable until B12 and B26); international plan v2 drafted and Fable-reviewed; RT-FB-03 rebuilt on main, awaiting Fable.
 
 - **Built and verified on test (test.roguetalent.co, marketplace `ndstealth1-test`):**
   - model onboarding and profile wizard;
@@ -77,10 +79,10 @@ Target launch: invite-only London, early 2027. The date depends on how much lega
    - an ethnicity consent tick (L6);
    - the in-app contract set to v4;
    - "escrow" and "not an agency" removed.
-2. **Review tool stage 2: Fable code review** (advisor, running), then fix what it finds.
+2. DONE 29/11-30/11: stage 2 Fable review fixed; PC-19 Fable fixes merged 30/11 (to 67f7470ed). NEXT: Fable re-check of the PC-19 fixes; render client bios on /u/:id without links (CEO decision 30/11).
    - Stage 2 itself is built and verified live on test (29/11).
    - Known bug: the `reviewQueuedAt` sweep stamps "now" for people who were already waiting. Felix shows "Just now" instead of 24 days.
-3. **Model 18+ check (RT-FB-03).**
+3. **Model 18+ check (RT-FB-03).** 30/11: rebuilt as `rt-fb-03-rebased` (34cf6747f), gates pass, Fable code review running. Before merging: plan the flag backfill (every model unbookable until written) and confirm STRIPE_SECRET_KEY on Railway (approvals queue).
    - The branch `rt-fb-03-verified-id-age-check` (74e480c9a) is held.
    - Run the date-of-birth presence check on any test model that has finished Stripe; don't wait on Felix.
    - Then Fable review and merge.
@@ -89,7 +91,7 @@ Target launch: invite-only London, early 2027. The date depends on how much lega
    - Also bring the in-app contract text up to the v3 draft, still marked DRAFT. It is an older draft that contradicts the summaries.
 5. **Review tool stage 2b** (close a flagged case, R08). Build once Neil answers the safety policy pack (in the 30/11 report).
 6. **Fable code review of every pre-launch flow** in docs/pre-launch-human-review.md (it replaces the human review). Work through the rows, safety-critical first, and record each review against its row.
-7. **Strategy and business plan rewrite** for the board's direction:
+7. 30/11: v2 drafted and Fable-reviewed (docs/ceo/strategy/2026-11-30-international-plan-and-fcf-v2-DRAFT.md). Next: Fable checks the cash table; then Q1-Q5 to the board. Launch requirement from it: shoots only in launched countries (Terms + product), before London goes live. Was: **Strategy and business plan rewrite** for the board's direction:
    - models only, global expansion, the free cash flow target;
    - what international means for the product: currencies, Stripe countries, languages, the order of cities after London;
    - unit economics to GBP 1m free cash flow.
@@ -103,8 +105,8 @@ Target launch: invite-only London, early 2027. The date depends on how much lega
    - outreach lists;
    - an LGDG brands onboarding plan, since they are the first clients.
 9. **Console follow-ups (need Neil signed in to test Console in the built-in browser):** Ethnicity listing field optional + not searchable; rewrite the Safety page (/p/safety), which claims everyone is ID-verified; disable the UserPermissionsChanged and ListingApproved built-in emails.
-8b. **Fable review of the redrafted payment clauses** (Terms 14, 17, 22, 23; release 1A(e), commits 060485f00 and ed1ac79c2) before either brief goes out.
-9a. DONE 29/11 (a79c15c15, bdc28159e): landing headlines truthful; PC-19 photo item + client photo on the review page. NEXT: **Fable review of bdc28159e** (review-tool code); **remove fake social proof before any real visitor** (CEO decision 29/11: the invented "Mara Voss" testimonial and "every day" claim on ModelsLandingPage, the "Trusted by..." logo placeholders and made-up "Available this week" strip on ClientsLandingPage - replace with honest content or remove; fake reviews breach UK consumer law); client photo changes after approval need re-review (fold into B24c); update OSA risk assessment row 18 (PC-19 now built). Was: **Make the hard-coded "verified" landing headlines truthful** (LandingPageMarketing: ClientsLandingPage, GeneralLandingPage), same rule as PC-18. PC-19 ("Profile photo is appropriate" client checklist item) goes to the review-tool developer after hardening lands.
+8b. DONE 30/11 (review docs/ceo/reviews/2026-11-30-payment-clauses-fable.md; fixes 98542541c). Still open before any brief goes: B12, B26 answers, part-refund test on test Stripe, operator-accept removal or never-use rule, invoices as a launch gate. Was: **Fable review of the redrafted payment clauses** (Terms 14, 17, 22, 23; release 1A(e), commits 060485f00 and ed1ac79c2) before either brief goes out.
+9a. DONE 30/11: fake social proof removed (78f260a80, verified live); Fable review of bdc28159e done and fixed. Still: OSA row 18 must not say 'built' until B24c covers clients; clean the old Console landing asset ('rise to the top'). Earlier: DONE 29/11 (a79c15c15, bdc28159e): landing headlines truthful; PC-19 photo item + client photo on the review page. NEXT: **Fable review of bdc28159e** (review-tool code); **remove fake social proof before any real visitor** (CEO decision 29/11: the invented "Mara Voss" testimonial and "every day" claim on ModelsLandingPage, the "Trusted by..." logo placeholders and made-up "Available this week" strip on ClientsLandingPage - replace with honest content or remove; fake reviews breach UK consumer law); client photo changes after approval need re-review (fold into B24c); update OSA risk assessment row 18 (PC-19 now built). Was: **Make the hard-coded "verified" landing headlines truthful** (LandingPageMarketing: ClientsLandingPage, GeneralLandingPage), same rule as PC-18. PC-19 ("Profile photo is appropriate" client checklist item) goes to the review-tool developer after hardening lands.
 10. **Replace the built-in Sharetribe emails that say "listing"** (ListingApproved, UserPermissionsChanged) with our own.
 11. **Ux-tester walk** of the model's own calendar preview and the F5c/F8 journeys at 1280 and 375.
 
@@ -167,14 +169,16 @@ Target launch: invite-only London, early 2027. The date depends on how much lega
 | B22 | **AI tools and real users' data:** Claude (Anthropic) and Composio read hi@roguetalent.co, so they will see users' emails once live. Either list them as processors in the privacy notice, or keep real users' mail out of the AI-read inbox (e.g. a separate support@ not connected) | List them as processors (honest, keeps the CEO effective) and check their DPAs | 29/11/2026 |
 | B23 | **Terms judgement calls:** liability floor (now drafted as GBP [5,000 or the insurance limit], Terms 6.3); the "we comply with the agency rules" statement is DROPPED after the 29/11 reg. 8 decision; transfer of the Terms to a buyer of the business (Terms 9) | Yes to all three, subject to Fable's review | 29/11/2026 |
 | B25 | **Safety policy pack 2 (OSA assessments, docs/compliance/):** (1) Neil is the named accountable person for online safety; safety lead Neil, deputy Felix; (2) adult content: no nudity or sexual content anywhere at launch, lingerie/swimwear allowed, remove the TFP shoot type, client confirms at checkout; (3) private residence: model opts in (off by default), only ID-verified limited companies may book residence shoots in invite-only, ask "who will be present", model may bring a companion; (4) children's access: messaging, enquiries, booking, free dates and a model going live all behind the ID-verified 18+ check, profiles stay public to logged-out visitors; (5) mandatory reporting: suspected child to police 101, CSAM or grooming to the NCA (legal duty, register on the NCA portal first), trafficking or coercion to police 101 + Modern Slavery Helpline; the safety lead reports; (6) weekend cover: check safety@ once a day at weekends in invite-only; (7) retention 6 years upheld, 12 months cleared | Approve all seven | 29/11/2026 |
-| B26 | **Booking terms questions (from the payment-clause redraft):** (a) dispute window - as built it closes when the model is paid, usually the next working day after the shoot (short for clients); (b) our 15% fee on a part refund; (c) a target time for deciding disputes; (d) who decides disputes on LGDG bookings (someone with no LGDG role, so not Neil or Lucy) | (a) 48 hours after the shoot before payout; (b) refund the fee in proportion; (c) 5 working days; (d) Felix or the CEO with Felix sign-off | 29/11/2026 |
+| B26 | **Booking terms questions (from the payment-clause redraft, completed 30/11 after Fable):** (a) dispute window (needs a payout guard: money); (b) our 15% fee on an agreed split; (c) dispute decision time; (d) who decides disputes on LGDG bookings; (e) overtime (release 1A(b)); (f) materially different work (1A(c)); (g) client no-show (1A(d)); (h) late-payment days [14] and the rate (4% a year above Bank of England base, contractual) in Terms 18(e). Also: if we cancel a confirmed booking (e.g. safety), full refund and the model is not paid (Terms 16) | (a) 48 hours after the shoot before payout; (b) in proportion; (c) aim 5, always within 20 working days; (d) Felix (Fable: the CEO is an AI and refunds are money); (e)-(h) CEO to bring recommendations in the report; cancel rule yes | 29/11/2026 |
 | B12 | Rotate the leaked Sharetribe secret and take the repo private this week. Script ready: docs/ceo/packs/b12-rotate-secret-and-go-private.md (about 30-35 min in two sittings; Part B must avoid the 09:00/13:00/16:00 sessions). Needs Neil's yes to DELETE the old public repo at the end (one-way; recommended, otherwise board and legal docs stay public). The leak was the Marketplace API secret only; Integration secret, CRON_SECRET and REVIEW_CASE_KEY were never committed | Yes, this week; delete the old repo once checks pass | 29/11/2026 |
 
 ## Approvals queue (actions needing Neil's yes)
 
 - **Railway: check REVIEW_CASE_KEY.** If set, it must be at least 32 characters, or flags and declines in the review tool return 503. If unset, set a long random value (32+ characters) before any real flag, and never rotate it. (Raised 29/11/2026.)
 
-- None yet.
+- **Railway: confirm STRIPE_SECRET_KEY is set** (needed by SAF-03 and by the RT-FB-03 18+ check; without it every model stays hidden and unbookable once RT-FB-03 merges). (Raised 30/11/2026.)
+- **Stripe test data check for RT-FB-03:** either log the Railway CLI back in (`railway login`, Neil types it), or add the TEST-mode Stripe secret key to the gitignored local .env yourself. Then the developer re-runs a read-only check that each test model's Stripe DOB is readable (yes/no only). (Raised 30/11/2026.)
+- **Console (signed in, test):** remove the old landing-page section text "The best talent and the best clients rise to the top" from the hosted landing asset. (Raised 30/11/2026.)
 
 ## Who is doing what
 
@@ -188,6 +192,13 @@ Target launch: invite-only London, early 2027. The date depends on how much lega
 | ux-designer | R08 flagged-case outcome screen | Done 29/11 (bbe5b7d41) |
 | advisor | Launch critical path + go-to-market review | Done 29/11 (docs/ceo/advisor-2026-11-29-launch-and-gtm.md) |
 | product-manager | External packs (solicitor, accountant, human reviewer, Stripe DAC7) + runbook v3 | Done 29/11 (a50693581, ad151d47d); packs in docs/ceo/packs/ |
+| developer | Remove fake social proof | Done 30/11 (78f260a80), verified live |
+| developer | Booking window 75 days + server check | Done 30/11 (cdf8905b0), verified live |
+| developer | PC-19 Fable fixes | Done 30/11 (to 67f7470ed); deployed |
+| developer | RT-FB-03 rebuilt on main | Branch rt-fb-03-rebased (34cf6747f), not merged |
+| advisor | Fable reviews: payment clauses, PC-19, international plan | Done 30/11 (docs/ceo/reviews/2026-11-30-*) |
+| advisor | Fable code review of RT-FB-03 | Running 30/11 |
+| product-manager | Payment-clause fixes in drafts; international plan v1 and v2 | Done 30/11 (98542541c; strategy v2 uncommitted until close) |
 
 ## Known risks
 
