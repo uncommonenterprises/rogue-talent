@@ -22,6 +22,7 @@ const reconcileOwnListing = require('./api/reconcile-own-listing');
 const verifyNudge = require('./api/verify-nudge');
 const resubmitForReview = require('./api/resubmit-for-review');
 const reviewDecisionEmails = require('./api/review-decision-emails');
+const ageBackfill = require('./api/age-backfill');
 const reviewAccess = require('./api/review-access');
 const reviewQueue = require('./api/review-queue');
 const reviewProfile = require('./api/review-profile');
@@ -95,6 +96,10 @@ router.post('/resubmit-for-review', resubmitForReview);
 // scheduled cron (every 10 minutes) pings this with the CRON_SECRET. Dormant + fail-safe until
 // provisioned (see server/api/review-decision-emails.js).
 router.post('/cron/review-decision-emails', reviewDecisionEmails);
+
+// RT-FB-03 Fable finding 8: ONE-OFF backfill of the model 18+ check for already-published
+// profiles. CRON_SECRET-protected, not scheduled, dry run supported (see server/api/age-backfill.js).
+router.post('/cron/age-backfill', ageBackfill);
 
 // Review tool stage 1 (READ-ONLY): reviewers' queue and review page data. Reviewers (metadata
 // roles) and admins (REVIEW_ADMIN_USER_IDS) only, checked from the caller's own session on every
