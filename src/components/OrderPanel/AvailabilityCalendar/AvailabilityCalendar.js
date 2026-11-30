@@ -25,7 +25,7 @@ import css from './AvailabilityCalendar.module.css';
 
 // Months fetched ahead when the calendar first shows: the page already loads this month and the
 // next (ListingPage.duck.js loadData); these two more match the phone sheet's four-month stack,
-// which covers the 90-day bookable window.
+// which covers the 75-day bookable window (config.stripe.dayCountAvailableForBooking).
 const PREFETCH_OFFSETS = [2, 3];
 // Monday 2 to Sunday 8 November 2026, used only to print the weekday headings (week starts
 // Monday) in the visitor's language.

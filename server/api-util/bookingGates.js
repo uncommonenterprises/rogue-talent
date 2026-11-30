@@ -19,7 +19,12 @@
  *      start today or inside the model's min_booking_notice (listing time zone), the same rule
  *      the date picker applies. Runs for speculative and real calls. Fails CLOSED when the
  *      listing or its time zone is missing.
- * All three must run BEFORE getTrustedSdk, and coexist with Sharetribe's own native
+ *   5. Booking window (bookingWindowGate.js, CEO decision 30/11/2026): a booking may not start
+ *      more than 75 days ahead (config.stripe.dayCountAvailableForBooking, listing time zone),
+ *      the same window the date pickers apply, because Stripe holds a payment for at most 90
+ *      days. Generic "not available" error. Runs for speculative and real calls. Fails CLOSED
+ *      when the listing or its time zone is missing.
+ * All of them must run BEFORE getTrustedSdk, and coexist with Sharetribe's own native
  * email-verification / initiateTransactions permission gate.
  *
  * Inputs must be resolved SERVER-SIDE: the listing from sdk.listings.show (initiate) or from
@@ -31,6 +36,7 @@ const { enforceResidenceBoundary } = require('./residenceBoundary');
 const { enforceClientIdentityVerification } = require('./clientIdentityGate');
 const { enforceProviderVerified } = require('./providerVerifiedGate');
 const { enforceMinimumNotice } = require('./minimumNoticeGate');
+const { enforceBookingWindow } = require('./bookingWindowGate');
 
 // Transitions that turn an existing transaction into a payable booking request. Only these
 // run the gates in transition-privileged; every other privileged transition (e.g. a provider
@@ -83,7 +89,8 @@ const enforceBookingGates = ({
   enforceResidenceBoundary({ listing, providerId, existingProtectedData, orderData, bodyParams })
     .then(() => enforceClientIdentityVerification({ sdk, isSpeculative }))
     .then(() => enforceProviderVerified({ listing, providerId, isSpeculative }))
-    .then(() => enforceMinimumNotice({ listing, orderData, bodyParams }));
+    .then(() => enforceMinimumNotice({ listing, orderData, bodyParams }))
+    .then(() => enforceBookingWindow({ listing, orderData, bodyParams }));
 
 module.exports = {
   enforceBookingGates,

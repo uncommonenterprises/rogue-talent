@@ -7,15 +7,22 @@ To make Stripe connection work, you also need to set Stripe's private key in the
 
 export const publishableKey = process.env.REACT_APP_STRIPE_PUBLISHABLE_KEY;
 
-// A maximum number of days forwards during which a booking can be made.
-// This is limited due to Stripe holding funds up to 90 days from the
-// moment they are charged. However, US accounts can hold funds up to 2 years.
-// https://docs.stripe.com/connect/manual-payouts
+// A maximum number of days forwards during which a booking can be made (how far ahead a
+// booking may START: the last bookable start day is today + (count - 1) days).
 //
-// If your marketplace is for US only, you should also be aware that available
-// time slots can only be fetched for 366 days into the future.
+// Rogue Talent: 75 days, not the template's 90. Stripe can hold a charged payment for at most
+// 90 days (https://docs.stripe.com/connect/manual-payouts), and the model's rate is held until
+// the shoot ends plus the 5-day automatic payout, and longer if the client raises a dispute in
+// that time. A booking started 90 days ahead would let the hold expire before payout, so the
+// window is 90 minus the 5-day auto-payout, minus room for a dispute.
+// CEO decision 30/11/2026 (docs/ceo/reviews/2026-11-30-payment-clauses-fable.md, finding 7).
+//
+// The server enforces the same window (server/api-util/bookingWindowGate.js
+// MAX_DAYS_AHEAD_FOR_BOOKING); a server test pins the two numbers equal, so change both.
+//
+// Available time slots can only be fetched for 366 days into the future.
 // https://www.sharetribe.com/api-reference/marketplace.html#query-time-slots
-export const dayCountAvailableForBooking = 90;
+export const dayCountAvailableForBooking = 75;
 
 /**
  * Default merchant category code (MCC)
