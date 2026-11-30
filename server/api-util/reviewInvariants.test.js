@@ -9,6 +9,7 @@ const {
   runInvariantSweep,
   clientHasRightsWithoutApproval,
   authorFailsGateA,
+  authorFailsAgeCheck,
 } = require('./reviewInvariants');
 
 const ALLOW = 'permission/allow';
@@ -122,7 +123,10 @@ describe('runInvariantSweep', () => {
   it('hides published profiles of unapproved or held models, and only those', async () => {
     const sdk = makeSdk({
       people: [
-        person('m-ok', { userType: 'model', metadata: { reviewDecision: 'approved' } }),
+        person('m-ok', {
+          userType: 'model',
+          metadata: { reviewDecision: 'approved', age_verified_18plus: true },
+        }),
         person('m-held', {
           userType: 'model',
           metadata: { reviewDecision: 'approved', reviewHold: true },
@@ -145,6 +149,43 @@ describe('runInvariantSweep', () => {
     expect(sdk.listings.query).toHaveBeenCalledWith(
       expect.objectContaining({ pub_listingType: 'model-profile', states: 'published' })
     );
+  });
+
+  // RT-FB-03 Fable finding 5: the sweep enforces the 18+ check too.
+  it('hides published profiles of approved models not confirmed 18+, or flagged under 18', async () => {
+    const approved = { reviewDecision: 'approved' };
+    const sdk = makeSdk({
+      people: [
+        person('m-adult', {
+          userType: 'model',
+          metadata: { ...approved, age_verified_18plus: true },
+        }),
+        person('m-noflag', { userType: 'model', metadata: approved }),
+        person('m-string', {
+          userType: 'model',
+          metadata: { ...approved, age_verified_18plus: 'true' },
+        }),
+        person('m-flagged', {
+          userType: 'model',
+          metadata: { ...approved, age_verified_18plus: true, age_check_failed: true },
+        }),
+      ],
+      listings: [
+        published('l1', 'm-adult'),
+        published('l2', 'm-noflag'),
+        published('l3', 'm-string'),
+        published('l4', 'm-flagged'),
+      ],
+    });
+    const reconcile = okReconcile();
+    const summary = await runInvariantSweep({ integrationSdk: sdk, flowEnabled: true, reconcile });
+    expect(reconcile.mock.calls.map(c => c[0].userId)).toEqual([
+      'm-noflag',
+      'm-string',
+      'm-flagged',
+    ]);
+    expect(summary).toMatchObject({ listingsClosed: 3, listingsClosedAge: 3 });
+    expect(authorFailsAgeCheck(null)).toBe(true);
   });
 
   it('removes booking rights from clients without an approved decision, and only those', async () => {
@@ -178,7 +219,7 @@ describe('runInvariantSweep', () => {
     // Approved between the scan and the fix.
     sdk.users.show.mockImplementation(({ id }) => {
       const p = sdk.byId.get(id);
-      p.attributes.profile.metadata = { reviewDecision: 'approved' };
+      p.attributes.profile.metadata = { reviewDecision: 'approved', age_verified_18plus: true };
       return Promise.resolve({ data: { data: p } });
     });
     const reconcile = okReconcile();

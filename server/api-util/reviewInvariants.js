@@ -7,8 +7,9 @@
  * never on a dry run.
  *
  *   1. No published model profile whose author fails Gate A (active AND reviewDecision
- *      'approved'; a hold or a reviewCase means no decision). Such a profile is CLOSED (hidden)
- *      through the normal reconcile.
+ *      'approved'; a hold or a reviewCase means no decision), or (RT-FB-03 Fable finding 5) has
+ *      not been confirmed 18+ (age_verified_18plus !== true, or age_check_failed). Such a
+ *      profile is CLOSED (hidden) through the normal reconcile.
  *   2. No client holding initiateTransactions without an approved decision. Their right is set
  *      to DENY. (Enquiries are not privileged, so this permission is the only thing that stops
  *      an unapproved client starting one.)
@@ -66,6 +67,25 @@ const clientHasRightsWithoutApproval = user =>
  */
 const authorFailsGateA = author => !isUserGateAPassed(author, { flowEnabled: true });
 
+/**
+ * RT-FB-03 Fable finding 5: has this author NOT been confirmed 18+? A published model needs
+ * metadata age_verified_18plus === true (written only after a fresh Stripe read shows a
+ * Stripe-verified adult) and no sticky age_check_failed. Pure; fails closed (null author).
+ * @param {Object} author - Integration API user
+ * @returns {boolean}
+ */
+const authorFailsAgeCheck = author => {
+  const metadata = author?.attributes?.profile?.metadata || {};
+  return metadata.age_verified_18plus !== true || metadata.age_check_failed === true;
+};
+
+/**
+ * Should a published model profile by this author be hidden? Gate A or the 18+ check failing.
+ * @param {Object} author
+ * @returns {boolean}
+ */
+const publishedModelMustHide = author => authorFailsGateA(author) || authorFailsAgeCheck(author);
+
 const showUser = (integrationSdk, userId) =>
   integrationSdk.users
     .show({ id: userId })
@@ -107,6 +127,7 @@ const runInvariantSweep = ({
     configured: false,
     publishedChecked: 0,
     listingsClosed: 0,
+    listingsClosedAge: 0,
     listingsCloseFailed: 0,
     clientsChecked: 0,
     rightsDenied: 0,
@@ -141,7 +162,7 @@ const runInvariantSweep = ({
         summary.publishedChecked += 1;
         const authorId = listing?.relationships?.author?.data?.id?.uuid;
         const author = authorId ? included.get(`user/${authorId}`) : null;
-        if (authorId && authorFailsGateA(author) && !authorIds.includes(authorId)) {
+        if (authorId && publishedModelMustHide(author) && !authorIds.includes(authorId)) {
           authorIds.push(authorId);
         }
       });
@@ -150,12 +171,16 @@ const runInvariantSweep = ({
           chain.then(() =>
             lock(userId, () =>
               showUser(integrationSdk, userId).then(fresh => {
-                if (fresh && !authorFailsGateA(fresh)) {
-                  return null; // approved since the scan: leave it
+                if (fresh && !publishedModelMustHide(fresh)) {
+                  return null; // approved / confirmed 18+ since the scan: leave it
                 }
+                const ageReason = !fresh || authorFailsAgeCheck(fresh);
                 return reconcile({ userId, verified: false, reason: 'invariant-sweep' }).then(r => {
                   if (r?.reconciled && r.action === 'close') {
                     summary.listingsClosed += 1;
+                    if (ageReason) {
+                      summary.listingsClosedAge += 1;
+                    }
                   } else if (r?.why === 'error' || r?.why === 'not-configured') {
                     summary.listingsCloseFailed += 1;
                   }
@@ -307,5 +332,7 @@ const runInvariantSweep = ({
 module.exports = {
   clientHasRightsWithoutApproval,
   authorFailsGateA,
+  authorFailsAgeCheck,
+  publishedModelMustHide,
   runInvariantSweep,
 };

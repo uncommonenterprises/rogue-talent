@@ -1134,6 +1134,18 @@ describe('applyReviewAction', () => {
       expect(sdk.users.updateProfile).not.toHaveBeenCalled();
     });
 
+    // Fable finding 5: the 409 path also hides a profile that is already published.
+    it('an age refusal hides an already-published profile', async () => {
+      const sdk = makeSdk({
+        user: modelUser({ age_check_failed: true, reviewDecision: 'approved' }),
+        listings: [modelListing('published')],
+      });
+      const res = await approveModel(sdk, { getStripeFlags: () => Promise.resolve(null) });
+      expect(res.status).toBe(409);
+      expect(callNames(sdk)).toContain('reconcile:false');
+      expect(sdk.state.listings[0].attributes.state).toBe('closed');
+    });
+
     it('adult (e.g. 18 today): approved, 18+ flag recorded BEFORE the profile goes live', async () => {
       const sdk = makeSdk({ user: modelUser(), listings: [modelListing()] });
       const res = await approveModel(sdk, { getStripeFlags: flagsWith('adult') });

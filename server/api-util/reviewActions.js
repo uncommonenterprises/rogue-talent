@@ -732,6 +732,17 @@ const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
         caseStoreReady: isCaseStoreConfigured(env),
       });
       if (!plan.ok) {
+        // RT-FB-03 Fable finding 5: an age refusal on a model also hides their profile (it may
+        // be published from before the check existed). Best-effort; the sweep retries.
+        if (plan.body?.error === 'age-check-failed' && target?.kind === KIND_MODEL) {
+          return reconcile({
+            userId: target.user.id.uuid,
+            verified: false,
+            reason: 'review-approve-age-refused',
+          })
+            .catch(err => log.error(err, 'review-age-refused-hide-failed', ctx))
+            .then(() => ({ status: plan.status, body: plan.body }));
+        }
         return { status: plan.status, body: plan.body };
       }
       const { user, kind } = target;
