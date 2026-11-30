@@ -313,6 +313,10 @@ const relatedId = (resource, name) => resource?.relationships?.[name]?.data?.id?
 /**
  * The model's connected Stripe account id: the user's stripeAccount relationship when included,
  * else the id the reconcile stamps on the listing (modelVisibility.js).
+ *
+ * DISPLAY ONLY (queue chip, review panel). The listing fallback is author-writable, so this must
+ * never feed an age or publish decision: those use modelVisibility.getOwnStripeAccountId
+ * (RT-FB-03 Fable finding 1).
  * @param {Object} user
  * @param {Map} includedMap
  * @param {Object} [listing]

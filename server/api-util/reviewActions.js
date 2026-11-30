@@ -50,12 +50,7 @@ const {
   REVIEW_HOLD_METADATA_KEY,
 } = require('./reviewDecision');
 const { isStaffUser } = require('./reviewerRoles');
-const {
-  isBlockedUser,
-  hasSubmittedBusinessDetails,
-  indexIncluded,
-  getStripeAccountIdFor,
-} = require('./reviewQueue');
+const { isBlockedUser, hasSubmittedBusinessDetails, indexIncluded } = require('./reviewQueue');
 const {
   isValidUserId,
   pickSubmittedModelListing,
@@ -79,6 +74,7 @@ const {
   computeModelVerified,
   recordModelAgeOutcome,
   hasFailedAgeCheck: hasModelAgeFlag,
+  getOwnStripeAccountId,
 } = require('./modelVisibility');
 const { getStripeAccountFlags } = require('./stripeConnectStatus');
 const { AGE_STATUS_UNDER_18 } = require('./ageCheck');
@@ -296,7 +292,9 @@ const loadTarget = (integrationSdk, userId) =>
             listing,
             businessType: profile.protectedData?.business_type || null,
             rights: getEffectiveRights(user, permissionSet),
-            stripeAccountId: listing ? getStripeAccountIdFor(user, included, listing) : null,
+            // RT-FB-03 Fable 1: ONLY the user's own Stripe relationship, never the listing
+            // stamp (author-writable). This id drives the age check and going live.
+            stripeAccountId: listing ? getOwnStripeAccountId(user, included) : null,
             // PC-19 Fable 2: none | shown | unreadable | not-read
             photoState: getProfilePhoto(user, included).state,
           };

@@ -1042,6 +1042,47 @@ describe('applyReviewAction', () => {
     expect(callNames(unknownSdk)).not.toContain('reconcile:true');
   });
 
+  describe('RT-FB-03 Fable 1: the Stripe account id comes only from the user', () => {
+    const ownedBy = accountId => ({
+      user: {
+        ...modelUser(),
+        relationships: { stripeAccount: { data: { id: { uuid: 'sa-1' } } } },
+      },
+      included: [
+        { type: 'stripeAccount', id: { uuid: 'sa-1' }, attributes: { stripeAccountId: accountId } },
+      ],
+    });
+
+    it('a spoofed listing stamp is ignored: no own account means no Stripe read by that id', async () => {
+      // modelListing() is stamped with acct_123 (someone else's), the user has no account.
+      const sdk = makeSdk({ user: modelUser(), listings: [modelListing()] });
+      const getStripeFlags = jest.fn(() =>
+        Promise.resolve({ charges_enabled: true, payouts_enabled: true, ageStatus: 'adult' })
+      );
+      await run(
+        sdk,
+        reviewer,
+        { userId: MODEL, action: 'approve', checklist: CHECKLISTS.model },
+        { getStripeFlags }
+      );
+      expect(getStripeFlags.mock.calls.map(c => c[0])).not.toContain('acct_123');
+      expect(getStripeFlags.mock.calls.every(c => c[0] === null)).toBe(true);
+    });
+
+    it("uses the user's own account id, not the stamp, when both exist", async () => {
+      const sdk = makeSdk({ ...ownedBy('acct_own'), listings: [modelListing()] });
+      const getStripeFlags = jest.fn(() => Promise.resolve(null));
+      await run(
+        sdk,
+        reviewer,
+        { userId: MODEL, action: 'approve', checklist: CHECKLISTS.model },
+        { getStripeFlags }
+      );
+      expect(getStripeFlags.mock.calls.length).toBeGreaterThan(0);
+      expect(getStripeFlags.mock.calls.every(c => c[0] === 'acct_own')).toBe(true);
+    });
+  });
+
   describe('RT-FB-03: the model 18+ check (Stripe-verified DOB) at approve', () => {
     const flagsWith = ageStatus => () =>
       Promise.resolve({ charges_enabled: true, payouts_enabled: true, ageStatus });

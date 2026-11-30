@@ -32,6 +32,9 @@
  * unlike the Marketplace API, can filter listings by publicData in any state). This removes
  * the earlier reliance on unconfirmed Stripe metadata (kept only as a last-resort fallback
  * for the narrow window before a model has ever loaded their dashboard).
+ * RT-FB-03 Fable finding 1: the stamp is author-writable, so it only NOMINATES candidates. A
+ * decision is taken only for the user whose own `stripeAccount` relationship equals the
+ * event's account id (getOwnStripeAccountId); otherwise the webhook does nothing.
  *
  * ─────────────────────────────────────────────────────────────────────────────
  * ENV VARS NEIL MUST PROVIDE TO ACTIVATE (Railway + gitignored .env only — never
@@ -652,41 +655,108 @@ const resolveUserIdFromConnectEvent = event => {
 };
 
 /**
- * Resolve the Sharetribe user (model) for a Connect account id — PRIMARY PATH. Queries the
- * model-profile listing carrying `pub_stripeAccountId === accountId` and returns its author
- * id. Falls back to the (unconfirmed) Stripe-metadata guess only when no stamped listing is
- * found. Never throws.
+ * The user's OWN connected Stripe account id, from their `stripeAccount` relationship in an
+ * Integration API users.show/query response made with `include: ['stripeAccount']`. This is the
+ * only account id trusted for an age or publish decision (RT-FB-03 Fable finding 1): the listing
+ * stamp (`publicData.stripeAccountId`) is author-writable and publicly readable, so anyone could
+ * copy another model's id onto their own listing.
+ *
+ * @param {Object} user - the user resource
+ * @param {Array|Map} included - the response's `included` array (or an indexIncluded map)
+ * @returns {string|null}
+ */
+const getOwnStripeAccountId = (user, included) => {
+  const relId = user?.relationships?.stripeAccount?.data?.id?.uuid;
+  if (!relId) {
+    return null;
+  }
+  const entry =
+    included instanceof Map
+      ? included.get(`stripeAccount/${relId}`)
+      : (included || []).find(e => e?.type === 'stripeAccount' && e?.id?.uuid === relId);
+  return entry?.attributes?.stripeAccountId || null;
+};
+
+/**
+ * Candidate user ids for a Connect account id: the authors of EVERY listing stamped with it
+ * (two listings may claim one account), then the Stripe-metadata guess. Candidates only: each is
+ * confirmed against the user's own Stripe relationship before anything is decided.
  *
  * @param {Object} integrationSdk
  * @param {Object} event - the parsed Stripe event
- * @param {string} accountId - the connected account id (acct_…)
- * @returns {Promise<{userId: string|null, via: string}>}
+ * @param {string} accountId
+ * @returns {Promise<Array<{userId: string, via: string}>>}
  */
-const resolveUserForConnectAccount = (integrationSdk, event, accountId) => {
-  const metadataUserId = () => ({ userId: resolveUserIdFromConnectEvent(event), via: 'metadata' });
-  if (!accountId) {
-    return Promise.resolve(metadataUserId());
-  }
-  return findListingByStripeAccountId(integrationSdk, accountId)
-    .then(listing => {
-      const authorId = listing?.relationships?.author?.data?.id?.uuid || null;
-      if (authorId) {
-        return { userId: authorId, via: 'listing' };
-      }
-      // No stamped listing yet (e.g. model never loaded their dashboard) → fallback.
-      return metadataUserId();
+const findConnectAccountCandidates = (integrationSdk, event, accountId) => {
+  const fromMetadata = resolveUserIdFromConnectEvent(event);
+  const withMetadata = list =>
+    fromMetadata && !list.some(c => c.userId === fromMetadata)
+      ? [...list, { userId: fromMetadata, via: 'metadata' }]
+      : list;
+  return integrationSdk.listings
+    .query({ [`pub_${STRIPE_ACCOUNT_ID_PUBLIC_DATA_KEY}`]: accountId, include: ['author'] })
+    .then(res => {
+      const ids = [];
+      (res?.data?.data || []).forEach(l => {
+        const id = l?.relationships?.author?.data?.id?.uuid;
+        if (id && !ids.includes(id)) {
+          ids.push(id);
+        }
+      });
+      return withMetadata(ids.map(userId => ({ userId, via: 'listing' })));
     })
     .catch(err => {
       log.error(err, 'acct-status-connect-listing-lookup-failed', { accountId });
-      return metadataUserId();
+      return withMetadata([]);
     });
 };
 
 /**
- * Reconcile from a Connect `account.updated` event: map the account to a Sharetribe
- * user, confirm Gate A (user active, plus metadata reviewDecision 'approved' when the
- * account-status flag is on) via the Integration API, combine with the event's
- * Stripe flags (Gate B), and reconcile. Fail-safe; never throws.
+ * Resolve the Sharetribe user (model) who OWNS a Connect account. Every candidate (stamped
+ * listing authors, then the metadata guess) is read with its own `stripeAccount` relationship,
+ * and only a user whose own account id equals `accountId` is returned. No match = nobody (the
+ * caller does nothing). Serial; never throws.
+ *
+ * @param {Object} integrationSdk
+ * @param {Object} event - the parsed Stripe event
+ * @param {string} accountId - the connected account id (acct_...), from the signed event
+ * @returns {Promise<{userId: string|null, user?: Object, via?: string, rejected: number}>}
+ */
+const resolveUserForConnectAccount = (integrationSdk, event, accountId) => {
+  if (!accountId) {
+    return Promise.resolve({ userId: null, rejected: 0 });
+  }
+  return findConnectAccountCandidates(integrationSdk, event, accountId).then(candidates => {
+    let rejected = 0;
+    const tryNext = index => {
+      if (index >= candidates.length) {
+        return Promise.resolve({ userId: null, rejected });
+      }
+      const { userId, via } = candidates[index];
+      return integrationSdk.users
+        .show({ id: userId, include: ['stripeAccount'] })
+        .then(res => {
+          const user = res?.data?.data;
+          if (getOwnStripeAccountId(user, res?.data?.included) === accountId) {
+            return { userId, user, via, rejected };
+          }
+          rejected += 1;
+          return tryNext(index + 1);
+        })
+        .catch(err => {
+          log.error(err, 'acct-status-connect-user-lookup-failed', { userId });
+          rejected += 1;
+          return tryNext(index + 1);
+        });
+    };
+    return tryNext(0);
+  });
+};
+
+/**
+ * Reconcile from a Connect `account.updated` event: find the user who OWNS the account (their
+ * own Stripe relationship equals event.account; a listing stamp alone is never trusted), confirm
+ * Gate A via the Integration API, run the 18+ check, and reconcile. Fail-safe; never throws.
  *
  * @param {Object} event - the parsed, signature-verified Stripe event
  * @returns {Promise<Object>} a reconcile result (or a skipped result)
@@ -705,54 +775,49 @@ const reconcileFromConnectEvent = event => {
     return Promise.resolve({ reconciled: false, skipped: true, why: 'not-configured' });
   }
 
-  // PRIMARY: map acct_… → model via the durable listing link (pub_stripeAccountId). Falls
-  // back to the (unconfirmed) Stripe-metadata guess only if no stamped listing exists yet.
-  return resolveUserForConnectAccount(integrationSdk, event, accountId).then(({ userId, via }) => {
-    if (!userId) {
-      // No listing stamped and no usable metadata → cannot map. Log loudly, no write.
-      log.error(
-        new Error('Connect webhook could not map account → Sharetribe user (no stamped listing)'),
-        'acct-status-connect-no-user',
-        { accountId }
-      );
-      return Promise.resolve({ reconciled: false, skipped: true, why: 'no-user-mapping' });
-    }
-
-    // Gate A (user state + review decision) is not in the Stripe event: look it up
-    // authoritatively via the Integration API (which returns the user's metadata).
-    return integrationSdk.users
-      .show({ id: userId })
-      .then(res => {
-        const user = res?.data?.data;
-        // No publicData.userType check here: it is user-writable, and skipping on it would let
-        // a model stop this webhook from hiding their listing when Stripe lapses. Whether
-        // there is anything to reconcile is decided by the account having a model-profile
-        // listing (findModelListing); a client has none, so it is a no-op ('no-listing').
-        // RT-FB-03: the signed event carries the full account (individual.dob + verification);
-        // the age is reduced to a status word, recorded as booleans, and must be 'adult'.
-        return assessModelForReconcile({
-          userId,
-          user,
-          stripeAccountData: account,
-          stripeAccountId: accountId,
-          reason: `connect-webhook:${via}`,
-          deps: { integrationSdk },
-        }).then(({ verified }) =>
-          // Pass the account id so the listing stays stamped (idempotent no-op via the
-          // listing path; a real stamp if we resolved via the metadata fallback).
+  // RT-FB-03 Fable finding 1: map acct_... to the user who OWNS it. Listing stamps and Stripe
+  // metadata only nominate candidates; each is confirmed against the user's own Stripe
+  // relationship (users.show include stripeAccount). Gate A (state + review decision) comes from
+  // that same authoritative read.
+  return resolveUserForConnectAccount(integrationSdk, event, accountId).then(
+    ({ userId, user, via, rejected }) => {
+      if (!userId) {
+        // Nobody whose own Stripe account is this one. Log loudly and do NOTHING: a listing
+        // claiming someone else's account must never trigger a publish, hide or age write.
+        log.error(
+          new Error('Connect webhook: no user owns this Stripe account - no action taken'),
+          rejected > 0 ? 'acct-status-connect-account-mismatch' : 'acct-status-connect-no-user',
+          { accountId, rejected }
+        );
+        return { reconciled: false, skipped: true, why: 'no-user-mapping' };
+      }
+      // No publicData.userType check here: it is user-writable, and skipping on it would let
+      // a model stop this webhook from hiding their listing when Stripe lapses. Whether there
+      // is anything to reconcile is decided by the account having a model-profile listing
+      // (findModelListing); a client has none, so it is a no-op ('no-listing').
+      return assessModelForReconcile({
+        userId,
+        user,
+        stripeAccountData: account,
+        stripeAccountId: accountId,
+        reason: `connect-webhook:${via}`,
+        deps: { integrationSdk },
+      })
+        .then(({ verified }) =>
+          // The stamp is a lookup hint and for display only; it is never trusted for a decision.
           reconcileModelListingVisibility({
             userId,
             verified,
             reason: `connect-webhook:${via}`,
             stripeAccountId: accountId,
           })
-        );
-      })
-      .catch(err => {
-        log.error(err, 'acct-status-connect-user-lookup-failed', { userId });
-        return { reconciled: false, skipped: false, why: 'error' };
-      });
-  });
+        )
+        .catch(err => {
+          log.error(err, 'acct-status-connect-reconcile-failed', { userId });
+          return { reconciled: false, skipped: false, why: 'error' };
+        });
+    }
+  );
 };
 
 module.exports = {
@@ -771,6 +836,7 @@ module.exports = {
   constructConnectWebhookEvent,
   resolveUserIdFromConnectEvent,
   resolveUserForConnectAccount,
+  getOwnStripeAccountId,
   findListingByStripeAccountId,
   stampStripeAccountId,
   MODEL_LISTING_TYPE,

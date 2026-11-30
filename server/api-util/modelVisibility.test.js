@@ -28,6 +28,20 @@ jest.mock('./safeguardingAlert', () => ({
   sendSafeguardingAlert: (...args) => mockAlert(...args),
 }));
 
+// RT-FB-03 Fable 1: a users.show response (include stripeAccount) for a user whose OWN connected
+// account is `accountId`, from a plain { data: { data: user } } response.
+const withOwnAccount = (res, accountId = 'acct_1') => ({
+  data: {
+    data: {
+      ...res.data.data,
+      relationships: { stripeAccount: { data: { id: { uuid: 'sa-1' } } } },
+    },
+    included: [
+      { type: 'stripeAccount', id: { uuid: 'sa-1' }, attributes: { stripeAccountId: accountId } },
+    ],
+  },
+});
+
 // RT-FB-03: a Stripe-verified individual well over 18 (what a Verified model's account has).
 const ADULT_KYC = {
   individual: { dob: { day: 1, month: 1, year: 1990 }, verification: { status: 'verified' } },
@@ -264,34 +278,95 @@ describe('findListingByStripeAccountId / resolveUserForConnectAccount', () => {
     expect(mockSdk.listings.query).toHaveBeenCalledWith({ pub_stripeAccountId: 'acct_123' });
   });
 
-  it('resolves the author id via the listing link (primary path)', async () => {
+  // RT-FB-03 Fable finding 1: candidates are confirmed against the user's OWN Stripe account.
+  const userOwning = (id, accountId) =>
+    withOwnAccount(
+      { data: { data: { id: { uuid: id }, attributes: { state: 'active' } } } },
+      accountId
+    );
+
+  it('resolves the listing author when their own Stripe account is the event account', async () => {
     mockSdk.listings.query.mockResolvedValue(modelListing('published', { authorId: 'u1' }));
+    mockSdk.users.show.mockResolvedValue(userOwning('u1', 'acct_123'));
     const result = await resolveUserForConnectAccount(
       mockSdk,
       { data: { object: { metadata: {} } } },
       'acct_123'
     );
-    expect(result).toEqual({ userId: 'u1', via: 'listing' });
+    expect(mockSdk.listings.query).toHaveBeenCalledWith({
+      pub_stripeAccountId: 'acct_123',
+      include: ['author'],
+    });
+    expect(mockSdk.users.show).toHaveBeenCalledWith({ id: 'u1', include: ['stripeAccount'] });
+    expect(result).toMatchObject({ userId: 'u1', via: 'listing' });
   });
 
-  it('falls back to metadata when no stamped listing is found', async () => {
+  it('a spoofed stamp (author owns a different account, or none) resolves to nobody', async () => {
+    mockSdk.listings.query.mockResolvedValue(modelListing('published', { authorId: 'attacker' }));
+    mockSdk.users.show.mockResolvedValueOnce(userOwning('attacker', 'acct_attacker'));
+    const differentAccount = await resolveUserForConnectAccount(
+      mockSdk,
+      { data: { object: { metadata: {} } } },
+      'acct_victim'
+    );
+    expect(differentAccount).toMatchObject({ userId: null, rejected: 1 });
+
+    mockSdk.users.show.mockResolvedValueOnce({
+      data: { data: { id: { uuid: 'attacker' }, attributes: {} }, included: [] },
+    });
+    const noAccount = await resolveUserForConnectAccount(
+      mockSdk,
+      { data: { object: { metadata: {} } } },
+      'acct_victim'
+    );
+    expect(noAccount).toMatchObject({ userId: null, rejected: 1 });
+  });
+
+  it('two listings claim one account: only the real owner is chosen', async () => {
+    mockSdk.listings.query.mockResolvedValue({
+      data: {
+        data: [
+          {
+            id: { uuid: 'l-a' },
+            relationships: { author: { data: { id: { uuid: 'attacker' } } } },
+          },
+          { id: { uuid: 'l-v' }, relationships: { author: { data: { id: { uuid: 'victim' } } } } },
+        ],
+      },
+    });
+    mockSdk.users.show.mockImplementation(({ id }) =>
+      Promise.resolve(
+        id === 'victim' ? userOwning('victim', 'acct_v') : userOwning('attacker', 'acct_a')
+      )
+    );
+    const result = await resolveUserForConnectAccount(
+      mockSdk,
+      { data: { object: { metadata: {} } } },
+      'acct_v'
+    );
+    expect(result).toMatchObject({ userId: 'victim', via: 'listing', rejected: 1 });
+  });
+
+  it('falls back to the metadata candidate, still checked against their own account', async () => {
     mockSdk.listings.query.mockResolvedValue({ data: { data: [] } });
+    mockSdk.users.show.mockResolvedValue(userOwning('u9', 'acct_123'));
     const result = await resolveUserForConnectAccount(
       mockSdk,
       { data: { object: { metadata: { 'sharetribe-user-id': 'u9' } } } },
       'acct_123'
     );
-    expect(result).toEqual({ userId: 'u9', via: 'metadata' });
+    expect(result).toMatchObject({ userId: 'u9', via: 'metadata' });
   });
 
-  it('falls back to metadata when the listing query errors', async () => {
+  it('a listing query error still tries the metadata candidate', async () => {
     mockSdk.listings.query.mockRejectedValue(new Error('integration down'));
+    mockSdk.users.show.mockResolvedValue(userOwning('u7', 'acct_other'));
     const result = await resolveUserForConnectAccount(
       mockSdk,
       { data: { object: { metadata: { user_id: 'u7' } } } },
       'acct_123'
     );
-    expect(result).toEqual({ userId: 'u7', via: 'metadata' });
+    expect(result).toMatchObject({ userId: null, rejected: 1 });
   });
 });
 
@@ -338,16 +413,20 @@ describe('reconcileFromConnectEvent', () => {
         publicData: { stripeAccountId: 'acct_1' },
       })
     );
-    mockSdk.users.show.mockResolvedValue(activeModel);
+    mockSdk.users.show.mockResolvedValue(withOwnAccount(activeModel));
     const result = await reconcileFromConnectEvent({
       account: 'acct_1',
       data: {
         object: { metadata: {}, charges_enabled: true, payouts_enabled: true, ...ADULT_KYC },
       },
     });
-    // Resolved without any Stripe metadata → the listing lookup was authoritative.
-    expect(mockSdk.listings.query).toHaveBeenCalledWith({ pub_stripeAccountId: 'acct_1' });
-    expect(mockSdk.users.show).toHaveBeenCalledWith({ id: 'u1' });
+    // Resolved without any Stripe metadata: the listing nominated u1 and u1's own Stripe
+    // relationship confirmed they own acct_1.
+    expect(mockSdk.listings.query).toHaveBeenCalledWith({
+      pub_stripeAccountId: 'acct_1',
+      include: ['author'],
+    });
+    expect(mockSdk.users.show).toHaveBeenCalledWith({ id: 'u1', include: ['stripeAccount'] });
     expect(mockSdk.listings.approve).toHaveBeenCalledWith({ id: 'listing-1' });
     expect(result).toMatchObject({ reconciled: true, action: 'approve' });
   });
@@ -356,7 +435,7 @@ describe('reconcileFromConnectEvent', () => {
     mockSdk.listings.query.mockResolvedValue(
       modelListing('published', { authorId: 'u1', publicData: { stripeAccountId: 'acct_1' } })
     );
-    mockSdk.users.show.mockResolvedValue(activeModel);
+    mockSdk.users.show.mockResolvedValue(withOwnAccount(activeModel));
     const result = await reconcileFromConnectEvent({
       account: 'acct_1',
       data: { object: { metadata: {}, charges_enabled: false, payouts_enabled: false } },
@@ -370,7 +449,7 @@ describe('reconcileFromConnectEvent', () => {
     mockSdk.listings.query
       .mockResolvedValueOnce({ data: { data: [] } }) // findListingByStripeAccountId → miss
       .mockResolvedValueOnce(modelListing('pendingApproval', { authorId: 'u1' })); // findModelListing
-    mockSdk.users.show.mockResolvedValue(activeModel);
+    mockSdk.users.show.mockResolvedValue(withOwnAccount(activeModel));
     const result = await reconcileFromConnectEvent({
       account: 'acct_1',
       data: {
@@ -392,7 +471,7 @@ describe('reconcileFromConnectEvent', () => {
 
   it('is a no-op for a user with no model listing (e.g. a client)', async () => {
     mockSdk.listings.query.mockResolvedValue({ data: { data: [] } });
-    mockSdk.users.show.mockResolvedValue(userWithType('client'));
+    mockSdk.users.show.mockResolvedValue(withOwnAccount(userWithType('client')));
     const result = await reconcileFromConnectEvent({
       account: 'acct_1',
       data: {
@@ -410,7 +489,7 @@ describe('reconcileFromConnectEvent', () => {
     mockSdk.listings.query.mockResolvedValue(
       modelListing('published', { authorId: 'u1', publicData: { stripeAccountId: 'acct_1' } })
     );
-    mockSdk.users.show.mockResolvedValue(userWithType('client'));
+    mockSdk.users.show.mockResolvedValue(withOwnAccount(userWithType('client')));
     const result = await reconcileFromConnectEvent({
       account: 'acct_1',
       data: { object: { metadata: {}, charges_enabled: false, payouts_enabled: false } },
@@ -516,7 +595,7 @@ describe('Gate A review decision (flag ON)', () => {
         publicData: { stripeAccountId: 'acct_1' },
       })
     );
-    mockSdk.users.show.mockResolvedValue(modelUser({}));
+    mockSdk.users.show.mockResolvedValue(withOwnAccount(modelUser({})));
     const result = await reconcileFromConnectEvent({
       account: 'acct_1',
       data: { object: { metadata: {}, ...stripeComplete } },
@@ -530,7 +609,7 @@ describe('Gate A review decision (flag ON)', () => {
     mockSdk.listings.query.mockResolvedValue(
       modelListing('published', { authorId: 'u1', publicData: { stripeAccountId: 'acct_1' } })
     );
-    mockSdk.users.show.mockResolvedValue(modelUser({ reviewDecision: 'declined' }));
+    mockSdk.users.show.mockResolvedValue(withOwnAccount(modelUser({ reviewDecision: 'declined' })));
     const result = await reconcileFromConnectEvent({
       account: 'acct_1',
       data: { object: { metadata: {}, ...stripeComplete } },
@@ -546,7 +625,7 @@ describe('Gate A review decision (flag ON)', () => {
         publicData: { stripeAccountId: 'acct_1' },
       })
     );
-    mockSdk.users.show.mockResolvedValue(modelUser({ reviewDecision: 'approved' }));
+    mockSdk.users.show.mockResolvedValue(withOwnAccount(modelUser({ reviewDecision: 'approved' })));
     const result = await reconcileFromConnectEvent({
       account: 'acct_1',
       data: { object: { metadata: {}, ...stripeComplete } },
@@ -784,7 +863,7 @@ describe('RT-FB-03 model 18+ check (fails closed)', () => {
       mockSdk.listings.query.mockResolvedValue(
         modelListing('published', { authorId: 'u1', publicData: { stripeAccountId: 'acct_1' } })
       );
-      mockSdk.users.show.mockResolvedValue(approvedUser({}));
+      mockSdk.users.show.mockResolvedValue(withOwnAccount(approvedUser({})));
       const result = await reconcileFromConnectEvent({
         account: 'acct_1',
         data: { object: { metadata: {}, ...kyc({ day: 1, month: 1, year: 2015 }) } },
@@ -805,7 +884,7 @@ describe('RT-FB-03 model 18+ check (fails closed)', () => {
           publicData: { stripeAccountId: 'acct_1' },
         })
       );
-      mockSdk.users.show.mockResolvedValue(approvedUser({}));
+      mockSdk.users.show.mockResolvedValue(withOwnAccount(approvedUser({})));
       const result = await reconcileFromConnectEvent({
         account: 'acct_1',
         data: { object: { metadata: {}, charges_enabled: true, payouts_enabled: true } },
@@ -822,7 +901,7 @@ describe('RT-FB-03 model 18+ check (fails closed)', () => {
           publicData: { stripeAccountId: 'acct_1' },
         })
       );
-      mockSdk.users.show.mockResolvedValue(approvedUser({}));
+      mockSdk.users.show.mockResolvedValue(withOwnAccount(approvedUser({})));
       await reconcileFromConnectEvent({
         account: 'acct_1',
         data: {
