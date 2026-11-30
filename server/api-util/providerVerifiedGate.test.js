@@ -242,4 +242,21 @@ describe('enforceProviderVerified (unconfigured)', () => {
     process.env.SHARETRIBE_INTEGRATION_CLIENT_ID = 'test-id';
     process.env.SHARETRIBE_INTEGRATION_CLIENT_SECRET = 'test-secret';
   });
+
+  // RT-FB-03 Fable finding 9: say so at boot, not only on the first booking.
+  it('warnIfGateNotEnforced logs loudly once at boot when creds are missing', () => {
+    const log = require('../log');
+    const { warnIfGateNotEnforced } = require('./providerVerifiedGate');
+    log.error.mockClear();
+    expect(warnIfGateNotEnforced({})).toBe(false);
+    expect(log.error.mock.calls[0][1]).toBe('provider-verified-not-enforced-at-boot');
+    log.error.mockClear();
+    expect(
+      warnIfGateNotEnforced({
+        SHARETRIBE_INTEGRATION_CLIENT_ID: 'id',
+        SHARETRIBE_INTEGRATION_CLIENT_SECRET: 'secret',
+      })
+    ).toBe(true);
+    expect(log.error).not.toHaveBeenCalled();
+  });
 });

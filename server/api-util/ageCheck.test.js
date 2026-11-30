@@ -106,6 +106,16 @@ describe('evaluateDobAge - fails CLOSED on missing / bad data', () => {
   it('a future DOB is bad data -> dob-unavailable (not adult)', () => {
     expect(evaluateDobAge(dob(2030, 1, 1), now)).toBe(AGE_STATUS_DOB_UNAVAILABLE);
   });
+
+  // Fable finding 9: an unreadable "today" is never read as under 18 (or adult).
+  it('an invalid evaluation date -> dob-unavailable', () => {
+    expect(evaluateDobAge(dob(2015, 1, 1), { now: new Date('not a date') })).toBe(
+      AGE_STATUS_DOB_UNAVAILABLE
+    );
+    expect(evaluateDobAge(dob(1990, 1, 1), { now: new Date(NaN) })).toBe(
+      AGE_STATUS_DOB_UNAVAILABLE
+    );
+  });
 });
 
 describe('normaliseDob / isAdultDob', () => {

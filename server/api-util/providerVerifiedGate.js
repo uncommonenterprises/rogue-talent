@@ -181,8 +181,34 @@ const enforceProviderVerified = ({ listing, providerId: providerIdParam, isSpecu
     });
 };
 
+/**
+ * RT-FB-03 Fable finding 9: boot check. This gate (and the 18+ provider check inside it) fails
+ * OPEN without the Integration credentials, so say so loudly once at start-up instead of only
+ * on the first booking. Returns whether the gate is enforced.
+ *
+ * @param {Object} [env] - process.env (tests)
+ * @returns {boolean}
+ */
+const warnIfGateNotEnforced = (env = process.env) => {
+  const enforced = !!(
+    env.SHARETRIBE_INTEGRATION_CLIENT_ID && env.SHARETRIBE_INTEGRATION_CLIENT_SECRET
+  );
+  if (!enforced) {
+    log.error(
+      new Error(
+        'BOOT: Provider-Verified booking gate (incl. the RT-FB-03 18+ check) is NOT enforced: ' +
+          'Integration credentials missing. Must be set before any live use.'
+      ),
+      'provider-verified-not-enforced-at-boot',
+      { env: env.REACT_APP_ENV || null }
+    );
+  }
+  return enforced;
+};
+
 module.exports = {
   enforceProviderVerified,
+  warnIfGateNotEnforced,
   isProviderUnavailableError,
   isProviderAgeConfirmed,
 };

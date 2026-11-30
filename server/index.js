@@ -362,6 +362,8 @@ const server = app.listen(PORT, () => {
   if (dev) {
     console.log(`Open http://localhost:${PORT}/ and start hacking!\n`); // eslint-disable-line no-console
   }
+  // RT-FB-03 Fable finding 9: the provider booking gate fails open without Integration creds.
+  require('./api-util/providerVerifiedGate').warnIfGateNotEnforced();
 });
 
 // Graceful shutdown:

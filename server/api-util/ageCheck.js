@@ -111,7 +111,17 @@ const evaluateDobAge = (dob, { now } = {}) => {
   if (!clean) {
     return AGE_STATUS_DOB_UNAVAILABLE;
   }
-  const today = getUkDateParts(now || new Date());
+  // Fable finding 9: an unreadable "today" (invalid clock / Intl failure) is never treated as a
+  // date; the result is 'dob-unavailable' (not adult, and not a false under-18 flag).
+  let today;
+  try {
+    today = getUkDateParts(now || new Date());
+  } catch (e) {
+    return AGE_STATUS_DOB_UNAVAILABLE;
+  }
+  if (![today.year, today.month, today.day].every(Number.isInteger)) {
+    return AGE_STATUS_DOB_UNAVAILABLE;
+  }
   if (compareDates(clean, today) > 0) {
     // A DOB in the future is bad data, not a minor. Still not adult (fail closed).
     return AGE_STATUS_DOB_UNAVAILABLE;
