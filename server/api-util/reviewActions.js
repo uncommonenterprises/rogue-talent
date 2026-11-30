@@ -31,7 +31,8 @@
  * server-side immediately before writing.
  *
  * PUBLIC DATA: metadata is readable by anyone, so it only ever gets the decision, reviewer ids,
- * times, the neutral `reviewHold` boolean and the sealed (unreadable) case record. A flag adds
+ * times, the approved profile photo id (already public on the user), the neutral `reviewHold`
+ * boolean and the sealed (unreadable) case record. A flag adds
  * NOTHING else to public data (no log entry, no reviewedBy/At change). Decline notes go to
  * privateData (the person's own) only.
  *
@@ -59,6 +60,7 @@ const {
   isValidUserId,
   pickSubmittedModelListing,
   computeReviewFingerprint,
+  getProfileImageId,
   getProfilePhoto,
   REVIEW_USER_INCLUDE,
   REVIEW_USER_IMAGE_FIELDS,
@@ -97,6 +99,10 @@ const REVIEWED_AT_METADATA_KEY = 'reviewedAt';
 const REVIEWED_BY_METADATA_KEY = 'reviewedBy';
 const REVIEW_LOG_METADATA_KEY = 'reviewLog';
 const REVIEW_QUEUED_AT_METADATA_KEY = 'reviewQueuedAt';
+// PC-19 Fable 1(b): the profile photo id the approve was given on (image id only, null for no
+// photo), so a later photo change can be found by comparing ids. Nothing reads it yet: the
+// re-review of a changed photo (B24c) waits on a board decision.
+const REVIEW_APPROVED_PHOTO_ID_METADATA_KEY = 'reviewApprovedPhotoId';
 const REVIEW_LOG_MAX = 20;
 
 const LOG_APPROVED = 'approved';
@@ -487,6 +493,8 @@ const auditFields = ({ user, reviewerId, nowIso, logAction }) => ({
 });
 
 /**
+ * The approve write. `user` is the approve re-read (REVIEW_USER_INCLUDE), so the stored photo id
+ * is the one the fingerprint and the photo check just accepted.
  * @param {Object} params - { user, reviewerId, nowIso }
  * @returns {Object} users.updateProfile params
  */
@@ -495,6 +503,7 @@ const buildApproveUpdate = ({ user, reviewerId, nowIso }) => ({
   metadata: {
     [REVIEW_DECISION_METADATA_KEY]: REVIEW_DECISION_APPROVED,
     [REJECTION_REASON_MAC_METADATA_KEY]: null,
+    [REVIEW_APPROVED_PHOTO_ID_METADATA_KEY]: getProfileImageId(user),
     ...auditFields({ user, reviewerId, nowIso, logAction: LOG_APPROVED }),
   },
   privateData: { [REJECTION_REASON_PRIVATE_DATA_KEY]: null },
@@ -1002,6 +1011,7 @@ module.exports = {
   REVIEWED_BY_METADATA_KEY,
   REVIEW_LOG_METADATA_KEY,
   REVIEW_QUEUED_AT_METADATA_KEY,
+  REVIEW_APPROVED_PHOTO_ID_METADATA_KEY,
   REVIEW_LOG_MAX,
   STEP_TRANSACTION_RIGHTS,
   STEP_PROFILE_VISIBILITY,

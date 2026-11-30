@@ -504,6 +504,8 @@ describe('planAction', () => {
       ],
     });
     expect((await run(ok, reviewer, approveClientBody)).status).toBe(200);
+    // PC-19 Fable 1(b): the approved photo id is stored with the decision.
+    expect(ok.state.user.attributes.profile.metadata.reviewApprovedPhotoId).toBe('avatar-1');
   });
 
   it('approve needs the fingerprint the page was loaded with (finding 6)', () => {
@@ -731,6 +733,7 @@ describe('payloads', () => {
       metadata: {
         reviewDecision: 'approved',
         rejectionReasonMac: null,
+        reviewApprovedPhotoId: null,
         reviewedAt: NOW_ISO,
         reviewedBy: REVIEWER,
         reviewLog: [
@@ -740,6 +743,16 @@ describe('payloads', () => {
       },
       privateData: { rejectionReason: null },
     });
+  });
+
+  it('approve stores the approved profile photo id, image id only (PC-19 Fable 1b)', () => {
+    const withPhoto = clientUser();
+    withPhoto.relationships = {
+      profileImage: { data: { id: { uuid: 'avatar-1' }, type: 'image' } },
+    };
+    const update = buildApproveUpdate({ user: withPhoto, reviewerId: REVIEWER, nowIso: NOW_ISO });
+    expect(update.metadata.reviewApprovedPhotoId).toBe('avatar-1');
+    expect(JSON.stringify(update)).not.toMatch(/https?:|variants/);
   });
 
   it('decline: the note goes to privateData only, never to metadata', () => {
