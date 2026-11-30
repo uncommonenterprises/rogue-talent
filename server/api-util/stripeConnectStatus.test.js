@@ -7,6 +7,7 @@ const {
   summariseStripeAccount,
   combineStripeStatus,
   getStripeAccountStatus,
+  getStripeAccountFlags,
 } = require('./stripeConnectStatus');
 
 const ORIGINAL_ENV = { ...process.env };
@@ -96,5 +97,46 @@ describe('getStripeAccountStatus', () => {
       identity: 'unknown',
       bank: 'unknown',
     });
+  });
+});
+
+describe('getStripeAccountFlags (approve-time visibility + RT-FB-03 age status)', () => {
+  const now = new Date('2026-09-28T12:00:00Z');
+  const account = (dob, status = 'verified') => ({
+    charges_enabled: true,
+    payouts_enabled: true,
+    individual: { dob, verification: { status } },
+  });
+
+  it('reduces the DOB to an age status word and returns nothing else from Stripe', async () => {
+    process.env.STRIPE_SECRET_KEY = 'sk_test_x';
+    const fetchAccount = jest
+      .fn()
+      .mockResolvedValue({ ...account({ day: 28, month: 9, year: 2008 }), email: 'x@y.z' });
+    const flags = await getStripeAccountFlags('acct_123', { fetchAccount, now });
+    expect(flags).toEqual({ charges_enabled: true, payouts_enabled: true, ageStatus: 'adult' });
+    expect(JSON.stringify(flags)).not.toMatch(/2008|dob|email/);
+  });
+
+  it('reports under-18 and a missing DOB (fail closed)', async () => {
+    process.env.STRIPE_SECRET_KEY = 'sk_test_x';
+    const under = jest.fn().mockResolvedValue(account({ day: 29, month: 9, year: 2008 }));
+    expect((await getStripeAccountFlags('acct_123', { fetchAccount: under, now })).ageStatus).toBe(
+      'under-18'
+    );
+    const noDob = jest.fn().mockResolvedValue({ charges_enabled: true, payouts_enabled: true });
+    expect((await getStripeAccountFlags('acct_123', { fetchAccount: noDob, now })).ageStatus).toBe(
+      'dob-unavailable'
+    );
+  });
+
+  it('resolves null on a Stripe error or when not configured, so nobody goes live on a guess', async () => {
+    process.env.STRIPE_SECRET_KEY = 'sk_test_x';
+    const failing = jest.fn().mockRejectedValue(new Error('boom'));
+    expect(await getStripeAccountFlags('acct_123', { fetchAccount: failing })).toBeNull();
+    delete process.env.STRIPE_SECRET_KEY;
+    const ok = jest.fn();
+    expect(await getStripeAccountFlags('acct_123', { fetchAccount: ok })).toBeNull();
+    expect(ok).not.toHaveBeenCalled();
   });
 });

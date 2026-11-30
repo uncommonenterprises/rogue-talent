@@ -9,6 +9,8 @@ const {
   computeAgeOnDate,
   normaliseDob,
   getUkDateParts,
+  getConnectAccountAgeStatus,
+  AGE_STATUS_KYC_UNVERIFIED,
   AGE_STATUS_ADULT,
   AGE_STATUS_UNDER_18,
   AGE_STATUS_DOB_UNAVAILABLE,
@@ -111,5 +113,43 @@ describe('normaliseDob / isAdultDob', () => {
   it('isAdultDob is true only for adult', () => {
     expect(isAdultDob(dob(2000, 1, 1), at('2026-09-28'))).toBe(true);
     expect(isAdultDob(dob(2010, 1, 1), at('2026-09-28'))).toBe(false);
+  });
+});
+
+describe('getConnectAccountAgeStatus - models (Stripe Connect KYC), fails CLOSED', () => {
+  const account = (dobValue, status = 'verified') => ({
+    individual: { dob: dobValue, verification: { status } },
+  });
+  const when = at('2026-09-28');
+
+  it('adult: Stripe-verified individual who turns 18 exactly today', () => {
+    expect(getConnectAccountAgeStatus(account(dob(2008, 9, 28)), when)).toBe(AGE_STATUS_ADULT);
+  });
+
+  it('under-18: refused even when Stripe has verified them (18 tomorrow)', () => {
+    expect(getConnectAccountAgeStatus(account(dob(2008, 9, 29)), when)).toBe(AGE_STATUS_UNDER_18);
+  });
+
+  it('under-18 is reported before KYC completes (a safeguarding signal either way)', () => {
+    expect(getConnectAccountAgeStatus(account(dob(2012, 1, 1), 'unverified'), when)).toBe(
+      AGE_STATUS_UNDER_18
+    );
+  });
+
+  it('kyc-unverified: an adult-looking DOB Stripe has not verified is not adult', () => {
+    expect(getConnectAccountAgeStatus(account(dob(1990, 1, 1), 'pending'), when)).toBe(
+      AGE_STATUS_KYC_UNVERIFIED
+    );
+  });
+
+  it('dob-unavailable: no account, no individual (company), or a missing / partial DOB', () => {
+    expect(getConnectAccountAgeStatus(undefined, when)).toBe(AGE_STATUS_DOB_UNAVAILABLE);
+    expect(getConnectAccountAgeStatus({ business_type: 'company' }, when)).toBe(
+      AGE_STATUS_DOB_UNAVAILABLE
+    );
+    expect(getConnectAccountAgeStatus(account(undefined), when)).toBe(AGE_STATUS_DOB_UNAVAILABLE);
+    expect(getConnectAccountAgeStatus(account({ day: null, month: null, year: null }), when)).toBe(
+      AGE_STATUS_DOB_UNAVAILABLE
+    );
   });
 });

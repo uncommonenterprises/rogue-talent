@@ -13,8 +13,9 @@
  *
  * PERSONAL DATA: the Stripe account object holds the model's name, date of birth, address and
  * bank details. NOTHING from it leaves this module except two status words, built from
- * `charges_enabled`, `payouts_enabled` and the identity verification status. The raw object is
- * never logged, cached or returned.
+ * `charges_enabled`, `payouts_enabled` and the identity verification status, and (for
+ * getStripeAccountFlags) the RT-FB-03 18+ status word, built from the date of birth in memory
+ * by ageCheck.js. The raw object and the DOB are never logged, cached or returned.
  *
  * Status words:
  *   'verified'     identity: charges enabled or the person's ID verified; bank: payouts enabled
@@ -22,12 +23,15 @@
  *   'not-started'  no Stripe account yet
  *   'unknown'      not configured, or Stripe could not be read (never blocks anything)
  *
- * Display only: this never decides visibility or bookings (modelVisibility.js does).
+ * getStripeAccountStatus is display only. getStripeAccountFlags feeds
+ * modelVisibility.computeModelVerified, which decides visibility; on any failure it resolves
+ * null and nobody goes live.
  *
  * ⚠️ TEST-MODE STRIPE ONLY.
  */
 
 const https = require('https');
+const { getConnectAccountAgeStatus } = require('./ageCheck');
 const log = require('../log');
 
 const STRIPE_API_HOST = 'api.stripe.com';
@@ -154,16 +158,22 @@ const getStripeAccountStatus = (stripeAccountId, { fetchAccount = fetchStripeAcc
 };
 
 /**
- * Review tool stage 2 (approve-time visibility): the two flags the visibility reconcile needs,
- * read fresh from Stripe. Resolves null when there is no account, Stripe is not configured or
- * cannot be read, so the caller never publishes on a guess. Never returns other Stripe data.
+ * Review tool stage 2 (approve-time visibility) and RT-FB-03: the two flags the visibility
+ * reconcile needs plus the model's derived 18+ status, read fresh from Stripe. Resolves null
+ * when there is no account, Stripe is not configured or cannot be read, so the caller never
+ * publishes on a guess. Never returns other Stripe data: the date of birth is reduced to a
+ * status word here (ageCheck.getConnectAccountAgeStatus) and never leaves this function.
  *
  * @param {string|null} stripeAccountId
  * @param {Object} [options]
  * @param {Function} [options.fetchAccount] - inject the Stripe read (tests)
- * @returns {Promise<{charges_enabled: boolean, payouts_enabled: boolean}|null>}
+ * @param {Date} [options.now] - evaluation instant for the age check (tests)
+ * @returns {Promise<{charges_enabled: boolean, payouts_enabled: boolean, ageStatus: string}|null>}
  */
-const getStripeAccountFlags = (stripeAccountId, { fetchAccount = fetchStripeAccount } = {}) => {
+const getStripeAccountFlags = (
+  stripeAccountId,
+  { fetchAccount = fetchStripeAccount, now } = {}
+) => {
   if (!stripeAccountId || !STRIPE_ACCOUNT_ID_PATTERN.test(stripeAccountId) || !isConfigured()) {
     return Promise.resolve(null);
   }
@@ -171,6 +181,7 @@ const getStripeAccountFlags = (stripeAccountId, { fetchAccount = fetchStripeAcco
     .then(account => ({
       charges_enabled: account?.charges_enabled === true,
       payouts_enabled: account?.payouts_enabled === true,
+      ageStatus: getConnectAccountAgeStatus(account, { now }),
     }))
     .catch(err => {
       log.error(err, 'review-stripe-flags-failed', { stripeAccountId });
