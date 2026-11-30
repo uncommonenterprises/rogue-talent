@@ -529,16 +529,74 @@ describe('planAction', () => {
       body: { error: 'profile-changed', status: 409 },
     });
     expect(
-      plan('approve', target, { checklist: CHECKLISTS.company, fingerprint: 'v1.stale' })
+      plan('approve', target, { checklist: CHECKLISTS.company, fingerprint: 'v3.stale' })
     ).toMatchObject({ status: 409, body: { error: 'profile-changed' } });
     expect(plan('approve', target, { checklist: CHECKLISTS.company })).toMatchObject({ ok: true });
     // Also on a re-sent approve (switching booking rights on again).
     expect(
       plan('approve', clientTarget({ reviewDecision: 'approved' }, 'limited_company'), {
         checklist: CHECKLISTS.company,
-        fingerprint: 'v1.stale',
+        fingerprint: 'v3.stale',
       })
     ).toMatchObject({ status: 409, body: { error: 'profile-changed' } });
+  });
+
+  it('PC-19 Fable 8: an older-version fingerprint over identical content is refused', () => {
+    [clientTarget({}, 'limited_company'), clientTarget({}, 'sole_trader'), modelTarget({})].forEach(
+      target => {
+        const checklist = getRequiredChecklist(target.kind, target.businessType);
+        const current = computeReviewFingerprint({ kind: target.kind, user: target.user });
+        expect(current).toMatch(/^v3\./);
+        expect(plan('approve', target, { checklist, fingerprint: current })).toMatchObject({
+          ok: true,
+        });
+        // Same digest, older version prefix (a page loaded before the deploy): refused.
+        ['v1', 'v2'].forEach(version => {
+          expect(
+            plan('approve', target, {
+              checklist,
+              fingerprint: current.replace(/^v3\./, `${version}.`),
+            })
+          ).toEqual({ ok: false, status: 409, body: { error: 'profile-changed', status: 409 } });
+        });
+      }
+    );
+  });
+
+  it('PC-19 Fable 8: the old five-item client lists are refused, for a company and a sole trader', async () => {
+    // The lists before PC-19 added profilePhotoAppropriate.
+    const OLD_COMPANY = [
+      'companyFound',
+      'companyNameMatches',
+      'companyActive',
+      'companyBooksModels',
+      'contactRealPerson',
+    ];
+    const OLD_SOLE_TRADER = [
+      'linkShowsBusiness',
+      'tradingNameMatches',
+      'addressGenuine',
+      'soleTraderBooksModels',
+      'contactRealPerson',
+    ];
+    expect(
+      plan('approve', clientTarget({}, 'limited_company'), { checklist: OLD_COMPANY })
+    ).toEqual({ ok: false, status: 400, body: { error: 'checklist-incomplete', status: 400 } });
+    expect(
+      plan('approve', clientTarget({}, 'sole_trader'), { checklist: OLD_SOLE_TRADER })
+    ).toEqual({ ok: false, status: 400, body: { error: 'checklist-incomplete', status: 400 } });
+    // Through the whole action too: nothing is written or granted.
+    for (const [businessType, checklist] of [
+      ['limited_company', OLD_COMPANY],
+      ['sole_trader', OLD_SOLE_TRADER],
+    ]) {
+      const sdk = makeSdk({ user: clientUser({}, 'permission/deny', businessType) });
+      // eslint-disable-next-line no-await-in-loop
+      const res = await run(sdk, reviewer, { userId: CLIENT, action: 'approve', checklist });
+      expect(res).toEqual({ status: 400, body: { error: 'checklist-incomplete', status: 400 } });
+      expect(sdk.users.updateProfile).not.toHaveBeenCalled();
+      expect(sdk.users.updatePermissions).not.toHaveBeenCalled();
+    }
   });
 
   it('a model who swaps a photo after the page loaded cannot be approved; nothing is written', async () => {

@@ -41,7 +41,7 @@ const clientProfile = (business = {}) => ({
 const modelProfile = {
   kind: 'model',
   userId: 'm1',
-  fingerprint: 'v1.model-print',
+  fingerprint: 'v3.model-print',
   status: { decision: null, waiting: true },
   submittedAt: '2026-11-02T12:00:00.000Z',
   overdue: true,
@@ -254,7 +254,7 @@ describe('ReviewProfilePage', () => {
       userId: 'm1',
       action: 'approve',
       checklist: ['samePerson', 'over18', 'noNudity', 'realName', 'ratesPlausible'],
-      fingerprint: 'v1.model-print',
+      fingerprint: 'v3.model-print',
     });
   });
 
@@ -271,7 +271,7 @@ describe('ReviewProfilePage', () => {
         onRetry={() => {}}
         onManageDisableScrolling={() => {}}
         onAction={resolvedAction()}
-        profile={{ ...modelProfile, fingerprint: 'v1.changed' }}
+        profile={{ ...modelProfile, fingerprint: 'v3.changed' }}
         actionError={{ error: 'profile-changed', status: 409 }}
       />
     );
