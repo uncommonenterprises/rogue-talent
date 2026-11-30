@@ -23,7 +23,6 @@
 
 const { getSdk } = require('../api-util/sdk');
 const modelVisibility = require('../api-util/modelVisibility');
-const { getReviewDecision } = require('../api-util/reviewDecision');
 const log = require('../log');
 
 const MODEL_USER_TYPE = 'model';
@@ -69,7 +68,6 @@ module.exports = (req, res) => {
       const user = showResponse?.data?.data;
       const userId = user?.id?.uuid;
       const userType = user?.attributes?.profile?.publicData?.userType;
-      const userState = user?.attributes?.state;
 
       // Only models have a discoverable listing to reconcile. Clients/edge roles: no-op.
       if (userType !== MODEL_USER_TYPE || !userId) {
@@ -79,22 +77,28 @@ module.exports = (req, res) => {
       const stripeAccountData = getStripeAccountData(showResponse);
       const stripeAccountId = getStripeAccountId(showResponse);
       // Gate A reads the operator's review decision from the user's own metadata (the
-      // Marketplace API returns profile.metadata on currentUser; only the operator can write it).
-      const verified = modelVisibility.computeModelVerified({
-        userState,
-        reviewDecision: getReviewDecision(user),
-        stripeAccountData,
-      });
-
-      // Passing stripeAccountId stamps the durable acct→listing link (idempotent, only when
-      // missing/changed) so the Connect webhook can later map the account back to this model.
+      // Marketplace API returns profile.metadata on currentUser; only the operator can write
+      // it). RT-FB-03: the 18+ check on the Stripe-verified DOB is part of Verified and fails
+      // closed; when Sharetribe's copy of the account does not settle the age, it is read
+      // directly from Stripe (only once Gate A and Stripe are otherwise complete).
       return modelVisibility
-        .reconcileModelListingVisibility({
+        .assessModelForReconcile({
           userId,
-          verified,
-          reason: 'own-session',
+          user,
+          stripeAccountData,
           stripeAccountId,
+          reason: 'own-session',
         })
+        .then(({ verified }) =>
+          // Passing stripeAccountId stamps the durable acct→listing link (idempotent, only
+          // when missing/changed) so the Connect webhook can later map the account back.
+          modelVisibility.reconcileModelListingVisibility({
+            userId,
+            verified,
+            reason: 'own-session',
+            stripeAccountId,
+          })
+        )
         .then(result => respond(result));
     })
     .catch(e => {

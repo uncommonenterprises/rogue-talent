@@ -15,13 +15,34 @@ jest.mock('../api-util/modelVisibility', () => {
   };
 });
 jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
+const mockReadFlags = jest.fn();
+jest.mock('../api-util/stripeConnectStatus', () => ({
+  ...jest.requireActual('../api-util/stripeConnectStatus'),
+  getStripeAccountFlags: (...args) => mockReadFlags(...args),
+}));
+const mockAlert = jest.fn();
+jest.mock('../api-util/safeguardingAlert', () => ({
+  ...jest.requireActual('../api-util/safeguardingAlert'),
+  sendSafeguardingAlert: (...args) => mockAlert(...args),
+}));
 
 const reconcileOwnListing = require('./reconcile-own-listing');
+
+// RT-FB-03: what Stripe holds for a verified adult (read in memory, never stored).
+const ADULT_INDIVIDUAL = {
+  dob: { day: 1, month: 1, year: 1990 },
+  verification: { status: 'verified' },
+};
 
 const FLAG = 'REACT_APP_ACCOUNT_STATUS_FLOW_ENABLED';
 const originalFlag = process.env[FLAG];
 
-const showResponse = ({ metadata = {}, state = 'active', stripeComplete = true } = {}) => ({
+const showResponse = ({
+  metadata = {},
+  state = 'active',
+  stripeComplete = true,
+  individual = ADULT_INDIVIDUAL,
+} = {}) => ({
   data: {
     data: {
       id: { uuid: 'model-1' },
@@ -32,7 +53,11 @@ const showResponse = ({ metadata = {}, state = 'active', stripeComplete = true }
         type: 'stripeAccount',
         attributes: {
           stripeAccountId: 'acct_1',
-          stripeAccountData: { charges_enabled: stripeComplete, payouts_enabled: stripeComplete },
+          stripeAccountData: {
+            charges_enabled: stripeComplete,
+            payouts_enabled: stripeComplete,
+            ...(individual ? { individual } : {}),
+          },
         },
       },
     ],
@@ -64,6 +89,8 @@ const run = () =>
 beforeEach(() => {
   mockCurrentUserShow.mockReset();
   mockReconcile.mockReset().mockResolvedValue({ reconciled: false });
+  mockReadFlags.mockReset().mockResolvedValue(null);
+  mockAlert.mockReset().mockResolvedValue(true);
   process.env[FLAG] = 'true';
 });
 afterAll(() => {
@@ -107,6 +134,59 @@ describe('reconcile-own-listing (flag ON)', () => {
     );
     await run();
     expect(mockReconcile).toHaveBeenCalledWith(expect.objectContaining({ verified: false }));
+  });
+});
+
+describe('reconcile-own-listing: RT-FB-03 18+ check (flag ON)', () => {
+  const approved = { metadata: { reviewDecision: 'approved' } };
+
+  it('an approved, Stripe-complete model shown UNDER 18 reconciles as not Verified', async () => {
+    mockCurrentUserShow.mockResolvedValue(
+      showResponse({
+        ...approved,
+        individual: { dob: { day: 1, month: 1, year: 2015 }, verification: { status: 'verified' } },
+      })
+    );
+    await run();
+    expect(mockReconcile).toHaveBeenCalledWith(expect.objectContaining({ verified: false }));
+    expect(mockAlert).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'under-18', userType: 'model' })
+    );
+  });
+
+  it('no DOB in the account and Stripe unreadable: not Verified (fail closed)', async () => {
+    mockReadFlags.mockResolvedValue(null);
+    mockCurrentUserShow.mockResolvedValue(showResponse({ ...approved, individual: null }));
+    await run();
+    expect(mockReadFlags).toHaveBeenCalledWith('acct_1', expect.anything());
+    expect(mockReconcile).toHaveBeenCalledWith(expect.objectContaining({ verified: false }));
+  });
+
+  it('no DOB in the account: reads Stripe directly, and an adult result is Verified', async () => {
+    mockReadFlags.mockResolvedValue({
+      charges_enabled: true,
+      payouts_enabled: true,
+      ageStatus: 'adult',
+    });
+    mockCurrentUserShow.mockResolvedValue(showResponse({ ...approved, individual: null }));
+    await run();
+    expect(mockReconcile).toHaveBeenCalledWith(expect.objectContaining({ verified: true }));
+  });
+
+  it('a model flagged under 18 before stays hidden even if Stripe now looks adult', async () => {
+    mockCurrentUserShow.mockResolvedValue(
+      showResponse({ metadata: { reviewDecision: 'approved', age_check_failed: true } })
+    );
+    await run();
+    expect(mockReconcile).toHaveBeenCalledWith(expect.objectContaining({ verified: false }));
+  });
+
+  it('does not call Stripe for a model whose Stripe account is not complete yet', async () => {
+    mockCurrentUserShow.mockResolvedValue(
+      showResponse({ ...approved, stripeComplete: false, individual: null })
+    );
+    await run();
+    expect(mockReadFlags).not.toHaveBeenCalled();
   });
 });
 

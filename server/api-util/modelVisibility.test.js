@@ -14,13 +14,24 @@ const mockSdk = {
   },
   users: {
     show: jest.fn(),
+    updateProfile: jest.fn(),
   },
 };
+const mockAlert = jest.fn();
 
 jest.mock('sharetribe-flex-integration-sdk', () => ({
   createInstance: () => mockSdk,
 }));
 jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
+jest.mock('./safeguardingAlert', () => ({
+  ...jest.requireActual('./safeguardingAlert'),
+  sendSafeguardingAlert: (...args) => mockAlert(...args),
+}));
+
+// RT-FB-03: a Stripe-verified individual well over 18 (what a Verified model's account has).
+const ADULT_KYC = {
+  individual: { dob: { day: 1, month: 1, year: 1990 }, verification: { status: 'verified' } },
+};
 
 // Creds must be present before the first getIntegrationSdk() call (lazy + cached).
 beforeAll(() => {
@@ -30,6 +41,8 @@ beforeAll(() => {
 
 const {
   computeModelVerified,
+  resolveModelAgeStatus,
+  recordModelAgeOutcome,
   decideTransition,
   reconcileModelListingVisibility,
   reconcileFromConnectEvent,
@@ -51,9 +64,7 @@ const modelListing = (state, { publicData = {}, authorId = null } = {}) => ({
           state,
           publicData: { listingType: 'model-profile', ...publicData },
         },
-        ...(authorId
-          ? { relationships: { author: { data: { id: { uuid: authorId } } } } }
-          : {}),
+        ...(authorId ? { relationships: { author: { data: { id: { uuid: authorId } } } } } : {}),
       },
     ],
   },
@@ -66,16 +77,18 @@ beforeEach(() => {
   mockSdk.listings.close.mockReset().mockResolvedValue({});
   mockSdk.listings.update.mockReset().mockResolvedValue({});
   mockSdk.users.show.mockReset();
+  mockSdk.users.updateProfile.mockReset().mockResolvedValue({});
+  mockAlert.mockReset().mockResolvedValue(true);
 });
 
 // ---- computeModelVerified ----------------------------------------------------
 
 describe('computeModelVerified', () => {
-  it('is true only when active AND both Stripe flags are true', () => {
+  it('is true only when active AND both Stripe flags are true (and confirmed 18+)', () => {
     expect(
       computeModelVerified({
         userState: 'active',
-        stripeAccountData: { charges_enabled: true, payouts_enabled: true },
+        stripeAccountData: { charges_enabled: true, payouts_enabled: true, ...ADULT_KYC },
       })
     ).toBe(true);
   });
@@ -287,7 +300,9 @@ describe('findListingByStripeAccountId / resolveUserForConnectAccount', () => {
 describe('resolveUserIdFromConnectEvent', () => {
   it('reads a user id from known metadata keys', () => {
     expect(
-      resolveUserIdFromConnectEvent({ data: { object: { metadata: { 'sharetribe-user-id': 'u9' } } } })
+      resolveUserIdFromConnectEvent({
+        data: { object: { metadata: { 'sharetribe-user-id': 'u9' } } },
+      })
     ).toBe('u9');
     expect(
       resolveUserIdFromConnectEvent({ data: { object: { metadata: { user_id: 'u7' } } } })
@@ -301,7 +316,9 @@ describe('resolveUserIdFromConnectEvent', () => {
 
 describe('reconcileFromConnectEvent', () => {
   const activeModel = {
-    data: { data: { attributes: { state: 'active', profile: { publicData: { userType: 'model' } } } } },
+    data: {
+      data: { attributes: { state: 'active', profile: { publicData: { userType: 'model' } } } },
+    },
   };
 
   it('skips when no stamped listing exists and metadata has no user id', async () => {
@@ -324,7 +341,9 @@ describe('reconcileFromConnectEvent', () => {
     mockSdk.users.show.mockResolvedValue(activeModel);
     const result = await reconcileFromConnectEvent({
       account: 'acct_1',
-      data: { object: { metadata: {}, charges_enabled: true, payouts_enabled: true } },
+      data: {
+        object: { metadata: {}, charges_enabled: true, payouts_enabled: true, ...ADULT_KYC },
+      },
     });
     // Resolved without any Stripe metadata → the listing lookup was authoritative.
     expect(mockSdk.listings.query).toHaveBeenCalledWith({ pub_stripeAccountId: 'acct_1' });
@@ -359,6 +378,7 @@ describe('reconcileFromConnectEvent', () => {
           metadata: { 'sharetribe-user-id': 'u1' },
           charges_enabled: true,
           payouts_enabled: true,
+          ...ADULT_KYC,
         },
       },
     });
@@ -375,7 +395,9 @@ describe('reconcileFromConnectEvent', () => {
     mockSdk.users.show.mockResolvedValue(userWithType('client'));
     const result = await reconcileFromConnectEvent({
       account: 'acct_1',
-      data: { object: { metadata: { user_id: 'c1' }, charges_enabled: true, payouts_enabled: true } },
+      data: {
+        object: { metadata: { user_id: 'c1' }, charges_enabled: true, payouts_enabled: true },
+      },
     });
     expect(result).toMatchObject({ skipped: true, why: 'no-listing' });
     expect(mockSdk.listings.approve).not.toHaveBeenCalled();
@@ -418,7 +440,7 @@ describe('Gate A review decision (flag ON)', () => {
     }
   });
 
-  const stripeComplete = { charges_enabled: true, payouts_enabled: true };
+  const stripeComplete = { charges_enabled: true, payouts_enabled: true, ...ADULT_KYC };
   const modelUser = metadata => ({
     data: {
       data: {
@@ -531,6 +553,288 @@ describe('Gate A review decision (flag ON)', () => {
     });
     expect(mockSdk.listings.approve).toHaveBeenCalledWith({ id: 'listing-1' });
     expect(result).toMatchObject({ reconciled: true, action: 'approve' });
+  });
+});
+
+// ---- RT-FB-03: the 18+ check on the Stripe-verified DOB ----------------------------
+
+describe('RT-FB-03 model 18+ check (fails closed)', () => {
+  const FLAG = 'REACT_APP_ACCOUNT_STATUS_FLOW_ENABLED';
+  const original = process.env[FLAG];
+  beforeEach(() => {
+    process.env[FLAG] = 'true';
+  });
+  afterEach(() => {
+    if (original === undefined) {
+      delete process.env[FLAG];
+    } else {
+      process.env[FLAG] = original;
+    }
+  });
+
+  const now = new Date('2026-09-28T12:00:00Z');
+  const kyc = (dob, status = 'verified') => ({
+    charges_enabled: true,
+    payouts_enabled: true,
+    individual: { dob, verification: { status } },
+  });
+  const approved = { userState: 'active', reviewDecision: 'approved', now };
+  const modelUser = metadata => ({
+    id: { uuid: 'u1' },
+    attributes: { state: 'active', profile: { publicData: { userType: 'model' }, metadata } },
+  });
+
+  describe('computeModelVerified', () => {
+    it('refuses an under-18 model (18 tomorrow), even with Stripe complete and approved', () => {
+      const account = kyc({ day: 29, month: 9, year: 2008 });
+      expect(computeModelVerified({ ...approved, stripeAccountData: account })).toBe(false);
+    });
+
+    it('allows a model who turns 18 exactly today', () => {
+      const account = kyc({ day: 28, month: 9, year: 2008 });
+      expect(computeModelVerified({ ...approved, stripeAccountData: account })).toBe(true);
+    });
+
+    it('refuses a missing DOB, a company account and unverified KYC', () => {
+      expect(computeModelVerified({ ...approved, stripeAccountData: kyc(undefined) })).toBe(false);
+      expect(
+        computeModelVerified({
+          ...approved,
+          stripeAccountData: { charges_enabled: true, payouts_enabled: true },
+        })
+      ).toBe(false);
+      expect(
+        computeModelVerified({
+          ...approved,
+          stripeAccountData: kyc({ day: 1, month: 1, year: 1990 }, 'pending'),
+        })
+      ).toBe(false);
+    });
+
+    it('refuses a Stripe error / unknown age status passed explicitly', () => {
+      const flags = { charges_enabled: true, payouts_enabled: true };
+      expect(
+        computeModelVerified({ ...approved, stripeAccountData: flags, ageStatus: 'stripe-error' })
+      ).toBe(false);
+      expect(computeModelVerified({ ...approved, stripeAccountData: flags, ageStatus: null })).toBe(
+        false
+      );
+      expect(
+        computeModelVerified({ ...approved, stripeAccountData: flags, ageStatus: 'adult' })
+      ).toBe(true);
+    });
+
+    it('holds a model already flagged under 18, even if the account now looks adult', () => {
+      expect(
+        computeModelVerified({
+          ...approved,
+          stripeAccountData: kyc({ day: 1, month: 1, year: 1990 }),
+          ageCheckFailed: true,
+        })
+      ).toBe(false);
+    });
+  });
+
+  describe('resolveModelAgeStatus', () => {
+    it('uses the account it already holds when that settles the age (no Stripe call)', async () => {
+      const readFlags = jest.fn();
+      const status = await resolveModelAgeStatus({
+        stripeAccountData: kyc({ day: 1, month: 1, year: 1990 }),
+        stripeAccountId: 'acct_1',
+        readStripe: true,
+        readFlags,
+        now,
+      });
+      expect(status).toBe('adult');
+      expect(readFlags).not.toHaveBeenCalled();
+    });
+
+    it('reads Stripe when the held account has no DOB, and fails closed on a Stripe error', async () => {
+      const ok = jest.fn().mockResolvedValue({ ageStatus: 'adult' });
+      const base = { stripeAccountData: { charges_enabled: true }, stripeAccountId: 'acct_1' };
+      expect(await resolveModelAgeStatus({ ...base, readStripe: true, readFlags: ok })).toBe(
+        'adult'
+      );
+      const rejecting = jest.fn().mockRejectedValue(new Error('boom'));
+      expect(await resolveModelAgeStatus({ ...base, readStripe: true, readFlags: rejecting })).toBe(
+        'stripe-error'
+      );
+      const unreadable = jest.fn().mockResolvedValue(null);
+      expect(
+        await resolveModelAgeStatus({ ...base, readStripe: true, readFlags: unreadable })
+      ).toBe('stripe-error');
+    });
+
+    it('does not call Stripe unless allowed', async () => {
+      const readFlags = jest.fn();
+      expect(
+        await resolveModelAgeStatus({ stripeAccountId: 'acct_1', readStripe: false, readFlags })
+      ).toBe('dob-unavailable');
+      expect(readFlags).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('recordModelAgeOutcome (derived booleans only, never the DOB)', () => {
+    const sdk = () => ({ users: { updateProfile: jest.fn().mockResolvedValue({}) } });
+
+    it('under 18: writes the sticky flag and alerts safety@ once', async () => {
+      const integrationSdk = sdk();
+      const alert = jest.fn().mockResolvedValue(true);
+      const r = await recordModelAgeOutcome({
+        userId: 'u1',
+        user: modelUser({}),
+        ageStatus: 'under-18',
+        integrationSdk,
+        alert,
+        now,
+      });
+      expect(r).toEqual({ written: true, alerted: true });
+      const { metadata } = integrationSdk.users.updateProfile.mock.calls[0][0];
+      expect(metadata).toEqual({
+        age_check_failed: true,
+        age_verified_18plus: false,
+        age_checked_at: now.toISOString(),
+      });
+      expect(alert).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: 'under-18', userId: 'u1', userType: 'model' })
+      );
+    });
+
+    it('under 18 again: no repeat write or alert', async () => {
+      const integrationSdk = sdk();
+      const alert = jest.fn();
+      const r = await recordModelAgeOutcome({
+        userId: 'u1',
+        user: modelUser({ age_check_failed: true, age_verified_18plus: false }),
+        ageStatus: 'under-18',
+        integrationSdk,
+        alert,
+      });
+      expect(r).toEqual({ written: false, alerted: false });
+      expect(integrationSdk.users.updateProfile).not.toHaveBeenCalled();
+      expect(alert).not.toHaveBeenCalled();
+    });
+
+    it('adult: writes age_verified_18plus once; not for someone already flagged under 18', async () => {
+      const integrationSdk = sdk();
+      await recordModelAgeOutcome({
+        userId: 'u1',
+        user: modelUser({}),
+        ageStatus: 'adult',
+        integrationSdk,
+        now,
+      });
+      expect(integrationSdk.users.updateProfile).toHaveBeenCalledWith({
+        id: 'u1',
+        metadata: { age_verified_18plus: true, age_checked_at: now.toISOString() },
+      });
+      const again = sdk();
+      await recordModelAgeOutcome({
+        userId: 'u1',
+        user: modelUser({ age_verified_18plus: true }),
+        ageStatus: 'adult',
+        integrationSdk: again,
+      });
+      const held = sdk();
+      await recordModelAgeOutcome({
+        userId: 'u1',
+        user: modelUser({ age_check_failed: true }),
+        ageStatus: 'adult',
+        integrationSdk: held,
+      });
+      expect(again.users.updateProfile).not.toHaveBeenCalled();
+      expect(held.users.updateProfile).not.toHaveBeenCalled();
+    });
+
+    it('missing DOB / unverified KYC / Stripe error: writes nothing', async () => {
+      for (const ageStatus of ['dob-unavailable', 'kyc-unverified', 'stripe-error', null]) {
+        const integrationSdk = sdk();
+        const r = await recordModelAgeOutcome({
+          userId: 'u1',
+          user: modelUser({ age_verified_18plus: true }),
+          ageStatus,
+          integrationSdk,
+        });
+        expect(r.written).toBe(false);
+        expect(integrationSdk.users.updateProfile).not.toHaveBeenCalled();
+      }
+    });
+
+    it('never throws when the write fails', async () => {
+      const integrationSdk = {
+        users: { updateProfile: jest.fn().mockRejectedValue(new Error('x')) },
+      };
+      await expect(
+        recordModelAgeOutcome({
+          userId: 'u1',
+          user: modelUser({}),
+          ageStatus: 'adult',
+          integrationSdk,
+        })
+      ).resolves.toEqual({ written: false, alerted: false });
+    });
+  });
+
+  describe('Connect webhook end to end', () => {
+    const approvedUser = metadata => ({
+      data: { data: modelUser({ reviewDecision: 'approved', ...metadata }) },
+    });
+
+    it('an under-18 approved model is hidden, flagged and reported', async () => {
+      mockSdk.listings.query.mockResolvedValue(
+        modelListing('published', { authorId: 'u1', publicData: { stripeAccountId: 'acct_1' } })
+      );
+      mockSdk.users.show.mockResolvedValue(approvedUser({}));
+      const result = await reconcileFromConnectEvent({
+        account: 'acct_1',
+        data: { object: { metadata: {}, ...kyc({ day: 1, month: 1, year: 2015 }) } },
+      });
+      expect(mockSdk.listings.close).toHaveBeenCalledWith({ id: 'listing-1' });
+      expect(result).toMatchObject({ reconciled: true, action: 'close', verified: false });
+      const { metadata } = mockSdk.users.updateProfile.mock.calls[0][0];
+      expect(metadata.age_check_failed).toBe(true);
+      expect(JSON.stringify(mockSdk.users.updateProfile.mock.calls)).not.toMatch(/2015|dob/);
+      expect(mockAlert).toHaveBeenCalledTimes(1);
+    });
+
+    it('an approved model whose event carries no DOB is not published when Stripe cannot be read', async () => {
+      delete process.env.STRIPE_SECRET_KEY; // the direct Stripe read is unavailable
+      mockSdk.listings.query.mockResolvedValue(
+        modelListing('pendingApproval', {
+          authorId: 'u1',
+          publicData: { stripeAccountId: 'acct_1' },
+        })
+      );
+      mockSdk.users.show.mockResolvedValue(approvedUser({}));
+      const result = await reconcileFromConnectEvent({
+        account: 'acct_1',
+        data: { object: { metadata: {}, charges_enabled: true, payouts_enabled: true } },
+      });
+      expect(mockSdk.listings.approve).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ verified: false });
+      expect(mockSdk.users.updateProfile).not.toHaveBeenCalled();
+    });
+
+    it('an adult approved model is published and age_verified_18plus is recorded', async () => {
+      mockSdk.listings.query.mockResolvedValue(
+        modelListing('pendingApproval', {
+          authorId: 'u1',
+          publicData: { stripeAccountId: 'acct_1' },
+        })
+      );
+      mockSdk.users.show.mockResolvedValue(approvedUser({}));
+      await reconcileFromConnectEvent({
+        account: 'acct_1',
+        data: {
+          object: { metadata: {}, charges_enabled: true, payouts_enabled: true, ...ADULT_KYC },
+        },
+      });
+      expect(mockSdk.users.updateProfile).toHaveBeenCalledWith({
+        id: 'u1',
+        metadata: expect.objectContaining({ age_verified_18plus: true }),
+      });
+      expect(mockSdk.listings.approve).toHaveBeenCalledWith({ id: 'listing-1' });
+    });
   });
 });
 
