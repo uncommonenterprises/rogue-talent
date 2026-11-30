@@ -88,17 +88,25 @@ const {
   getConnectAccountAgeStatus,
   AGE_STATUS_ADULT,
   AGE_STATUS_UNDER_18,
+  AGE_STATUS_UNDER_18_UNVERIFIED,
   AGE_STATUS_DOB_UNAVAILABLE,
   AGE_STATUS_STRIPE_ERROR,
+  isUnder18Status,
 } = require('./ageCheck');
 const { getStripeAccountFlags } = require('./stripeConnectStatus');
-const { sendSafeguardingAlert, ALERT_UNDER_18 } = require('./safeguardingAlert');
+const {
+  sendSafeguardingAlert,
+  ALERT_UNDER_18,
+  ALERT_UNDER_18_UNVERIFIED,
+} = require('./safeguardingAlert');
 const log = require('../log');
 
 // RT-FB-03 derived metadata (booleans + a timestamp only; never the DOB).
 const AGE_VERIFIED_METADATA_KEY = 'age_verified_18plus';
 const AGE_CHECK_FAILED_METADATA_KEY = 'age_check_failed';
 const AGE_CHECKED_AT_METADATA_KEY = 'age_checked_at';
+// When the "self-declared, unverified under 18" alert was sent (dedupes it; not a block).
+const AGE_UNVERIFIED_ALERT_AT_METADATA_KEY = 'age_unverified_under18_alerted_at';
 
 const MODEL_LISTING_TYPE = 'model-profile';
 const MODEL_USER_TYPE = 'model';
@@ -240,7 +248,7 @@ const resolveModelAgeStatus = ({
   now,
 } = {}) => {
   const local = getConnectAccountAgeStatus(stripeAccountData, { now });
-  if (local === AGE_STATUS_ADULT || local === AGE_STATUS_UNDER_18) {
+  if (local === AGE_STATUS_ADULT || isUnder18Status(local)) {
     return Promise.resolve(local);
   }
   if (!readStripe || !stripeAccountId) {
@@ -275,7 +283,7 @@ const logModelAgeBlock = (assessment, ctx = {}) => {
     );
     return;
   }
-  if (ageStatus !== AGE_STATUS_UNDER_18) {
+  if (!isUnder18Status(ageStatus)) {
     log.error(
       new Error('RT-FB-03: model could not be confirmed 18+ from Stripe - NOT Verified.'),
       'rtfb03-model-age-unconfirmed',
@@ -289,7 +297,11 @@ const logModelAgeBlock = (assessment, ctx = {}) => {
  * a timestamp only; NEVER the DOB) and email safety@ the first time a model shows under 18.
  * Idempotent: writes only when something changes. Best-effort: never throws, never blocks.
  *
- *   'under-18'  → age_check_failed: true (sticky), age_verified_18plus: false; alert once
+ *   'under-18' (Stripe-verified) → age_check_failed: true (sticky), age_verified_18plus: false;
+ *                                  "verified" alert once
+ *   'under-18-unverified'        → NO sticky flag; age_verified_18plus: false if it was true;
+ *                                  "self-declared, unverified" alert once
+ *                                  (age_unverified_under18_alerted_at stamped after it is sent)
  *   'adult'     → age_verified_18plus: true, unless the user is already flagged (held)
  *   anything else (dob-unavailable, kyc-unverified, stripe-error) → no write
  *
@@ -318,54 +330,90 @@ const recordModelAgeOutcome = ({
   const nowIso = (now || new Date()).toISOString();
 
   let update = null;
-  let sendAlert = false;
+  let alertKind = null;
+  // Metadata key stamped once the alert has been accepted (so it is sent once, and retried
+  // on the next trigger if it failed).
+  let alertStampKey = null;
+  const revokeAdult = () =>
+    alreadyAdult
+      ? { [AGE_VERIFIED_METADATA_KEY]: false, [AGE_CHECKED_AT_METADATA_KEY]: nowIso }
+      : null;
+
   if (ageStatus === AGE_STATUS_UNDER_18) {
+    // Stripe-VERIFIED under 18: sticky flag + "verified" alert (Fable finding 2).
     if (!alreadyFailed) {
       update = {
         [AGE_CHECK_FAILED_METADATA_KEY]: true,
         [AGE_VERIFIED_METADATA_KEY]: false,
         [AGE_CHECKED_AT_METADATA_KEY]: nowIso,
       };
-      sendAlert = true;
+      alertKind = ALERT_UNDER_18;
       log.error(
         new Error(
-          'RT-FB-03 SAFEGUARDING: Stripe Connect account DOB shows this model is UNDER 18 - ' +
-            'NOT Verified, profile kept hidden. Operator action required (SAF-38).'
+          'RT-FB-03 SAFEGUARDING: Stripe-verified Connect account shows this model is UNDER 18 ' +
+            '- NOT Verified, profile kept hidden. Operator action required (SAF-38).'
         ),
         'rtfb03-model-under-18',
         { userId }
       );
-    } else if (alreadyAdult) {
-      update = { [AGE_VERIFIED_METADATA_KEY]: false, [AGE_CHECKED_AT_METADATA_KEY]: nowIso };
+    } else {
+      update = revokeAdult();
+    }
+  } else if (ageStatus === AGE_STATUS_UNDER_18_UNVERIFIED) {
+    // SELF-DECLARED under 18 (Stripe has not verified it): blocks (not 'adult'), but it is not
+    // proof, so NO sticky flag. A "self-declared, unverified" alert, once per account.
+    update = revokeAdult();
+    if (!metadata[AGE_UNVERIFIED_ALERT_AT_METADATA_KEY]) {
+      alertKind = ALERT_UNDER_18_UNVERIFIED;
+      alertStampKey = AGE_UNVERIFIED_ALERT_AT_METADATA_KEY;
+      log.error(
+        new Error(
+          'RT-FB-03: the self-declared (unverified) DOB on a model Stripe account shows under 18 ' +
+            '- NOT Verified, profile kept hidden. Operator review (SAF-38).'
+        ),
+        'rtfb03-model-under-18-unverified',
+        { userId }
+      );
     }
   } else if (ageStatus === AGE_STATUS_ADULT && !alreadyFailed && !alreadyAdult) {
     update = { [AGE_VERIFIED_METADATA_KEY]: true, [AGE_CHECKED_AT_METADATA_KEY]: nowIso };
   }
 
-  if (!userId || !update) {
+  if (!userId || (!update && !alertKind)) {
     return Promise.resolve({ written: false, alerted: false });
   }
   const sdk = integrationSdk || getIntegrationSdk();
-  const write = sdk
-    ? Promise.resolve()
-        .then(() => sdk.users.updateProfile({ id: userId, metadata: update }))
-        .then(
-          () => true,
-          err => {
-            log.error(err, 'rtfb03-model-age-write-failed', { userId });
-            return false;
-          }
-        )
+  const writeMetadata = (metadataUpdate, code) =>
+    sdk
+      ? Promise.resolve()
+          .then(() => sdk.users.updateProfile({ id: userId, metadata: metadataUpdate }))
+          .then(
+            () => true,
+            err => {
+              log.error(err, code, { userId });
+              return false;
+            }
+          )
+      : Promise.resolve(false);
+  // Order: the blocking flags first, then the alert, then the "alert sent" stamp.
+  const write = update
+    ? writeMetadata(update, 'rtfb03-model-age-write-failed')
     : Promise.resolve(false);
-  const alerted = sendAlert
-    ? Promise.resolve()
-        .then(() => alert({ kind: ALERT_UNDER_18, userId, userType: MODEL_USER_TYPE, source }))
-        .then(() => true, () => false)
-    : Promise.resolve(false);
-  return Promise.all([write, alerted]).then(([written, wasAlerted]) => ({
-    written,
-    alerted: wasAlerted,
-  }));
+  return write.then(written => {
+    if (!alertKind) {
+      return { written, alerted: false };
+    }
+    return Promise.resolve()
+      .then(() => alert({ kind: alertKind, userId, userType: MODEL_USER_TYPE, source }))
+      .then(r => r !== false, () => false)
+      .then(alerted =>
+        alerted && alertStampKey
+          ? writeMetadata({ [alertStampKey]: nowIso }, 'rtfb03-model-alert-stamp-failed').then(
+              () => ({ written, alerted })
+            )
+          : { written, alerted }
+      );
+  });
 };
 
 /**

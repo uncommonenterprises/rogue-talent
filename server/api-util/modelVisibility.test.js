@@ -779,6 +779,64 @@ describe('RT-FB-03 model 18+ check (fails closed)', () => {
       );
     });
 
+    // Fable finding 2: a self-typed, unverified DOB is not proof.
+    it('unverified under 18: NO sticky flag, a "self-declared" alert, stamped once sent', async () => {
+      const integrationSdk = sdk();
+      const alert = jest.fn().mockResolvedValue(true);
+      const r = await recordModelAgeOutcome({
+        userId: 'u1',
+        user: modelUser({ age_verified_18plus: true }),
+        ageStatus: 'under-18-unverified',
+        integrationSdk,
+        alert,
+        now,
+      });
+      expect(r).toEqual({ written: true, alerted: true });
+      const writes = integrationSdk.users.updateProfile.mock.calls.map(c => c[0].metadata);
+      expect(writes).toEqual([
+        { age_verified_18plus: false, age_checked_at: now.toISOString() },
+        { age_unverified_under18_alerted_at: now.toISOString() },
+      ]);
+      expect(JSON.stringify(writes)).not.toMatch(/age_check_failed/);
+      expect(alert).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: 'under-18-unverified', userType: 'model' })
+      );
+    });
+
+    it('unverified under 18: no repeat alert once stamped; a failed alert is not stamped', async () => {
+      const stamped = sdk();
+      const noRepeat = jest.fn();
+      await recordModelAgeOutcome({
+        userId: 'u1',
+        user: modelUser({ age_unverified_under18_alerted_at: 'x' }),
+        ageStatus: 'under-18-unverified',
+        integrationSdk: stamped,
+        alert: noRepeat,
+      });
+      expect(noRepeat).not.toHaveBeenCalled();
+      expect(stamped.users.updateProfile).not.toHaveBeenCalled();
+
+      const failed = sdk();
+      const r = await recordModelAgeOutcome({
+        userId: 'u1',
+        user: modelUser({}),
+        ageStatus: 'under-18-unverified',
+        integrationSdk: failed,
+        alert: jest.fn().mockResolvedValue(false),
+      });
+      expect(r.alerted).toBe(false);
+      expect(failed.users.updateProfile).not.toHaveBeenCalled();
+    });
+
+    it('unverified under 18 blocks Verified like under 18', () => {
+      expect(
+        computeModelVerified({
+          ...approved,
+          stripeAccountData: kyc({ day: 1, month: 1, year: 2015 }, 'unverified'),
+        })
+      ).toBe(false);
+    });
+
     it('under 18 again: no repeat write or alert', async () => {
       const integrationSdk = sdk();
       const alert = jest.fn();

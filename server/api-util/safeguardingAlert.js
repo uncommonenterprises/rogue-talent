@@ -19,6 +19,8 @@ const SAFETY_ALERT_EMAIL = process.env.SAFETY_ALERT_EMAIL || 'safety@roguetalent
 
 const ALERT_UNDER_18 = 'under-18';
 const ALERT_HELD = 'held';
+// RT-FB-03 Fable finding 2: a model's SELF-DECLARED (not Stripe-verified) DOB shows under 18.
+const ALERT_UNDER_18_UNVERIFIED = 'under-18-unverified';
 // Review tool stage 2: a reviewer pressed "Flag a safety concern" (decision 1, 07/11/2026).
 const ALERT_REVIEW_FLAG = 'review-flag';
 
@@ -112,6 +114,8 @@ const buildBody = ({ kind, userId, userType, source }) => {
   const what =
     kind === ALERT_HELD
       ? 'An account that was previously blocked as under 18 has now passed an ID check showing an adult. It has been HELD (not verified), because the adult ID may belong to someone else, for example a parent.'
+      : kind === ALERT_UNDER_18_UNVERIFIED
+      ? 'The date of birth this person typed into Stripe (self-declared, NOT yet verified by Stripe) shows they are UNDER 18. The profile is kept hidden and cannot be booked while it shows under 18. This may be a typing mistake; it is not proof of age.'
       : 'A Stripe-verified ID shows this person is UNDER 18. The account has been blocked automatically: it cannot book or be booked.';
   return [
     'Rogue Talent safeguarding alert - action needed.',
@@ -128,7 +132,7 @@ const buildBody = ({ kind, userId, userType, source }) => {
     '2. Review the account. Do not ask the person to send ID documents by email.',
     kind === ALERT_HELD
       ? '3. Decide whether to keep the account blocked or delete it, per the safeguarding policy (SAF-38).'
-      : '3. Delete the account and its data promptly, per the safeguarding policy (SAF-38).',
+      : '3. Review the account and decide the next step, per the safeguarding policy (SAF-38).',
     '',
     'This alert contains no date of birth or ID details by design.',
   ].join('\n');
@@ -187,6 +191,9 @@ const sendSafeguardingAlert = ({
   const subject =
     kind === ALERT_HELD
       ? `[Safeguarding] Previously under-18 account held for review (${userType || 'user'})`
+      : kind === ALERT_UNDER_18_UNVERIFIED
+      ? `[Safeguarding] Possible under-18 ${userType ||
+          'user'} (self-declared, unverified) - please review`
       : `[Safeguarding] Under-18 ${userType || 'user'} blocked - action needed`;
   return sendMail({
     to: SAFETY_ALERT_EMAIL,
@@ -205,6 +212,7 @@ module.exports = {
   sendSafeguardingAlert,
   ALERT_UNDER_18,
   ALERT_HELD,
+  ALERT_UNDER_18_UNVERIFIED,
   ALERT_REVIEW_FLAG,
   REVIEW_FLAG_CATEGORY_LABELS,
   OPEN_STATE_LABELS,

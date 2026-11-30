@@ -134,40 +134,55 @@ const isAdultDob = (dob, options) => evaluateDobAge(dob, options) === AGE_STATUS
 const AGE_STATUS_KYC_UNVERIFIED = 'kyc-unverified';
 // Stripe could not be read (not configured, network, 4xx/5xx). Never adult.
 const AGE_STATUS_STRIPE_ERROR = 'stripe-error';
+// Models: the DOB on the account shows under 18 but Stripe has NOT verified it (self-typed).
+// Blocks like under-18, but is not proof: never sets the sticky flag (Fable finding 2).
+const AGE_STATUS_UNDER_18_UNVERIFIED = 'under-18-unverified';
 
 /**
  * RT-FB-03: a model's age status from their raw Stripe Connect Account object.
- *   'adult'           Stripe-verified individual whose DOB shows 18+ today (UK)
- *   'under-18'        the DOB on the account shows under 18 (reported even before KYC
- *                     completes: it is a safeguarding signal either way)
- *   'kyc-unverified'  DOB looks adult but Stripe has not verified the individual
- *   'dob-unavailable' no account, no `individual` (e.g. a company account) or no/invalid DOB
+ *   'adult'               Stripe-verified individual whose DOB shows 18+ today (UK)
+ *   'under-18'            Stripe-VERIFIED individual whose DOB shows under 18
+ *   'under-18-unverified' the self-declared (not yet verified) DOB shows under 18
+ *   'kyc-unverified'      DOB looks adult but Stripe has not verified the individual
+ *   'dob-unavailable'     no account, no `individual` (e.g. a company account) or no/invalid DOB
  * Only 'adult' counts towards Verified. FAILS CLOSED. The DOB is never returned.
  *
  * @param {Object} [account] - the raw Stripe Account object
  * @param {Object} [options] - { now } evaluation instant (injectable for tests)
- * @returns {'adult'|'under-18'|'kyc-unverified'|'dob-unavailable'}
+ * @returns {string} one of the statuses above
  */
 const getConnectAccountAgeStatus = (account, { now } = {}) => {
   const individual = account?.individual;
   if (!individual || typeof individual !== 'object') {
     return AGE_STATUS_DOB_UNAVAILABLE;
   }
+  const stripeVerified = individual.verification?.status === 'verified';
   const dobStatus = evaluateDobAge(individual.dob, { now });
+  if (dobStatus === AGE_STATUS_UNDER_18) {
+    return stripeVerified ? AGE_STATUS_UNDER_18 : AGE_STATUS_UNDER_18_UNVERIFIED;
+  }
   if (dobStatus !== AGE_STATUS_ADULT) {
     return dobStatus;
   }
-  return individual.verification?.status === 'verified'
-    ? AGE_STATUS_ADULT
-    : AGE_STATUS_KYC_UNVERIFIED;
+  return stripeVerified ? AGE_STATUS_ADULT : AGE_STATUS_KYC_UNVERIFIED;
 };
+
+/**
+ * Does this age status show under 18 (verified or self-declared)? Either blocks.
+ * @param {string} status
+ * @returns {boolean}
+ */
+const isUnder18Status = status =>
+  status === AGE_STATUS_UNDER_18 || status === AGE_STATUS_UNDER_18_UNVERIFIED;
 
 module.exports = {
   evaluateDobAge,
   isAdultDob,
   getConnectAccountAgeStatus,
+  isUnder18Status,
   AGE_STATUS_KYC_UNVERIFIED,
   AGE_STATUS_STRIPE_ERROR,
+  AGE_STATUS_UNDER_18_UNVERIFIED,
   computeAgeOnDate,
   normaliseDob,
   getUkDateParts,

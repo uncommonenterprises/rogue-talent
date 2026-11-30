@@ -644,6 +644,16 @@ describe('planAction', () => {
         }
       )
     ).toMatchObject({ status: 409, body: { error: 'age-check-failed' } });
+    // Fable finding 2: a self-declared under-18 DOB also refuses (without a sticky flag).
+    expect(
+      plan(
+        'approve',
+        { ...modelTarget({}), modelAgeStatus: 'under-18-unverified' },
+        {
+          checklist: CHECKLISTS.model,
+        }
+      )
+    ).toMatchObject({ status: 409, body: { error: 'age-check-failed' } });
     // An unreadable age is not refused here (approve is Gate A); going live fails closed instead.
     ['adult', 'dob-unavailable', 'kyc-unverified', 'stripe-error', null].forEach(status => {
       expect(

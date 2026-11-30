@@ -10,7 +10,9 @@ const {
   normaliseDob,
   getUkDateParts,
   getConnectAccountAgeStatus,
+  isUnder18Status,
   AGE_STATUS_KYC_UNVERIFIED,
+  AGE_STATUS_UNDER_18_UNVERIFIED,
   AGE_STATUS_ADULT,
   AGE_STATUS_UNDER_18,
   AGE_STATUS_DOB_UNAVAILABLE,
@@ -130,10 +132,16 @@ describe('getConnectAccountAgeStatus - models (Stripe Connect KYC), fails CLOSED
     expect(getConnectAccountAgeStatus(account(dob(2008, 9, 29)), when)).toBe(AGE_STATUS_UNDER_18);
   });
 
-  it('under-18 is reported before KYC completes (a safeguarding signal either way)', () => {
+  it('a self-declared (unverified) under-18 DOB is its own status: blocks, but not proof', () => {
     expect(getConnectAccountAgeStatus(account(dob(2012, 1, 1), 'unverified'), when)).toBe(
-      AGE_STATUS_UNDER_18
+      AGE_STATUS_UNDER_18_UNVERIFIED
     );
+    expect(getConnectAccountAgeStatus(account(dob(2012, 1, 1), 'pending'), when)).toBe(
+      AGE_STATUS_UNDER_18_UNVERIFIED
+    );
+    expect(isUnder18Status(AGE_STATUS_UNDER_18_UNVERIFIED)).toBe(true);
+    expect(isUnder18Status(AGE_STATUS_UNDER_18)).toBe(true);
+    expect(isUnder18Status(AGE_STATUS_KYC_UNVERIFIED)).toBe(false);
   });
 
   it('kyc-unverified: an adult-looking DOB Stripe has not verified is not adult', () => {

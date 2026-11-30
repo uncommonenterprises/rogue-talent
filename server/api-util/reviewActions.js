@@ -77,7 +77,7 @@ const {
   getOwnStripeAccountId,
 } = require('./modelVisibility');
 const { getStripeAccountFlags } = require('./stripeConnectStatus');
-const { AGE_STATUS_UNDER_18 } = require('./ageCheck');
+const { isUnder18Status } = require('./ageCheck');
 const { sendSafeguardingAlert } = require('./safeguardingAlert');
 const { withUserLock } = require('./userLock');
 const { listOpenTransactions } = require('./openTransactions');
@@ -312,7 +312,9 @@ const AGE_CHECK_FAILED_METADATA_KEY = 'age_check_failed';
  * RT-FB-03: the model 18+ check at approve time. `target.modelAgeStatus` is read fresh from the
  * model's Stripe Connect account immediately before planning (attachModelAgeStatus in
  * applyReviewAction; the DOB is reduced to a status word and never leaves
- * stripeConnectStatus.js). Under 18 refuses approve, as for clients.
+ * stripeConnectStatus.js). Under 18 refuses approve, as for clients: Stripe-verified
+ * ('under-18', also flagged permanently) or self-declared ('under-18-unverified', not flagged,
+ * so the refusal lasts only while the account shows under 18; Fable finding 2).
  *
  * A model whose age cannot be read yet (no Stripe account, KYC unfinished, Stripe unreadable)
  * is NOT refused here: approve is Gate A, and they cannot go live until the 18+ check passes
@@ -321,7 +323,7 @@ const AGE_CHECK_FAILED_METADATA_KEY = 'age_check_failed';
  * @param {Object} target - from loadTarget (+ modelAgeStatus)
  * @returns {boolean}
  */
-const modelAgeCheckFailed = target => target?.modelAgeStatus === AGE_STATUS_UNDER_18;
+const modelAgeCheckFailed = target => isUnder18Status(target?.modelAgeStatus);
 
 /**
  * Has an ID check shown this person is under 18?

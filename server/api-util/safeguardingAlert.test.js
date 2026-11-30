@@ -2,7 +2,12 @@ jest.mock('./mailer', () => ({ sendMail: jest.fn() }));
 jest.mock('../log', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 
 const { sendMail } = require('./mailer');
-const { sendSafeguardingAlert, ALERT_UNDER_18, ALERT_HELD } = require('./safeguardingAlert');
+const {
+  sendSafeguardingAlert,
+  ALERT_UNDER_18,
+  ALERT_HELD,
+  ALERT_UNDER_18_UNVERIFIED,
+} = require('./safeguardingAlert');
 
 describe('sendSafeguardingAlert', () => {
   beforeEach(() => sendMail.mockReset());
@@ -22,6 +27,35 @@ describe('sendSafeguardingAlert', () => {
     expect(mail.textBody).toMatch(/user-123/);
     expect(mail.textBody).not.toMatch(/dob|date of birth:|\d{2}\/\d{2}\/\d{4}/i);
     expect(mail.textBody).not.toMatch(/—/);
+  });
+
+  // RT-FB-03 Fable finding 2.
+  it('the verified alert says "review", never "delete"', async () => {
+    sendMail.mockResolvedValue({ sent: true });
+    await sendSafeguardingAlert({
+      kind: ALERT_UNDER_18,
+      userId: 'u',
+      userType: 'model',
+      source: 's',
+    });
+    const { textBody } = sendMail.mock.calls[0][0];
+    expect(textBody).toMatch(/Review the account/);
+    expect(textBody).not.toMatch(/delete/i);
+  });
+
+  it('a self-declared, unverified under-18 DOB gets its own wording, never "Stripe-verified"', async () => {
+    sendMail.mockResolvedValue({ sent: true });
+    await sendSafeguardingAlert({
+      kind: ALERT_UNDER_18_UNVERIFIED,
+      userId: 'u',
+      userType: 'model',
+      source: 'Stripe Connect (model KYC)',
+    });
+    const mail = sendMail.mock.calls[0][0];
+    expect(mail.subject).toMatch(/self-declared, unverified/);
+    expect(mail.textBody).toMatch(/self-declared, NOT yet verified/);
+    expect(mail.textBody).not.toMatch(/Stripe-verified ID shows/);
+    expect(mail.textBody).not.toMatch(/delete/i);
   });
 
   it('uses the held wording for a previously flagged account', async () => {
