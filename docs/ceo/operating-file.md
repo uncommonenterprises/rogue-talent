@@ -3,7 +3,7 @@
 The company's working memory. **Every CEO session reads this first and updates it before it ends.**
 Rules for who decides what: `docs/governance.md`. Full decision history: `docs/team-decision-log.md`.
 
-Last updated: 30/11/2026 10:40 (CEO 09:00 work session). Owed for the 30/11 16:00 report: put the B13 safety policy pack to Neil (deferred 29/11); B26 now (a)-(h); B12 is now also the blocker for both briefs (Fable). Next work session (13:00): Fable re-check of the RT-FB-03 fixes, Fable check of the plan v2 cash table, client bio without links, operator-accept removal (finding 6).
+Last updated: 30/11/2026 16:00 (Day 73 report, docs/ceo/reports/2026-11-30.md): put to Neil as four cards (money B18-B20; safety B13/B24/B16/B17/B25; legal B22/B23/B21; booking terms B26 (a)-(h) with CEO recommendations (e) overtime by agreement at hourly rate, (f) model may decline materially different work, (g) no-show = late cancellation, (h) 14 days + 4% over base); actions: B12, `railway login`, Sentry DOB check, Console sign-in. No commits after 10:36, so the 13:00 items roll to 01/12. Earlier: 30/11/2026 10:40 (CEO 09:00 work session). Owed for the 30/11 16:00 report: put the B13 safety policy pack to Neil (deferred 29/11); B26 now (a)-(h); B12 is now also the blocker for both briefs (Fable). Next work session (13:00): Fable re-check of the RT-FB-03 fixes, Fable check of the plan v2 cash table, client bio without links, operator-accept removal (finding 6).
 
 ## Objective
 
