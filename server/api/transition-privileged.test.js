@@ -50,14 +50,21 @@ const PROVIDER_ID = 'model-1';
 
 // ---- fixtures -------------------------------------------------------------------------
 
-const approvedVerifiedClient = { reviewDecision: 'approved', identity_verified: true };
+const approvedVerifiedClient = {
+  reviewDecision: 'approved',
+  identity_verified: true,
+  age_verified_18plus: true,
+};
 
 const customerUser = ({ userType = 'client', metadata = approvedVerifiedClient } = {}) => ({
   id: { uuid: 'client-1' },
   attributes: { state: 'active', profile: { publicData: { userType }, metadata } },
 });
 
-const providerUser = ({ metadata = { reviewDecision: 'approved' }, privateData = {} } = {}) => ({
+const providerUser = ({
+  metadata = { reviewDecision: 'approved', age_verified_18plus: true },
+  privateData = {},
+} = {}) => ({
   data: {
     data: {
       id: { uuid: PROVIDER_ID },
@@ -162,14 +169,22 @@ const expectRefused = (result, code, status) => {
 
 describe('request-payment-after-inquiry runs the booking gates', () => {
   it('refuses a client who is not review-approved (Gate A)', async () => {
-    setup({ customer: customerUser({ metadata: { identity_verified: true } }) });
+    setup({
+      customer: customerUser({ metadata: { identity_verified: true, age_verified_18plus: true } }),
+    });
     const result = await run(bookingBody());
     expectRefused(result, 'account-approval-required', 403);
   });
 
   it('refuses a declined client', async () => {
     setup({
-      customer: customerUser({ metadata: { reviewDecision: 'declined', identity_verified: true } }),
+      customer: customerUser({
+        metadata: {
+          reviewDecision: 'declined',
+          identity_verified: true,
+          age_verified_18plus: true,
+        },
+      }),
     });
     expectRefused(await run(bookingBody()), 'account-approval-required', 403);
   });
@@ -271,7 +286,12 @@ describe('request-payment-after-inquiry for a fully approved client and Verified
 
 describe('a client who rewrites their own publicData.userType is still gated', () => {
   it.each(['model', 'foo'])('userType %p, not approved: refused', async userType => {
-    setup({ customer: customerUser({ userType, metadata: { identity_verified: true } }) });
+    setup({
+      customer: customerUser({
+        userType,
+        metadata: { identity_verified: true, age_verified_18plus: true },
+      }),
+    });
     const result = await run(bookingBody());
     expectRefused(
       result,
@@ -307,7 +327,7 @@ describe('a client who rewrites their own publicData.userType is still gated', (
     });
 
     it('not approved: refused', async () => {
-      setup({ customer: withoutUserType({ identity_verified: true }) });
+      setup({ customer: withoutUserType({ identity_verified: true, age_verified_18plus: true }) });
       expectRefused(await run(bookingBody()), 'account-approval-required', 403);
     });
 

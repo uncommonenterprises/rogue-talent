@@ -589,11 +589,23 @@ const processVerifiedSession = ({ userId, sessionId, now } = {}) =>
 
 /**
  * Read whether a user entity is identity-verified (server-side check).
+ *
+ * RT-FB-03: requires the 18+ flag as well, and no under-18 flag. Since RT-FB-03 the webhook only
+ * writes identity_verified: true together with age_verified_18plus: true, so this changes
+ * nothing for anyone verified since; it fails CLOSED for an older identity_verified written
+ * before the age check existed (they are asked to verify again, which runs the 18+ check).
+ *
  * @param {Object} user - a Sharetribe user/currentUser API entity
  * @returns {boolean}
  */
-const isUserIdentityVerified = user =>
-  user?.attributes?.profile?.metadata?.[IDENTITY_VERIFIED_METADATA_KEY] === true;
+const isUserIdentityVerified = user => {
+  const metadata = user?.attributes?.profile?.metadata || {};
+  return (
+    metadata[IDENTITY_VERIFIED_METADATA_KEY] === true &&
+    metadata[AGE_VERIFIED_METADATA_KEY] === true &&
+    metadata[AGE_CHECK_FAILED_METADATA_KEY] !== true
+  );
+};
 
 module.exports = {
   isConfigured,

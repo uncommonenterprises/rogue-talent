@@ -50,7 +50,10 @@ const customerWithoutUserType = ({ metadata } = {}) => ({
   id: { uuid: 'client-1' },
   attributes: { state: 'active', profile: { publicData: {}, metadata } },
 });
-const providerUser = ({ metadata = { reviewDecision: 'approved' }, privateData = {} } = {}) => ({
+const providerUser = ({
+  metadata = { reviewDecision: 'approved', age_verified_18plus: true },
+  privateData = {},
+} = {}) => ({
   data: { data: { attributes: { state: 'active', profile: { metadata, privateData } } } },
 });
 const listingShow = {
@@ -108,14 +111,22 @@ const codeOf = result => result.error?.data?.errors?.[0]?.code;
 describe('initiate-privileged booking gates (shared helper)', () => {
   it('allows an approved, identity-verified client booking a Verified model', async () => {
     setup({
-      customer: customerUser({ metadata: { reviewDecision: 'approved', identity_verified: true } }),
+      customer: customerUser({
+        metadata: {
+          reviewDecision: 'approved',
+          identity_verified: true,
+          age_verified_18plus: true,
+        },
+      }),
     });
     expect(await run(body())).toMatchObject({ ok: true, statusCode: 200 });
     expect(mockState.trustedSdk.transactions.initiate).toHaveBeenCalledTimes(1);
   });
 
   it('refuses an unapproved client', async () => {
-    setup({ customer: customerUser({ metadata: { identity_verified: true } }) });
+    setup({
+      customer: customerUser({ metadata: { identity_verified: true, age_verified_18plus: true } }),
+    });
     const result = await run(body());
     expect(codeOf(result)).toBe('account-approval-required');
     expect(mockState.trustedSdk.transactions.initiate).not.toHaveBeenCalled();
@@ -132,7 +143,11 @@ describe('initiate-privileged booking gates (shared helper)', () => {
   // (clientNeedsIdentityVerification needs userType 'client'), so the server must refuse it.
   describe('an account with no userType at all is gated as a client', () => {
     it('refused when not review-approved', async () => {
-      setup({ customer: customerWithoutUserType({ metadata: { identity_verified: true } }) });
+      setup({
+        customer: customerWithoutUserType({
+          metadata: { identity_verified: true, age_verified_18plus: true },
+        }),
+      });
       expect(codeOf(await run(body()))).toBe('account-approval-required');
       expect(mockState.trustedSdk.transactions.initiate).not.toHaveBeenCalled();
     });
@@ -146,7 +161,11 @@ describe('initiate-privileged booking gates (shared helper)', () => {
     it('allowed only when approved AND identity-verified, the same as any client', async () => {
       setup({
         customer: customerWithoutUserType({
-          metadata: { reviewDecision: 'approved', identity_verified: true },
+          metadata: {
+            reviewDecision: 'approved',
+            identity_verified: true,
+            age_verified_18plus: true,
+          },
         }),
       });
       expect(await run(body())).toMatchObject({ ok: true, statusCode: 200 });
@@ -158,7 +177,11 @@ describe('initiate-privileged booking gates (shared helper)', () => {
     setup({
       customer: customerUser({
         userType: 'model',
-        metadata: { reviewDecision: 'approved', identity_verified: true },
+        metadata: {
+          reviewDecision: 'approved',
+          identity_verified: true,
+          age_verified_18plus: true,
+        },
       }),
     });
     expect(codeOf(await run(body()))).toBe('client-account-required');
@@ -166,7 +189,13 @@ describe('initiate-privileged booking gates (shared helper)', () => {
 
   it('refuses when the model is not Verified', async () => {
     setup({
-      customer: customerUser({ metadata: { reviewDecision: 'approved', identity_verified: true } }),
+      customer: customerUser({
+        metadata: {
+          reviewDecision: 'approved',
+          identity_verified: true,
+          age_verified_18plus: true,
+        },
+      }),
       provider: providerUser({ metadata: {} }),
     });
     expect(codeOf(await run(body()))).toBe('booking-not-available');
@@ -174,7 +203,13 @@ describe('initiate-privileged booking gates (shared helper)', () => {
 
   it('refuses a private residence the model opted out of', async () => {
     setup({
-      customer: customerUser({ metadata: { reviewDecision: 'approved', identity_verified: true } }),
+      customer: customerUser({
+        metadata: {
+          reviewDecision: 'approved',
+          identity_verified: true,
+          age_verified_18plus: true,
+        },
+      }),
       provider: providerUser({
         privateData: { safety_boundaries: { no_private_residence: true } },
       }),

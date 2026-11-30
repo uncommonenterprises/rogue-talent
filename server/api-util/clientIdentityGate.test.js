@@ -51,7 +51,11 @@ const modelRefused = {
   data: { errors: [{ code: CLIENT_ACCOUNT_REQUIRED_CODE }] },
 };
 
-const approvedVerified = { reviewDecision: 'approved', identity_verified: true };
+const approvedVerified = {
+  reviewDecision: 'approved',
+  identity_verified: true,
+  age_verified_18plus: true,
+};
 
 afterEach(() => {
   restore(FLAG, originalFlag);
@@ -72,14 +76,18 @@ describe('client booking gate: flag ON + identity configured (the cutover state)
   });
 
   it('blocks an identity-verified client who was declined', async () => {
-    const sdk = sdkFor({ metadata: { identity_verified: true, reviewDecision: 'declined' } });
+    const sdk = sdkFor({
+      metadata: { identity_verified: true, age_verified_18plus: true, reviewDecision: 'declined' },
+    });
     await expect(
       enforceClientIdentityVerification({ sdk, isSpeculative: false })
     ).rejects.toMatchObject(approvalBlocked);
   });
 
   it('blocks an unrecognised decision value (a typo is never approved)', async () => {
-    const sdk = sdkFor({ metadata: { identity_verified: true, reviewDecision: 'APPROVED' } });
+    const sdk = sdkFor({
+      metadata: { identity_verified: true, age_verified_18plus: true, reviewDecision: 'APPROVED' },
+    });
     await expect(
       enforceClientIdentityVerification({ sdk, isSpeculative: false })
     ).rejects.toMatchObject(approvalBlocked);
@@ -87,6 +95,28 @@ describe('client booking gate: flag ON + identity configured (the cutover state)
 
   it('blocks an approved client who is not identity-verified (18+ check not passed)', async () => {
     const sdk = sdkFor({ metadata: { reviewDecision: 'approved', age_check_failed: true } });
+    await expect(
+      enforceClientIdentityVerification({ sdk, isSpeculative: false })
+    ).rejects.toMatchObject(identityBlocked);
+  });
+
+  // RT-FB-03: identity_verified alone (written before the age check existed) is not enough.
+  it('blocks an approved client whose identity_verified has no 18+ flag (fail closed)', async () => {
+    const sdk = sdkFor({ metadata: { reviewDecision: 'approved', identity_verified: true } });
+    await expect(
+      enforceClientIdentityVerification({ sdk, isSpeculative: false })
+    ).rejects.toMatchObject(identityBlocked);
+  });
+
+  it('blocks an approved client flagged under 18, whatever the other flags say', async () => {
+    const sdk = sdkFor({
+      metadata: {
+        reviewDecision: 'approved',
+        identity_verified: true,
+        age_verified_18plus: true,
+        age_check_failed: true,
+      },
+    });
     await expect(
       enforceClientIdentityVerification({ sdk, isSpeculative: false })
     ).rejects.toMatchObject(identityBlocked);
@@ -122,7 +152,10 @@ describe('client booking gate: flag ON + identity configured (the cutover state)
     [undefined, approvalBlocked, identityBlocked],
   ])('a customer whose self-set userType is %p', (userType, unapprovedResult, unverifiedResult) => {
     it('is still refused when not review-approved', async () => {
-      const sdk = sdkFor({ userType, metadata: { identity_verified: true } });
+      const sdk = sdkFor({
+        userType,
+        metadata: { identity_verified: true, age_verified_18plus: true },
+      });
       await expect(
         enforceClientIdentityVerification({ sdk, isSpeculative: false })
       ).rejects.toMatchObject(unapprovedResult);
@@ -216,7 +249,7 @@ describe('client booking gate: flag OFF (unchanged behaviour)', () => {
 
   it('identity configured: an identity-verified client with no decision can book', async () => {
     process.env.STRIPE_SECRET_KEY = 'configured-in-test';
-    const sdk = sdkFor({ metadata: { identity_verified: true } });
+    const sdk = sdkFor({ metadata: { identity_verified: true, age_verified_18plus: true } });
     await expect(
       enforceClientIdentityVerification({ sdk, isSpeculative: false })
     ).resolves.toBeUndefined();
@@ -245,7 +278,10 @@ describe('client booking gate: flag OFF (unchanged behaviour)', () => {
 
   it('identity configured: an identity-verified account with no userType can book (flag off)', async () => {
     process.env.STRIPE_SECRET_KEY = 'configured-in-test';
-    const sdk = sdkFor({ userType: undefined, metadata: { identity_verified: true } });
+    const sdk = sdkFor({
+      userType: undefined,
+      metadata: { identity_verified: true, age_verified_18plus: true },
+    });
     await expect(
       enforceClientIdentityVerification({ sdk, isSpeculative: false })
     ).resolves.toBeUndefined();

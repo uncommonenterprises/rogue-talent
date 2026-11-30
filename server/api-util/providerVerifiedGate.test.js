@@ -14,8 +14,13 @@ const listing = (state, authorId = 'provider-1') => ({
   relationships: { author: { data: { id: { uuid: authorId } } } },
 });
 
+// RT-FB-03: a provider confirmed 18+ from their Stripe-verified DOB (server-written flag).
+const ADULT = { age_verified_18plus: true };
+
 const providerUser = (state, userType = 'model') => ({
-  data: { data: { attributes: { state, profile: { publicData: { userType } } } } },
+  data: {
+    data: { attributes: { state, profile: { publicData: { userType }, metadata: ADULT } } },
+  },
 });
 
 beforeEach(() => {
@@ -107,7 +112,12 @@ describe('enforceProviderVerified: Gate A review decision (amendment 30/09/2026)
 
   const providerWith = (metadata, state = 'active') => ({
     data: {
-      data: { attributes: { state, profile: { publicData: { userType: 'model' }, metadata } } },
+      data: {
+        attributes: {
+          state,
+          profile: { publicData: { userType: 'model' }, metadata: { ...ADULT, ...metadata } },
+        },
+      },
     },
   });
   const blocked = { status: 409, data: { errors: [{ code: 'booking-not-available' }] } };
@@ -163,6 +173,34 @@ describe('enforceProviderVerified: Gate A review decision (amendment 30/09/2026)
       await expect(
         enforceProviderVerified({ listing: listing('published'), isSpeculative: false })
       ).resolves.toBeUndefined();
+    });
+
+    // RT-FB-03: the 18+ check, from the derived flags (the DOB is never stored).
+    it('blocks an approved provider who is not confirmed 18+ (no flag: fail closed)', async () => {
+      mockSdk.users.show.mockResolvedValue(
+        providerWith({ reviewDecision: 'approved', age_verified_18plus: undefined })
+      );
+      await expect(
+        enforceProviderVerified({ listing: listing('published'), isSpeculative: false })
+      ).rejects.toMatchObject(blocked);
+    });
+
+    it('blocks an approved provider flagged under 18, even with the 18+ flag set', async () => {
+      mockSdk.users.show.mockResolvedValue(
+        providerWith({ reviewDecision: 'approved', age_check_failed: true })
+      );
+      await expect(
+        enforceProviderVerified({ listing: listing('published'), isSpeculative: false })
+      ).rejects.toMatchObject(blocked);
+    });
+
+    it('blocks a non-boolean 18+ flag (only exactly true counts)', async () => {
+      mockSdk.users.show.mockResolvedValue(
+        providerWith({ reviewDecision: 'approved', age_verified_18plus: 'true' })
+      );
+      await expect(
+        enforceProviderVerified({ listing: listing('published'), isSpeculative: false })
+      ).rejects.toMatchObject(blocked);
     });
 
     it('still fails CLOSED when the provider lookup errors', async () => {

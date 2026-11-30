@@ -15,6 +15,9 @@
  *     the account-status flag ON, provider user.state === 'active' AND the operator-set
  *     metadata reviewDecision === 'approved' (amendment 30/09/2026); with the flag OFF,
  *     user.state === 'active' only (unchanged).
+ *   - RT-FB-03: metadata `age_verified_18plus === true` and `age_check_failed !== true`
+ *     (derived booleans written by modelVisibility.recordModelAgeOutcome from the
+ *     Stripe-verified DOB; the DOB itself is never stored). Absent => blocked (fail closed).
  *   - The listing is 'published' (visible) — the reconcile function maintains
  *     published ⟺ Verified, so a published listing is the reconcile's assertion that
  *     Gate B (Stripe) is complete too.
@@ -60,6 +63,16 @@ const providerUnavailableError = () => {
   error.statusText = 'Booking not available';
   error.data = { errors: [{ code: BOOKING_UNAVAILABLE_CODE }] };
   return error;
+};
+
+/**
+ * RT-FB-03: has this provider been confirmed 18+ (and never flagged under 18)? Pure.
+ * @param {Object} user - Integration API user
+ * @returns {boolean}
+ */
+const isProviderAgeConfirmed = user => {
+  const metadata = user?.attributes?.profile?.metadata || {};
+  return metadata.age_verified_18plus === true && metadata.age_check_failed !== true;
 };
 
 const isProviderUnavailableError = e =>
@@ -134,16 +147,28 @@ const enforceProviderVerified = ({ listing, providerId: providerIdParam, isSpecu
       // Stripe is enforced by reconcile keeping the listing hidden unless Verified, and by
       // Stripe at capture; see module header.)
       const reviewDecision = getReviewDecision(user);
-      if (isGateAPassed({ userState, reviewDecision })) {
-        return undefined;
+      if (!isGateAPassed({ userState, reviewDecision })) {
+        log.error(
+          new Error('Provider-Verified gate blocked: provider has not passed Gate A'),
+          'provider-verified-blocked',
+          { providerId, userState, reviewDecision }
+        );
+        return Promise.reject(providerUnavailableError());
       }
 
-      log.error(
-        new Error('Provider-Verified gate blocked: provider has not passed Gate A'),
-        'provider-verified-blocked',
-        { providerId, userState, reviewDecision }
-      );
-      return Promise.reject(providerUnavailableError());
+      // RT-FB-03: the provider must have been confirmed 18+ from a Stripe-verified DOB
+      // (age_verified_18plus, written by modelVisibility.recordModelAgeOutcome before the
+      // profile goes live) and must never have been flagged under 18 (sticky). Operator-only
+      // metadata; fails closed when absent.
+      if (!isProviderAgeConfirmed(user)) {
+        log.error(
+          new Error('Provider-Verified gate blocked: provider not confirmed 18+'),
+          'provider-verified-blocked-age',
+          { providerId }
+        );
+        return Promise.reject(providerUnavailableError());
+      }
+      return undefined;
     })
     .catch(e => {
       if (isProviderUnavailableError(e)) {
@@ -159,4 +184,5 @@ const enforceProviderVerified = ({ listing, providerId: providerIdParam, isSpecu
 module.exports = {
   enforceProviderVerified,
   isProviderUnavailableError,
+  isProviderAgeConfirmed,
 };
