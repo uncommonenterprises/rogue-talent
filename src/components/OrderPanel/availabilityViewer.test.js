@@ -51,7 +51,7 @@ const viewerFor = ({
   });
 
 const approved = { reviewDecision: 'approved' };
-const verified = { reviewDecision: 'approved', identity_verified: true };
+const verified = { reviewDecision: 'approved', identity_verified: true, age_verified_18plus: true };
 
 describe("who sees a model's free dates (B03b viewer gate)", () => {
   const originalIdFlag = process.env.REACT_APP_IDENTITY_VERIFICATION_ENABLED;
@@ -110,7 +110,13 @@ describe("who sees a model's free dates (B03b viewer gate)", () => {
     });
 
     it('a review decision with a typo never reads as approved', () => {
-      const typo = user({ metadata: { reviewDecision: 'Approved', identity_verified: true } });
+      const typo = user({
+        metadata: {
+          reviewDecision: 'Approved',
+          identity_verified: true,
+          age_verified_18plus: true,
+        },
+      });
       expect(isApprovedClientForAvailability({ currentUser: typo, flagEnabled: true })).toBe(false);
     });
   });

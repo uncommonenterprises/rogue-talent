@@ -77,7 +77,11 @@ const submittedClient = metadata =>
     },
   });
 
-const APPROVED_VERIFIED = { reviewDecision: 'approved', identity_verified: true };
+const APPROVED_VERIFIED = {
+  reviewDecision: 'approved',
+  identity_verified: true,
+  age_verified_18plus: true,
+};
 
 const config = {
   layout: { listingImage: { aspectWidth: 4, aspectHeight: 5, variantPrefix: 'listing-card' } },

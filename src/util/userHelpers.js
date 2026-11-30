@@ -200,8 +200,7 @@ export const isUserAuthorized = currentUser => currentUser?.attributes?.state ==
  * @param {Object} user - a user/currentUser API entity
  * @returns {Boolean} true if the user's userType is 'client'
  */
-export const isClientUser = user =>
-  user?.attributes?.profile?.publicData?.userType === 'client';
+export const isClientUser = user => user?.attributes?.profile?.publicData?.userType === 'client';
 
 /**
  * SAF-03: whether a client has completed Stripe Identity verification. Reads the
@@ -212,11 +211,33 @@ export const isClientUser = user =>
  * NOTE: this is a DISTINCT key from the model "Verified" display badge
  * (`metadata.id_verified === 'verified'`, see components/VerifiedBadge).
  *
+ * RT-FB-03: mirrors the server (stripeIdentity.isUserIdentityVerified): also requires the
+ * server-written 18+ flag and no under-18 flag.
+ *
  * @param {Object} currentUser - a currentUser API entity
  * @returns {Boolean} true if the client is identity-verified
  */
-export const isClientIdentityVerified = currentUser =>
-  currentUser?.attributes?.profile?.metadata?.identity_verified === true;
+export const isClientIdentityVerified = currentUser => {
+  const metadata = currentUser?.attributes?.profile?.metadata || {};
+  return (
+    metadata.identity_verified === true &&
+    metadata.age_verified_18plus === true &&
+    metadata.age_check_failed !== true
+  );
+};
+
+/**
+ * RT-FB-03: whether a model has been confirmed 18+ from their Stripe-verified date of birth.
+ * Reads the server-written derived flags (modelVisibility.recordModelAgeOutcome); the DOB is
+ * never used here. UX mirror of server/api-util/providerVerifiedGate.isProviderAgeConfirmed.
+ *
+ * @param {Object} currentUser - a currentUser API entity
+ * @returns {Boolean}
+ */
+export const isModelAgeConfirmed = currentUser => {
+  const metadata = currentUser?.attributes?.profile?.metadata || {};
+  return metadata.age_verified_18plus === true && metadata.age_check_failed !== true;
+};
 
 /**
  * SAF-03: whether the client-side identity gate UX is switched ON. This is a

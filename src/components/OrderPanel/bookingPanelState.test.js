@@ -72,7 +72,11 @@ describe('getBookingPanelState (B03 panel states)', () => {
 
     it('verified client (approved + ID verified) can book', () => {
       const currentUser = client({
-        metadata: { reviewDecision: 'approved', identity_verified: true },
+        metadata: {
+          reviewDecision: 'approved',
+          identity_verified: true,
+          age_verified_18plus: true,
+        },
       });
       expect(getBookingPanelState({ ...base, currentUser })).toEqual(PANEL_BOOK);
     });
@@ -84,7 +88,7 @@ describe('getBookingPanelState (B03 panel states)', () => {
 
     it('no decision yet is waiting for approval (even if ID is verified)', () => {
       const currentUser = client({
-        metadata: { identity_verified: true },
+        metadata: { identity_verified: true, age_verified_18plus: true },
         privateData: { businessDetailsSubmittedAt: '2026-11-01T10:00:00Z' },
       });
       expect(getBookingPanelState({ ...base, currentUser })).toEqual(PANEL_PENDING);
@@ -110,7 +114,7 @@ describe('getBookingPanelState (B03 panel states)', () => {
       expect(getBookingPanelState({ ...base, currentUser: client() })).toEqual(
         PANEL_VERIFY_IDENTITY
       );
-      const verified = client({ metadata: { identity_verified: true } });
+      const verified = client({ metadata: { identity_verified: true, age_verified_18plus: true } });
       expect(getBookingPanelState({ ...base, currentUser: verified })).toEqual(PANEL_BOOK);
     });
   });

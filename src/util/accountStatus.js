@@ -1,5 +1,5 @@
 import { LISTING_STATE_PENDING_APPROVAL, LISTING_STATE_PUBLISHED } from './types';
-import { isClientUser, isClientIdentityVerified } from './userHelpers';
+import { isClientUser, isClientIdentityVerified, isModelAgeConfirmed } from './userHelpers';
 import { hasSubmittedBusinessDetails } from './clientBusinessDetails';
 
 /**
@@ -145,8 +145,11 @@ export const isStripeAccountComplete = stripeAccount => {
 
 /**
  * Gate B (verification), per user type. LIVE computation, not a stored stamp (spec §4).
- * - Model: Stripe Connect account complete (charges_enabled && payouts_enabled).
- * - Client: `profile.metadata.identity_verified === true` (server-written Stripe Identity flag).
+ * - Model: Stripe Connect account complete (charges_enabled && payouts_enabled) AND confirmed
+ *   18+ from the Stripe-verified DOB (RT-FB-03: server-written `metadata.age_verified_18plus`,
+ *   no `age_check_failed`). Mirrors the server's computeModelVerified + providerVerifiedGate.
+ * - Client: `profile.metadata.identity_verified === true` with the 18+ flag (server-written
+ *   Stripe Identity flags; see isClientIdentityVerified).
  *
  * @param {Object} params
  * @param {Object} params.currentUser - currentUser API entity
@@ -160,7 +163,7 @@ export const isAccountVerified = ({ currentUser, stripeAccount } = {}) => {
   }
   // Models (providers) — and any non-client fallback — verify via Stripe Connect.
   const account = stripeAccount || currentUser?.stripeAccount;
-  return isStripeAccountComplete(account);
+  return isStripeAccountComplete(account) && isModelAgeConfirmed(currentUser);
 };
 
 // Listing states that mean a model has submitted their profile for review (spec §6).

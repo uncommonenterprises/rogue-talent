@@ -20,7 +20,16 @@ import {
 
 // ---- Fixtures ----------------------------------------------------------------
 
-const user = ({ state = 'active', userType = 'model', identityVerified, reviewDecision } = {}) => ({
+// `ageVerified` (default true) is the server-written RT-FB-03 flag: a Stripe-verified DOB showed
+// 18+ (models: Connect KYC; clients: written together with identity_verified).
+const user = ({
+  state = 'active',
+  userType = 'model',
+  identityVerified,
+  reviewDecision,
+  ageVerified = true,
+  ageCheckFailed = false,
+} = {}) => ({
   attributes: {
     state,
     profile: {
@@ -28,6 +37,8 @@ const user = ({ state = 'active', userType = 'model', identityVerified, reviewDe
       metadata: {
         ...(identityVerified === undefined ? {} : { identity_verified: identityVerified }),
         ...(reviewDecision === undefined ? {} : { reviewDecision }),
+        ...(ageVerified ? { age_verified_18plus: true } : {}),
+        ...(ageCheckFailed ? { age_check_failed: true } : {}),
       },
     },
   },
@@ -85,6 +96,19 @@ describe('isAccountVerified', () => {
     expect(
       isAccountVerified({ currentUser: unverifiedClient, stripeAccount: completeStripe })
     ).toBe(false);
+  });
+  // RT-FB-03: fails closed without the server-written 18+ flag.
+  it('model: Stripe complete but not confirmed 18+ (or flagged under 18) is not verified', () => {
+    const noFlag = user({ ageVerified: false });
+    const flagged = user({ ageCheckFailed: true });
+    expect(isAccountVerified({ currentUser: noFlag, stripeAccount: completeStripe })).toBe(false);
+    expect(isAccountVerified({ currentUser: flagged, stripeAccount: completeStripe })).toBe(false);
+  });
+  it('client: identity_verified without the 18+ flag (pre-RT-FB-03) is not verified', () => {
+    const legacy = user({ userType: 'client', identityVerified: true, ageVerified: false });
+    const flagged = user({ userType: 'client', identityVerified: true, ageCheckFailed: true });
+    expect(isAccountVerified({ currentUser: legacy })).toBe(false);
+    expect(isAccountVerified({ currentUser: flagged })).toBe(false);
   });
 });
 

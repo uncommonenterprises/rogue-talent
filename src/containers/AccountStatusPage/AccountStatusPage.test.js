@@ -58,7 +58,9 @@ const makeUser = ({
       displayName: 'Jane D',
       abbreviatedName: 'JD',
       publicData: { userType, ...publicData },
-      metadata,
+      // RT-FB-03: a model with a Stripe account has been confirmed 18+ by the server (the
+      // derived flag the reconcile writes from the Stripe-verified DOB).
+      metadata: { ...(stripeAccount ? { age_verified_18plus: true } : {}), ...metadata },
       privateData,
     },
   },
@@ -246,7 +248,7 @@ describe('AccountStatusPage: flag ON, screen per derived state (clients)', () =>
         currentUser: makeUser({
           userType: 'client',
           privateData: submittedClientData,
-          metadata: { identity_verified: true },
+          metadata: { identity_verified: true, age_verified_18plus: true },
         }),
       })
     ).toMatchObject({ screen: SCREEN_CLIENT_PENDING, verified: true });
@@ -280,7 +282,7 @@ describe('AccountStatusPage: flag ON, screen per derived state (clients)', () =>
         currentUser: makeUser({
           userType: 'client',
           state: 'active',
-          metadata: { ...approved, identity_verified: true },
+          metadata: { ...approved, identity_verified: true, age_verified_18plus: true },
           privateData: submittedClientData,
         }),
       })

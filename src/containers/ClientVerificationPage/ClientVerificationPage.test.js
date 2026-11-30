@@ -19,7 +19,7 @@ const client = ({ identityVerified = false, reviewDecision } = {}) => {
         ...user.attributes.profile,
         publicData: { userType: 'client' },
         metadata: {
-          ...(identityVerified ? { identity_verified: true } : {}),
+          ...(identityVerified ? { identity_verified: true, age_verified_18plus: true } : {}),
           ...(reviewDecision ? { reviewDecision } : {}),
         },
       },

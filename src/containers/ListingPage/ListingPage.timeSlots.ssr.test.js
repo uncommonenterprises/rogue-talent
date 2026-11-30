@@ -59,7 +59,7 @@ const approvedClient = createCurrentUser('client-ssr', {
     displayName: 'Ben C',
     abbreviatedName: 'BC',
     publicData: { userType: 'client' },
-    metadata: { reviewDecision: 'approved', identity_verified: true },
+    metadata: { reviewDecision: 'approved', identity_verified: true, age_verified_18plus: true },
     privateData: {},
   },
 });
