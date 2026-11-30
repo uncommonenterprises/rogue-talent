@@ -3,7 +3,7 @@
 The company's working memory. **Every CEO session reads this first and updates it before it ends.**
 Rules for who decides what: `docs/governance.md`. Full decision history: `docs/team-decision-log.md`.
 
-Last updated: 30/11/2026 10:40 (CEO 09:00 work session). Owed for the 30/11 16:00 report: put the B13 safety policy pack to Neil (deferred 29/11); B26 now (a)-(h); B12 is now also the blocker for both briefs (Fable). Next work session (13:00): Fable review of RT-FB-03 (running at close of 09:00 if not back), Fable check of the plan v2 cash table, client bio without links, operator-accept removal (finding 6).
+Last updated: 30/11/2026 10:40 (CEO 09:00 work session). Owed for the 30/11 16:00 report: put the B13 safety policy pack to Neil (deferred 29/11); B26 now (a)-(h); B12 is now also the blocker for both briefs (Fable). Next work session (13:00): Fable re-check of the RT-FB-03 fixes, Fable check of the plan v2 cash table, client bio without links, operator-accept removal (finding 6).
 
 ## Objective
 
@@ -82,7 +82,7 @@ Target launch: invite-only London, early 2027. The date depends on how much lega
 2. DONE 29/11-30/11: stage 2 Fable review fixed; PC-19 Fable fixes merged 30/11 (to 67f7470ed). NEXT: Fable re-check of the PC-19 fixes; render client bios on /u/:id without links (CEO decision 30/11).
    - Stage 2 itself is built and verified live on test (29/11).
    - Known bug: the `reviewQueuedAt` sweep stamps "now" for people who were already waiting. Felix shows "Just now" instead of 24 days.
-3. **Model 18+ check (RT-FB-03).** 30/11: rebuilt as `rt-fb-03-rebased` (34cf6747f), gates pass, Fable code review running. Before merging: plan the flag backfill (every model unbookable until written) and confirm STRIPE_SECRET_KEY on Railway (approvals queue).
+3. **Model 18+ check (RT-FB-03).** 30/11: rebuilt and Fable-reviewed (1 critical, now fixed with findings 2-6, 8, 9 on `rt-fb-03-rebased`, tip fce7aea34; Sentry DOB fix already on main 2b07084fa). NEXT: Fable re-check of the fixes; Neil confirms STRIPE_SECRET_KEY on Railway; then merge, backfill dry run, backfill, live check. CEO owes finding 7 (flag-clearing procedure in the reviewer guide, model held alert). Do not call models 'ID verified' until B16.
    - The branch `rt-fb-03-verified-id-age-check` (74e480c9a) is held.
    - Run the date-of-birth presence check on any test model that has finished Stripe; don't wait on Felix.
    - Then Fable review and merge.
@@ -178,6 +178,7 @@ Target launch: invite-only London, early 2027. The date depends on how much lega
 
 - **Railway: confirm STRIPE_SECRET_KEY is set** (needed by SAF-03 and by the RT-FB-03 18+ check; without it every model stays hidden and unbookable once RT-FB-03 merges). (Raised 30/11/2026.)
 - **Stripe test data check for RT-FB-03:** either log the Railway CLI back in (`railway login`, Neil types it), or add the TEST-mode Stripe secret key to the gitignored local .env yourself. Then the developer re-runs a read-only check that each test model's Stripe DOB is readable (yes/no only). (Raised 30/11/2026.)
+- **Sentry: check for dates of birth in error events.** Open one recent Stripe Connect webhook event in Sentry (the server logs every processed `account.updated` as an error, and Sentry attaches the request body, which holds `individual.dob`, name and address). If present, delete those events. The code fix is in progress (Fable RT-FB-03 finding 3). About 5 minutes. (Raised 30/11/2026.)
 - **Console (signed in, test):** remove the old landing-page section text "The best talent and the best clients rise to the top" from the hosted landing asset. (Raised 30/11/2026.)
 
 ## Who is doing what
@@ -197,7 +198,8 @@ Target launch: invite-only London, early 2027. The date depends on how much lega
 | developer | PC-19 Fable fixes | Done 30/11 (to 67f7470ed); deployed |
 | developer | RT-FB-03 rebuilt on main | Branch rt-fb-03-rebased (34cf6747f), not merged |
 | advisor | Fable reviews: payment clauses, PC-19, international plan | Done 30/11 (docs/ceo/reviews/2026-11-30-*) |
-| advisor | Fable code review of RT-FB-03 | Running 30/11 |
+| advisor | Fable code review of RT-FB-03 | Done 30/11 (docs/ceo/reviews/2026-11-30-rt-fb-03-fable.md) |
+| developer | RT-FB-03 Fable fixes + backfill endpoint | Done 30/11 on rt-fb-03-rebased (fce7aea34), not merged; Sentry fix merged |
 | product-manager | Payment-clause fixes in drafts; international plan v1 and v2 | Done 30/11 (98542541c; strategy v2 uncommitted until close) |
 
 ## Known risks
