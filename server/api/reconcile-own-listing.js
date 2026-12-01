@@ -25,8 +25,6 @@ const { getSdk } = require('../api-util/sdk');
 const modelVisibility = require('../api-util/modelVisibility');
 const log = require('../log');
 
-const MODEL_USER_TYPE = 'model';
-
 // Pull the denormalised Stripe account resource out of an `include: ['stripeAccount']`
 // currentUser response.
 const getStripeAccount = showResponse => {
@@ -48,6 +46,43 @@ const getStripeAccountId = showResponse => {
   );
 };
 
+/**
+ * Assess and reconcile a model (someone who owns a model-profile listing) from their own session.
+ * @param {Object} showResponse - currentUser.show({ include: ['stripeAccount'] })
+ * @param {Object} user
+ * @param {string} userId
+ * @returns {Promise<Object>} the reconcile result
+ */
+const reconcileModel = (showResponse, user, userId) => {
+  const stripeAccountData = getStripeAccountData(showResponse);
+  const stripeAccountId = getStripeAccountId(showResponse);
+  // Gate A reads the operator's review decision from the user's own metadata (the
+  // Marketplace API returns profile.metadata on currentUser; only the operator can write
+  // it). RT-FB-03: the 18+ check on the Stripe-verified DOB is part of Verified and fails
+  // closed. Sharetribe's cached stripeAccountData is a snapshot and may only HIDE: once it
+  // shows Stripe complete (or under 18), the model's own account (stripeAccountId, from
+  // their own session) is read fresh from Stripe, and that read decides publishing and
+  // the stored age flags (Fable finding 4).
+  return modelVisibility
+    .assessModelForReconcile({
+      userId,
+      user,
+      stripeAccountData,
+      stripeAccountId,
+      reason: 'own-session',
+    })
+    .then(({ verified }) =>
+      // Passing stripeAccountId stamps the durable acct→listing link (idempotent, only
+      // when missing/changed) so the Connect webhook can later map the account back.
+      modelVisibility.reconcileModelListingVisibility({
+        userId,
+        verified,
+        reason: 'own-session',
+        stripeAccountId,
+      })
+    );
+};
+
 module.exports = (req, res) => {
   const respond = payload => {
     if (res.headersSent) {
@@ -67,41 +102,26 @@ module.exports = (req, res) => {
     .then(showResponse => {
       const user = showResponse?.data?.data;
       const userId = user?.id?.uuid;
-      const userType = user?.attributes?.profile?.publicData?.userType;
-
-      // Only models have a discoverable listing to reconcile. Clients/edge roles: no-op.
-      if (userType !== MODEL_USER_TYPE || !userId) {
+      if (!userId) {
         return respond({ reconciled: false, skipped: true, why: 'not-a-model' });
       }
 
-      const stripeAccountData = getStripeAccountData(showResponse);
-      const stripeAccountId = getStripeAccountId(showResponse);
-      // Gate A reads the operator's review decision from the user's own metadata (the
-      // Marketplace API returns profile.metadata on currentUser; only the operator can write
-      // it). RT-FB-03: the 18+ check on the Stripe-verified DOB is part of Verified and fails
-      // closed. Sharetribe's cached stripeAccountData is a snapshot and may only HIDE: once it
-      // shows Stripe complete (or under 18), the model's own account (stripeAccountId, from
-      // their own session) is read fresh from Stripe, and that read decides publishing and
-      // the stored age flags (Fable finding 4).
-      return modelVisibility
-        .assessModelForReconcile({
-          userId,
-          user,
-          stripeAccountData,
-          stripeAccountId,
-          reason: 'own-session',
-        })
-        .then(({ verified }) =>
-          // Passing stripeAccountId stamps the durable acct→listing link (idempotent, only
-          // when missing/changed) so the Connect webhook can later map the account back.
-          modelVisibility.reconcileModelListingVisibility({
-            userId,
-            verified,
-            reason: 'own-session',
-            stripeAccountId,
-          })
-        )
-        .then(result => respond(result));
+      // Only models have a discoverable listing to reconcile. RT-FB-03 recheck (Fable finding
+      // 9): "is a model" is NOT read from publicData.userType, which the user can change (a model
+      // could set it to 'client' to dodge the hide on their own session). It is whether they own
+      // a model-profile listing, read through the operator Integration API.
+      return modelVisibility.hasModelProfileListing(userId).then(isModel => {
+        if (isModel === null) {
+          // Integration API not configured: the reconcile is inactive (it logs loudly itself).
+          return modelVisibility
+            .reconcileModelListingVisibility({ userId, verified: false, reason: 'own-session' })
+            .then(result => respond(result));
+        }
+        if (!isModel) {
+          return respond({ reconciled: false, skipped: true, why: 'not-a-model' });
+        }
+        return reconcileModel(showResponse, user, userId).then(result => respond(result));
+      });
     })
     .catch(e => {
       // Not authenticated (no session) is expected + harmless — treat as a benign no-op

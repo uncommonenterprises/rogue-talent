@@ -534,6 +534,32 @@ const findModelListing = (integrationSdk, userId) =>
     .then(res => pickModelListing(res?.data?.data));
 
 /**
+ * RT-FB-03 recheck (Fable finding 9): does this user own a model-profile listing (any state)?
+ * Read through the operator Integration API, so it does not depend on the user-writable
+ * publicData.userType. This is the same test the review tool uses to treat someone as a model
+ * (a submitted model-profile listing), and it is what a reconcile would act on anyway.
+ *
+ * @param {string} userId
+ * @param {Object} [options]
+ * @param {Object} [options.integrationSdk] - inject (tests)
+ * @returns {Promise<boolean|null>} null when the Integration API is not configured; rejects on
+ *   an API error (the caller decides)
+ */
+const hasModelProfileListing = (userId, { integrationSdk } = {}) => {
+  const sdk = integrationSdk || getIntegrationSdk();
+  if (!sdk || !userId) {
+    return Promise.resolve(sdk ? false : null);
+  }
+  return sdk.listings
+    .query({ authorId: userId })
+    .then(res =>
+      (res?.data?.data || []).some(
+        l => l?.attributes?.publicData?.listingType === MODEL_LISTING_TYPE
+      )
+    );
+};
+
+/**
  * Find the model-profile listing carrying a given Stripe connected account id, via the
  * Integration API publicData filter (`pub_stripeAccountId`). The Integration API returns
  * listings in ALL states (draft/pendingApproval/published/closed), so this resolves the
@@ -927,6 +953,7 @@ module.exports = {
   resolveUserForConnectAccount,
   getOwnStripeAccountId,
   findListingByStripeAccountId,
+  hasModelProfileListing,
   stampStripeAccountId,
   MODEL_LISTING_TYPE,
   MODEL_USER_TYPE,

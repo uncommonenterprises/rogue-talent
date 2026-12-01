@@ -45,19 +45,26 @@ const ADULT_INDIVIDUAL = {
   verification: { status: 'verified' },
 };
 
+const OWNS_MODEL_LISTING = {
+  data: {
+    data: [{ id: { uuid: 'l1' }, attributes: { publicData: { listingType: 'model-profile' } } }],
+  },
+};
+
 const FLAG = 'REACT_APP_ACCOUNT_STATUS_FLOW_ENABLED';
 const originalFlag = process.env[FLAG];
 
 const showResponse = ({
   metadata = {},
   state = 'active',
+  userType = 'model',
   stripeComplete = true,
   individual = ADULT_INDIVIDUAL,
 } = {}) => ({
   data: {
     data: {
       id: { uuid: 'model-1' },
-      attributes: { state, profile: { publicData: { userType: 'model' }, metadata } },
+      attributes: { state, profile: { publicData: { userType }, metadata } },
     },
     included: [
       {
@@ -106,6 +113,8 @@ beforeEach(() => {
     .mockResolvedValue({ charges_enabled: true, payouts_enabled: true, ageStatus: 'adult' });
   mockAlert.mockReset().mockResolvedValue(true);
   mockIntegrationSdk.users.updateProfile.mockReset().mockResolvedValue({});
+  // Finding 9: "is a model" = owns a model-profile listing (Integration API). Default: yes.
+  mockIntegrationSdk.listings.query.mockReset().mockResolvedValue(OWNS_MODEL_LISTING);
   process.env[FLAG] = 'true';
 });
 afterAll(() => {
@@ -234,5 +243,55 @@ describe('reconcile-own-listing (flag OFF keeps pre-amendment behaviour)', () =>
     mockCurrentUserShow.mockResolvedValue(showResponse());
     await run();
     expect(mockReconcile).toHaveBeenCalledWith(expect.objectContaining({ verified: true }));
+  });
+});
+
+// RT-FB-03 recheck (Fable finding 9): publicData.userType is user-writable, so it never decides
+// whether the own-session reconcile runs. Owning a model-profile listing does.
+describe('reconcile-own-listing: who counts as a model (finding 9)', () => {
+  const approved = { metadata: { reviewDecision: 'approved' } };
+
+  it("a model who set their userType to 'client' is still reconciled (cannot dodge a hide)", async () => {
+    mockReadFlags.mockResolvedValue({
+      charges_enabled: false,
+      payouts_enabled: false,
+      ageStatus: 'adult',
+    });
+    mockCurrentUserShow.mockResolvedValue(showResponse({ ...approved, userType: 'client' }));
+    await run();
+    expect(mockIntegrationSdk.listings.query).toHaveBeenCalledWith({ authorId: 'model-1' });
+    expect(mockReconcile).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'model-1', verified: false, reason: 'own-session' })
+    );
+  });
+
+  it("someone with userType 'model' but no model-profile listing is a no-op", async () => {
+    mockIntegrationSdk.listings.query.mockResolvedValue({ data: { data: [] } });
+    mockCurrentUserShow.mockResolvedValue(showResponse(approved));
+    const body = await run();
+    expect(body).toEqual({ reconciled: false, skipped: true, why: 'not-a-model' });
+    expect(mockReconcile).not.toHaveBeenCalled();
+    expect(mockReadFlags).not.toHaveBeenCalled();
+    expect(mockIntegrationSdk.users.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it('a listing of another type does not make someone a model', async () => {
+    mockIntegrationSdk.listings.query.mockResolvedValue({
+      data: {
+        data: [{ id: { uuid: 'l2' }, attributes: { publicData: { listingType: 'other' } } }],
+      },
+    });
+    mockCurrentUserShow.mockResolvedValue(showResponse(approved));
+    const body = await run();
+    expect(body.why).toBe('not-a-model');
+    expect(mockReconcile).not.toHaveBeenCalled();
+  });
+
+  it('the listing lookup failing is logged and answered as an error, with no reconcile', async () => {
+    mockIntegrationSdk.listings.query.mockRejectedValue(new Error('down'));
+    mockCurrentUserShow.mockResolvedValue(showResponse(approved));
+    const body = await run();
+    expect(body).toEqual({ reconciled: false, skipped: false, why: 'error' });
+    expect(mockReconcile).not.toHaveBeenCalled();
   });
 });
