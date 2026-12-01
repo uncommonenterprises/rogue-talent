@@ -749,6 +749,47 @@ describe('RT-FB-03 model 18+ check (fails closed)', () => {
       });
     });
 
+    it('N2: a needed adult-flag write that fails means not Verified (no publish)', async () => {
+      const readFlags = jest.fn().mockResolvedValue(freshAdult);
+      const integrationSdk = {
+        users: { updateProfile: jest.fn().mockRejectedValue(new Error('write failed')) },
+      };
+      const a = await assessModelForReconcile({
+        userId: 'u1',
+        user: modelUser({ reviewDecision: 'approved' }),
+        stripeAccountData: kyc({ day: 1, month: 1, year: 1990 }),
+        stripeAccountId: 'acct_1',
+        reason: 'test',
+        deps: { readFlags, integrationSdk, alert: jest.fn().mockResolvedValue(true), now },
+      });
+      expect(integrationSdk.users.updateProfile).toHaveBeenCalled();
+      expect(a).toMatchObject({ verified: false, adultFlagWriteFailed: true, ageStatus: 'adult' });
+    });
+
+    it('N2: no Integration SDK to write the adult flag means not Verified', async () => {
+      const readFlags = jest.fn().mockResolvedValue(freshAdult);
+      const a = await assessModelForReconcile({
+        userId: 'u1',
+        user: modelUser({ reviewDecision: 'approved' }),
+        stripeAccountData: kyc({ day: 1, month: 1, year: 1990 }),
+        stripeAccountId: 'acct_1',
+        reason: 'test',
+        // An sdk with no users.updateProfile: the write rejects inside recordModelAgeOutcome.
+        deps: { readFlags, integrationSdk: { users: {} }, now },
+      });
+      expect(a.verified).toBe(false);
+    });
+
+    it('N2: an adult flag already recorded needs no write, so a fresh adult read is Verified', async () => {
+      const readFlags = jest.fn().mockResolvedValue(freshAdult);
+      const { a, integrationSdk } = await run(kyc({ day: 1, month: 1, year: 1990 }), readFlags, {
+        age_verified_18plus: true,
+      });
+      expect(integrationSdk.users.updateProfile).not.toHaveBeenCalled();
+      expect(a).toMatchObject({ verified: true, fresh: true });
+      expect(a.adultFlagWriteFailed).toBeUndefined();
+    });
+
     it('stale adult snapshot, fresh read shows Stripe lapsed: hidden, no adult flag', async () => {
       const readFlags = jest
         .fn()

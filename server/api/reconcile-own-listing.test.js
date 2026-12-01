@@ -3,6 +3,17 @@
 
 const mockCurrentUserShow = jest.fn();
 const mockReconcile = jest.fn();
+// RT-FB-03 recheck (N2): the operator Integration SDK that records the 18+ flag. Without a
+// successful flag write a model is not Verified, so the tests need a working one.
+const mockIntegrationSdk = {
+  users: { updateProfile: jest.fn() },
+  listings: { query: jest.fn() },
+};
+jest.mock('sharetribe-flex-integration-sdk', () => ({
+  createInstance: () => mockIntegrationSdk,
+}));
+process.env.SHARETRIBE_INTEGRATION_CLIENT_ID = 'test-id';
+process.env.SHARETRIBE_INTEGRATION_CLIENT_SECRET = 'test-secret';
 
 jest.mock('../api-util/sdk', () => ({
   getSdk: () => ({ currentUser: { show: mockCurrentUserShow } }),
@@ -94,6 +105,7 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue({ charges_enabled: true, payouts_enabled: true, ageStatus: 'adult' });
   mockAlert.mockReset().mockResolvedValue(true);
+  mockIntegrationSdk.users.updateProfile.mockReset().mockResolvedValue({});
   process.env[FLAG] = 'true';
 });
 afterAll(() => {
@@ -186,6 +198,17 @@ describe('reconcile-own-listing: RT-FB-03 18+ check (flag ON)', () => {
     mockCurrentUserShow.mockResolvedValue(showResponse({ ...approved, individual: null }));
     await run();
     expect(mockReconcile).toHaveBeenCalledWith(expect.objectContaining({ verified: true }));
+  });
+
+  it('N2: the 18+ flag cannot be recorded, so an adult model is not Verified this time', async () => {
+    mockIntegrationSdk.users.updateProfile.mockRejectedValue(new Error('write failed'));
+    mockCurrentUserShow.mockResolvedValue(showResponse(approved));
+    await run();
+    expect(mockIntegrationSdk.users.updateProfile).toHaveBeenCalledWith({
+      id: 'model-1',
+      metadata: expect.objectContaining({ age_verified_18plus: true }),
+    });
+    expect(mockReconcile).toHaveBeenCalledWith(expect.objectContaining({ verified: false }));
   });
 
   it('a model flagged under 18 before stays hidden even if Stripe now looks adult', async () => {

@@ -473,12 +473,34 @@ const assessModelForReconcile = ({
         });
       }
       const { ageStatus } = flags;
+      // RT-FB-03 recheck (N2): the publish rule everywhere else (providerVerifiedGate, the
+      // invariant sweep) needs age_verified_18plus === true. If that flag is not already set
+      // and the write that sets it fails, publishing now would only be undone by the next
+      // sweep, so treat it as not verified until a later trigger records the flag.
+      const adultWriteNeeded =
+        ageStatus === AGE_STATUS_ADULT &&
+        !base.ageCheckFailed &&
+        getMetadata(user)[AGE_VERIFIED_METADATA_KEY] !== true;
       return recordModelAgeOutcome({ userId, user, ageStatus, integrationSdk, alert, now }).then(
-        () =>
-          finish({
-            ...assessModelVerified({ ...base, stripeAccountData: flags, ageStatus }),
-            fresh: true,
-          })
+        recorded => {
+          const assessment = assessModelVerified({ ...base, stripeAccountData: flags, ageStatus });
+          if (adultWriteNeeded && recorded?.written !== true) {
+            log.error(
+              new Error(
+                'RT-FB-03: could not record the 18+ flag for a model - NOT Verified this time.'
+              ),
+              'rtfb03-model-adult-flag-not-written',
+              { userId, reason }
+            );
+            return finish({
+              ...assessment,
+              verified: false,
+              adultFlagWriteFailed: true,
+              fresh: true,
+            });
+          }
+          return finish({ ...assessment, fresh: true });
+        }
       );
     }
   );
@@ -507,7 +529,9 @@ const getListingId = listing => listing?.id?.uuid || listing?.id || null;
  * @returns {Promise<Object|null>} the listing resource, or null if none
  */
 const findModelListing = (integrationSdk, userId) =>
-  integrationSdk.listings.query({ authorId: userId }).then(res => pickModelListing(res?.data?.data));
+  integrationSdk.listings
+    .query({ authorId: userId })
+    .then(res => pickModelListing(res?.data?.data));
 
 /**
  * Find the model-profile listing carrying a given Stripe connected account id, via the
@@ -635,44 +659,45 @@ const reconcileModelListingVisibility = ({
       // Stamp the durable acct→listing link first (idempotent, best-effort). Doing it
       // before the transition means the mapping is in place even if the transition
       // errors — the webhook can then still resolve this model on a later event.
-      return stampStripeAccountId(integrationSdk, listing, stripeAccountId, { userId, reason }).then(
-        stampResult => {
-          const stamped = stampResult.stamped === true;
-          const action = decideTransition(from, verified);
+      return stampStripeAccountId(integrationSdk, listing, stripeAccountId, {
+        userId,
+        reason,
+      }).then(stampResult => {
+        const stamped = stampResult.stamped === true;
+        const action = decideTransition(from, verified);
 
-          if (!action) {
-            // Already in the correct visibility state — idempotent no-op.
-            return {
-              reconciled: false,
-              skipped: false,
-              action: null,
-              listingId,
-              from,
-              verified,
-              reason,
-              stamped,
-            };
-          }
-
-          const opById = { id: listingId };
-          const op =
-            action === 'approve'
-              ? integrationSdk.listings.approve(opById)
-              : action === 'open'
-              ? integrationSdk.listings.open(opById)
-              : integrationSdk.listings.close(opById);
-
-          return op.then(() => {
-            const to = action === 'close' ? LISTING_STATE_CLOSED : LISTING_STATE_PUBLISHED;
-            log.info(
-              'Account-status reconcile applied a visibility change',
-              'acct-status-reconcile-applied',
-              { userId, listingId, action, from, to, verified, reason }
-            );
-            return { reconciled: true, action, listingId, from, to, verified, reason, stamped };
-          });
+        if (!action) {
+          // Already in the correct visibility state — idempotent no-op.
+          return {
+            reconciled: false,
+            skipped: false,
+            action: null,
+            listingId,
+            from,
+            verified,
+            reason,
+            stamped,
+          };
         }
-      );
+
+        const opById = { id: listingId };
+        const op =
+          action === 'approve'
+            ? integrationSdk.listings.approve(opById)
+            : action === 'open'
+            ? integrationSdk.listings.open(opById)
+            : integrationSdk.listings.close(opById);
+
+        return op.then(() => {
+          const to = action === 'close' ? LISTING_STATE_CLOSED : LISTING_STATE_PUBLISHED;
+          log.info(
+            'Account-status reconcile applied a visibility change',
+            'acct-status-reconcile-applied',
+            { userId, listingId, action, from, to, verified, reason }
+          );
+          return { reconciled: true, action, listingId, from, to, verified, reason, stamped };
+        });
+      });
     })
     .catch(err => {
       // Never let reconcile break the caller. Log loudly for the operator.
