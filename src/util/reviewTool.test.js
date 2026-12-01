@@ -223,9 +223,10 @@ describe('reviewTool stage 2', () => {
     expect(reviewContract.emailDeclineCategories).toEqual(['stolen-photos']);
   });
 
-  it('stage 2b (B13(5)): Stripe identity as the review page shows it', () => {
+  it('stage 2b (B13(5)): only a Verified client may be cleared without a note', () => {
+    // Models never: Stripe Connect "verified" does not prove age (CEO 01/12/2026).
     expect(isReviewIdentityVerified({ kind: 'model', stripe: { identity: 'verified' } })).toBe(
-      true
+      false
     );
     expect(isReviewIdentityVerified({ kind: 'model', stripe: { identity: 'unknown' } })).toBe(
       false

@@ -95,11 +95,7 @@ const {
   buildDeclineSeal,
 } = require('./reviewDeclineText');
 const { reconcileModelListingVisibility, computeModelVerified } = require('./modelVisibility');
-const {
-  getStripeAccountFlags,
-  getStripeAccountStatus,
-  STATUS_VERIFIED,
-} = require('./stripeConnectStatus');
+const { getStripeAccountFlags } = require('./stripeConnectStatus');
 const { withUserLock } = require('./userLock');
 const { listOpenTransactions } = require('./openTransactions');
 const log = require('../log');
@@ -187,26 +183,23 @@ const validateCloseRequest = body => {
 // ================ The rules (pure) ================ //
 
 /**
- * B13(5): is the person's identity verified by Stripe, as the review page shows it?
- *   clients  metadata.identity_verified === true (Stripe Identity, written only by
- *            stripeIdentity.js) and no failed age check
- *   models   their Stripe Connect identity status is 'verified' (stripeConnectStatus.js, read
- *            from Stripe now), or the Stripe Identity flag above, and no failed age check
- * Anything else, including Stripe being unreadable ('unknown'), is NOT verified (fail closed).
+ * B13(5): may a suspected under-18 be cleared on identity alone (without the lead's note)?
+ *   clients  yes when metadata.identity_verified === true (Stripe Identity document check,
+ *            written only by stripeIdentity.js) and no failed age check
+ *   models   NEVER (CEO decision 01/12/2026): a model's Stripe Connect "verified" status does not
+ *            prove age, so clearing a suspected under-18 model always needs the lead's written
+ *            note of what was checked, until B16 (Stripe Identity document + selfie for models)
+ *            exists. Even a model carrying identity_verified does not count.
+ * Anything else is NOT verified (fail closed).
  *
  * @param {Object} target - from loadTarget
- * @param {string|null} connectIdentityStatus - models: the Connect identity status word
  * @returns {boolean}
  */
-const isIdentityVerifiedForClose = (target, connectIdentityStatus) => {
-  if (!target?.user || hasFailedAgeCheck(target)) {
+const isIdentityVerifiedForClose = target => {
+  if (!target?.user || target.kind !== KIND_CLIENT || hasFailedAgeCheck(target)) {
     return false;
   }
-  const metadata = target.user.attributes?.profile?.metadata || {};
-  if (metadata.identity_verified === true) {
-    return true;
-  }
-  return target.kind === KIND_MODEL && connectIdentityStatus === STATUS_VERIFIED;
+  return target.user.attributes?.profile?.metadata?.identity_verified === true;
 };
 
 /**
@@ -480,7 +473,7 @@ const setRights = (integrationSdk, target, value) => {
  * @param {Object} params.integrationSdk
  * @param {Object} params.access - from resolveReviewer ({ userId, isSafetyLead, ... })
  * @param {Object} params.body - the request body
- * @param {Object} [params.deps] - injectable: reconcile, getStripeFlags, getStripeStatus,
+ * @param {Object} [params.deps] - injectable: reconcile, getStripeFlags,
  *   computeVerified, now, env, onWritten, lock, listOpenTx
  * @returns {Promise<{status: number, body: Object}>}
  */
@@ -488,7 +481,6 @@ const applyCaseClose = ({ integrationSdk, access, body, deps = {} }) => {
   const {
     reconcile = reconcileModelListingVisibility,
     getStripeFlags = getStripeAccountFlags,
-    getStripeStatus = getStripeAccountStatus,
     computeVerified = computeModelVerified,
     now = () => new Date(),
     env = process.env,
@@ -520,24 +512,10 @@ const applyCaseClose = ({ integrationSdk, access, body, deps = {} }) => {
       const { records: history } = target?.user
         ? readCaseHistory(target.user, env)
         : { records: [] };
-      const needsIdentity =
-        request.outcome === OUTCOME_CLEAR &&
-        caseState?.record?.category === CATEGORY_UNDER_18 &&
-        target?.kind === KIND_MODEL;
-      // B13(5): Stripe identity, read server-side now (models from Stripe Connect). A Stripe
-      // failure is "not verified" (fail closed), never an error.
-      const connectStatus = needsIdentity
-        ? Promise.resolve()
-            .then(() => getStripeStatus(target.stripeAccountId))
-            .then(s => s?.identity || null)
-            .catch(err => {
-              log.error(err, 'review-close-stripe-status-failed', ctx);
-              return null;
-            })
-        : Promise.resolve(null);
-
-      return connectStatus.then(connectIdentity => {
-        const identityVerified = isIdentityVerifiedForClose(target, connectIdentity);
+      // B13(5): read server-side from the fresh read, never from the browser. Models: always
+      // false (they need the note), so no Stripe read is made.
+      const identityVerified = isIdentityVerifiedForClose(target);
+      return Promise.resolve().then(() => {
         const plan = planCaseClose({
           request,
           access,

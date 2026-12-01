@@ -209,7 +209,9 @@ const ReviewCloseCaseForm = props => {
                     <p className={css.hint}>
                       <FormattedMessage
                         id={
-                          identityVerified
+                          kind === 'model'
+                            ? 'ReviewCloseCase.under18Model'
+                            : identityVerified
                             ? 'ReviewCloseCase.under18Verified'
                             : 'ReviewCloseCase.under18NotVerified'
                         }

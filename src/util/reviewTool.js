@@ -218,17 +218,18 @@ export const getCloseOutcomes = category =>
   );
 
 /**
- * Does the review page show this person's Stripe identity as Verified (B13(5) display)? The
- * server re-reads it before a clear; this only decides whether the note is asked for.
+ * May a suspected under-18 be cleared without the lead's note (B13(5) display)? Clients only,
+ * when Stripe Identity is Verified. Models never (CEO decision 01/12/2026: Stripe Connect
+ * "verified" does not prove age; until B16 a model always needs the note). The server applies
+ * the same rule; this only decides whether the note is asked for.
  *
  * @param {Object} profile - review payload
  * @returns {boolean}
  */
 export const isReviewIdentityVerified = profile =>
+  profile?.kind === REVIEW_KIND_CLIENT &&
   !profile?.identity?.ageCheckFailed &&
-  (profile?.kind === REVIEW_KIND_MODEL
-    ? profile?.stripe?.identity === 'verified'
-    : profile?.identity?.status === 'verified');
+  profile?.identity?.status === 'verified';
 
 /**
  * DD/MM/YYYY, HH:mm in UK time (decided-by panels and Recently decided).

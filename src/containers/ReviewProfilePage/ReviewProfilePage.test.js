@@ -391,6 +391,25 @@ describe('ReviewProfilePage', () => {
       );
     });
 
+    it('a model with Stripe verified still needs the note to clear a suspected under 18', async () => {
+      const user = userEvent.setup();
+      renderPage({
+        params: { userId: 'm1' },
+        profile: {
+          ...modelProfile,
+          review: {
+            held: true,
+            hold: { readable: true, caseId: 'case-8', category: 'under-18', note: 'n' },
+            openTransactions: { ok: true, items: [], truncated: false },
+          },
+          viewer: { isSafetyLead: true },
+        },
+      });
+      await user.click(screen.getByRole('radio', { name: /Clear - no concern/ }));
+      expect(screen.getByRole('button', { name: 'Review and confirm' })).toBeDisabled();
+      expect(screen.getByText(/must always record exactly what you checked/)).toBeInTheDocument();
+    });
+
     it('stolen photos: the standard emailed decline is offered', () => {
       renderPage({ profile: flagged('stolen-photos', { isSafetyLead: true }) });
       expect(screen.getByRole('radio', { name: /Decline - standard email/ })).toBeInTheDocument();

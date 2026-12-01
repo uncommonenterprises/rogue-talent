@@ -1805,6 +1805,7 @@
   "ReviewCloseCase.outcomeLabel": "Outcome",
   "ReviewCloseCase.reviewAndConfirm": "Review and confirm",
   "ReviewCloseCase.title": "Decide this case",
+  "ReviewCloseCase.under18Model": "For a model, to clear a suspected under 18 you must always record exactly what you checked. Their Stripe set-up does not prove their age.",
   "ReviewCloseCase.under18NotVerified": "{name}'s Stripe identity is not Verified, so to clear a suspected under 18 you must record exactly what you checked.",
   "ReviewCloseCase.under18Verified": "{name}'s Stripe identity shows as Verified, so a note is optional here. It is checked again when you confirm.",
   "ReviewDecline.back": "Back to {name}'s profile",

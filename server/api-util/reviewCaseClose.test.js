@@ -199,7 +199,6 @@ const makeDeps = (sdk, overrides = {}) => ({
     return Promise.resolve({ reconciled: true });
   }),
   getStripeFlags: jest.fn(() => Promise.resolve({ charges_enabled: true, payouts_enabled: true })),
-  getStripeStatus: jest.fn(() => Promise.resolve({ identity: 'in-progress', bank: 'in-progress' })),
   computeVerified: jest.fn(({ reviewDecision }) => reviewDecision === 'approved'),
   listOpenTx: jest.fn(() => Promise.resolve(NO_OPEN_TX)),
   ...overrides,
@@ -324,35 +323,47 @@ describe('B13(5) clearing a suspected under-18 flag', () => {
     expect(lastHistory(sdk).identityVerifiedAtClose).toBe(true);
   });
 
-  it('models: Stripe identity is read server-side now; Verified allows, anything else does not', async () => {
-    const verified = makeSdk({
-      user: flaggedModel({ category: 'under-18' }),
-      listings: [modelListing()],
-    });
-    const ok = await close(
-      verified,
-      lead,
-      { userId: MODEL, outcome: 'clear' },
-      {
-        getStripeStatus: jest.fn(() => Promise.resolve({ identity: 'verified', bank: 'verified' })),
-      }
+  it('models ALWAYS need the note (CEO 01/12/2026): Stripe "verified" does not prove age', async () => {
+    const getStripeStatus = jest.fn(() =>
+      Promise.resolve({ identity: 'verified', bank: 'verified' })
     );
-    expect(ok.status).toBe(200);
-    expect(ok.deps.getStripeStatus).toHaveBeenCalledWith('acct_123');
-
-    const unknown = makeSdk({
-      user: flaggedModel({ category: 'under-18' }),
+    // Even with Stripe Connect verified AND the Stripe Identity flag set: refused without a note.
+    const sdk = makeSdk({
+      user: flaggedModel({ category: 'under-18', extraMeta: { identity_verified: true } }),
       listings: [modelListing()],
     });
     const refused = await close(
-      unknown,
+      sdk,
       lead,
       { userId: MODEL, outcome: 'clear' },
-      { getStripeStatus: jest.fn(() => Promise.reject(new Error('Stripe down'))) }
+      { getStripeStatus }
     );
     expect(refused.status).toBe(400);
     expect(refused.body.error).toBe('under-18-check-required');
-    expect(writes(unknown)).toEqual([]);
+    expect(writes(sdk)).toEqual([]);
+    expect(isReviewHeld(sdk.state.user)).toBe(true);
+    // Stripe is not consulted for this rule at all.
+    expect(getStripeStatus).not.toHaveBeenCalled();
+    expect(isIdentityVerifiedForClose({ user: sdk.state.user, kind: 'model' })).toBe(false);
+
+    // With the note it is allowed, and the audit records that identity was not relied on.
+    const ok = await close(sdk, lead, {
+      userId: MODEL,
+      outcome: 'clear',
+      note: 'Video call with her and her passport: date of birth 14/03/2001.',
+    });
+    expect(ok.status).toBe(200);
+    expect(lastHistory(sdk)).toEqual(
+      expect.objectContaining({ identityVerifiedAtClose: false, closeNote: expect.any(String) })
+    );
+  });
+
+  it('other categories on a model can still be cleared without a note', async () => {
+    const sdk = makeSdk({
+      user: flaggedModel({ category: 'coercion' }),
+      listings: [modelListing()],
+    });
+    expect((await close(sdk, lead, { userId: MODEL, outcome: 'clear' })).status).toBe(200);
   });
 
   it('a verified ID showing they ARE under 18 can never be cleared, even with a note', async () => {
@@ -370,7 +381,7 @@ describe('B13(5) clearing a suspected under-18 flag', () => {
     expect(result.status).toBe(409);
     expect(result.body.error).toBe('age-check-failed');
     expect(writes(sdk)).toEqual([]);
-    expect(isIdentityVerifiedForClose({ user: sdk.state.user, kind: 'client' }, null)).toBe(false);
+    expect(isIdentityVerifiedForClose({ user: sdk.state.user, kind: 'client' })).toBe(false);
   });
 
   it('other categories can be cleared without a note', async () => {
