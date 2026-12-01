@@ -278,8 +278,9 @@ export const MainContent = props => {
       : true;
 
   const hasBio = !!bio;
-  const bioWithLinks = richText(bio, {
-    linkify: true,
+  // Bios are plain text, never clickable links (PC-19 follow-up): a bio must not be a way to send
+  // people off-platform. This page shows client bios to models and model bios to clients.
+  const bioText = richText(bio, {
     longWordMinLength: MIN_LENGTH_FOR_LONG_WORDS,
     longWordClass: css.longWord,
   });
@@ -300,7 +301,7 @@ export const MainContent = props => {
       <H2 as="h1" className={css.desktopHeading}>
         <FormattedMessage id="ProfilePage.desktopHeading" values={{ name: displayName }} />
       </H2>
-      {hasBio ? <p className={css.bio}>{bioWithLinks}</p> : null}
+      {hasBio ? <p className={css.bio}>{bioText}</p> : null}
 
       {displayName ? (
         <CustomUserFields

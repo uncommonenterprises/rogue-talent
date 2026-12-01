@@ -130,6 +130,23 @@ describe('ProfilePage', () => {
     expect(screen.getByText('I am a great cook!')).toBeInTheDocument();
   });
 
+  it('Shows a bio containing a URL as plain text, with no clickable link (PC-19)', async () => {
+    const bio = 'Find me at https://example.com for direct bookings';
+    const initialState = getInitialState();
+    const user = initialState.marketplaceData.entities.user.userId;
+    user.attributes.profile.bio = bio;
+
+    let rendered = {};
+    await act(async () => {
+      rendered = render(<ProfilePage {...props} />, { initialState, config });
+    });
+
+    const bioElement = screen.getByText(/Find me at/);
+    expect(bioElement).toHaveTextContent('https://example.com');
+    expect(bioElement.querySelector('a')).toBeNull();
+    expect(rendered.container.querySelector('a[href^="https://example.com"]')).toBeNull();
+  });
+
   it('Check that custom user information is shown correctly', async () => {
     let rendered = {};
     await act(async () => {

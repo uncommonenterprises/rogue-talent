@@ -35,13 +35,13 @@ const truncated = s => {
 const ExpandableBio = props => {
   const [expand, setExpand] = useState(false);
   const { className, bio } = props;
-  const bioWithLinks = richText(bio, {
-    linkify: true,
+  // Bios are plain text, never clickable links (PC-19 follow-up): a model's bio must not be a way
+  // to send clients off-platform.
+  const bioText = richText(bio, {
     longWordMinLength: MIN_LENGTH_FOR_LONG_WORDS,
     longWordClass: css.longWord,
   });
   const truncatedBio = richText(truncated(bio), {
-    linkify: true,
     longWordMinLength: MIN_LENGTH_FOR_LONG_WORDS,
     longWordClass: css.longWord,
     breakChars: '/',
@@ -57,7 +57,7 @@ const ExpandableBio = props => {
   );
   return (
     <p className={className}>
-      {expand ? bioWithLinks : truncatedBio}
+      {expand ? bioText : truncatedBio}
       {bio.length >= BIO_COLLAPSED_LENGTH && !expand ? showMore : null}
     </p>
   );
