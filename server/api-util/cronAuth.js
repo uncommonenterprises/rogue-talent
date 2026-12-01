@@ -5,15 +5,18 @@
  * emails). Moved here unchanged from server/api/verify-nudge.js so every cron endpoint uses
  * the same constant-time comparison.
  *
- * The secret may be supplied as the `X-Cron-Secret` header, an `Authorization: Bearer …`
- * header, or a `?secret=` query param. CRON_SECRET lives in Railway / .env only.
+ * The secret may be supplied as the `X-Cron-Secret` header or an `Authorization: Bearer …`
+ * header. HEADERS ONLY (RT-FB-03 recheck): the `?secret=` query form was removed because a
+ * secret in a URL ends up in access logs, proxy logs and browser history. Every documented caller
+ * (cron-job.org jobs, the GitHub workflow) sends the X-Cron-Secret header. CRON_SECRET lives in
+ * Railway / .env only.
  */
 
 const crypto = require('crypto');
 
 const getCronSecret = () => process.env.CRON_SECRET;
 
-// Extract the caller-supplied secret from any of the accepted locations.
+// Extract the caller-supplied secret from the accepted headers (never the query string).
 const extractProvidedSecret = req => {
   const header = req.get ? req.get('X-Cron-Secret') : req.headers?.['x-cron-secret'];
   if (header) {
@@ -23,8 +26,7 @@ const extractProvidedSecret = req => {
   if (auth && /^Bearer\s+/i.test(auth)) {
     return auth.replace(/^Bearer\s+/i, '').trim();
   }
-  const q = req.query?.secret;
-  return typeof q === 'string' ? q : null;
+  return null;
 };
 
 // Constant-time comparison that is also safe when the two strings differ in length
@@ -48,9 +50,18 @@ const secretsMatch = (a, b) => {
  */
 const isDryRun = req => req.query?.dryRun === 'true' || req.query?.dryRun === '1';
 
+/**
+ * RT-FB-03 recheck: for endpoints that write by default only on explicit confirmation. Is
+ * `?confirm=true` set? Anything else (missing, 'false', '1', 'yes', an array) is not confirmed.
+ * @param {Object} req
+ * @returns {boolean}
+ */
+const isConfirmed = req => req.query?.confirm === 'true';
+
 module.exports = {
   getCronSecret,
   extractProvidedSecret,
   secretsMatch,
   isDryRun,
+  isConfirmed,
 };

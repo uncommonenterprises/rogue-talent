@@ -9,7 +9,7 @@
  * metadata.reviewDecisionEmailed so it is never sent twice.
  *
  * AUTH: CRON_SECRET (constant-time compare, api-util/cronAuth.js), same as verify-nudge. Send
- * it as the `X-Cron-Secret` header (or `Authorization: Bearer …`, or `?secret=`).
+ * it as the `X-Cron-Secret` header (or `Authorization: Bearer …`). Headers only; no `?secret=`.
  *
  * FAIL-SAFE / DORMANT UNTIL PROVISIONED (never crashes):
  *   - CRON_SECRET unset            → 200 { ok:true, configured:false, reason:'cron-secret-not-set' }

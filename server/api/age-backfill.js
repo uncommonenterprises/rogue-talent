@@ -7,16 +7,21 @@
  * adult. NOT scheduled: run by hand, dry run first.
  *
  * AUTH: CRON_SECRET (constant-time compare, api-util/cronAuth.js), same as the other cron
- * endpoints. Send it as the `X-Cron-Secret` header (or `Authorization: Bearer …`).
+ * endpoints. Send it as the `X-Cron-Secret` header (or `Authorization: Bearer …`); headers only, never a
+ * `?secret=` query param.
  *   - CRON_SECRET unset              → 200 { ok:true, configured:false, reason:'cron-secret-not-set' }
  *   - CRON_SECRET set, bad/no secret → 401 { error:'unauthorized' }
  *   - authorised                     → 200 with the counts-only summary
  *
- * OPTIONS: `?dryRun=true` reads and counts only; writes nothing (no flags, alerts or closes).
+ * DRY RUN BY DEFAULT (RT-FB-03 recheck): it writes ONLY with an explicit `?confirm=true`. Any other
+ * call (no query, `confirm=false`, `confirm=1`, `dryRun=…`) is a dry run: it reads and counts
+ * only, and writes nothing (no flags, alerts, closes or re-opens). The summary says which ran
+ * (`dryRun: true|false`).
  *
  * TO RUN (CEO / Neil, test env only):
- *   1. POST {ROOT_URL}/api/cron/age-backfill?dryRun=true   header  X-Cron-Secret: <CRON_SECRET>
- *   2. Check the counts, then the same call without dryRun.
+ *   1. POST {ROOT_URL}/api/cron/age-backfill                header  X-Cron-Secret: <CRON_SECRET>
+ *      (a dry run: check the counts)
+ *   2. POST {ROOT_URL}/api/cron/age-backfill?confirm=true   same header (writes)
  *
  * ⚠️ TEST MARKETPLACE ONLY (ndstealth1-test).
  */
@@ -26,7 +31,7 @@ const {
   getCronSecret,
   extractProvidedSecret,
   secretsMatch,
-  isDryRun,
+  isConfirmed,
 } = require('../api-util/cronAuth');
 const log = require('../log');
 
@@ -51,7 +56,8 @@ module.exports = (req, res) => {
     return respond(401, { error: 'unauthorized' });
   }
 
-  return runAgeBackfill({ dryRun: isDryRun(req) })
+  // Writes only on an explicit ?confirm=true; everything else is a dry run.
+  return runAgeBackfill({ dryRun: !isConfirmed(req) })
     .then(summary => respond(200, { ok: true, ...summary }))
     .catch(err => {
       // The backfill never rejects, but guarantee a clean response.

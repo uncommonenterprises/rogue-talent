@@ -100,7 +100,13 @@ describe('runAgeBackfill', () => {
     const { sdk, readFlags } = setup();
     const reconcile = closeReconcile();
     const recordAge = jest.fn(() => Promise.resolve({ written: true }));
-    const summary = await runAgeBackfill({ integrationSdk: sdk, readFlags, reconcile, recordAge });
+    const summary = await runAgeBackfill({
+      dryRun: false,
+      integrationSdk: sdk,
+      readFlags,
+      reconcile,
+      recordAge,
+    });
 
     expect(reconcile.mock.calls.map(c => c[0].userId)).toEqual([
       'minor',
@@ -164,6 +170,7 @@ describe('runAgeBackfill', () => {
     const { sdk, readFlags } = setup();
     const noop = jest.fn(() => Promise.resolve({ reconciled: false, action: null }));
     const summary = await runAgeBackfill({
+      dryRun: false,
       integrationSdk: sdk,
       readFlags,
       reconcile: noop,
@@ -177,6 +184,7 @@ describe('runAgeBackfill', () => {
     sdk.users.show.mockImplementationOnce(() => Promise.reject({ status: 500 }));
     const lock = jest.fn((key, fn) => fn());
     const summary = await runAgeBackfill({
+      dryRun: false,
       integrationSdk: sdk,
       readFlags,
       reconcile: closeReconcile(),
@@ -186,6 +194,25 @@ describe('runAgeBackfill', () => {
     expect(lock).toHaveBeenCalledTimes(7);
     expect(summary.errors).toBe(1);
     expect(summary.modelsChecked).toBe(6);
+  });
+
+  it('RT-FB-03 recheck: defaults to a dry run; only an explicit dryRun: false writes', async () => {
+    for (const dryRun of [undefined, 'false', 0, null]) {
+      const { sdk, readFlags } = setup();
+      const reconcile = closeReconcile();
+      const recordAge = jest.fn();
+      const summary = await runAgeBackfill({
+        ...(dryRun === undefined ? {} : { dryRun }),
+        integrationSdk: sdk,
+        readFlags,
+        reconcile,
+        recordAge,
+      });
+      expect(summary.dryRun).toBe(true);
+      expect(reconcile).not.toHaveBeenCalled();
+      expect(recordAge).not.toHaveBeenCalled();
+      expect(sdk.users.updateProfile).not.toHaveBeenCalled();
+    }
   });
 
   it('is inactive without Integration credentials', async () => {

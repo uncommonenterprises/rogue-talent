@@ -65,12 +65,35 @@ describe('POST /api/cron/age-backfill', () => {
     expect(mockBackfill).not.toHaveBeenCalled();
   });
 
-  it('runs with the right secret, passing dry run through', async () => {
+  it('runs with the right secret; a dry run unless ?confirm=true', async () => {
     process.env.CRON_SECRET = SECRET;
-    const real = await call({ headers: { 'x-cron-secret': SECRET } });
-    expect(real).toEqual({ status: 200, body: { ok: true, configured: true, closed: 2 } });
-    expect(mockBackfill).toHaveBeenLastCalledWith({ dryRun: false });
-    await call({ headers: { 'x-cron-secret': SECRET }, query: { dryRun: 'true' } });
+    const res = await call({ headers: { 'x-cron-secret': SECRET } });
+    expect(res).toEqual({ status: 200, body: { ok: true, configured: true, closed: 2 } });
     expect(mockBackfill).toHaveBeenLastCalledWith({ dryRun: true });
+    await call({ headers: { 'x-cron-secret': SECRET }, query: { confirm: 'true' } });
+    expect(mockBackfill).toHaveBeenLastCalledWith({ dryRun: false });
+  });
+
+  it('RT-FB-03 recheck: anything but confirm=true is a dry run', async () => {
+    process.env.CRON_SECRET = SECRET;
+    const queries = [
+      { dryRun: 'false' },
+      { confirm: 'false' },
+      { confirm: '1' },
+      { confirm: 'yes' },
+      { confirm: 'TRUE' },
+      { confirm: ['true', 'true'] },
+    ];
+    for (const query of queries) {
+      await call({ headers: { 'x-cron-secret': SECRET }, query });
+      expect(mockBackfill).toHaveBeenLastCalledWith({ dryRun: true });
+    }
+  });
+
+  it('RT-FB-03 recheck: refuses the secret in the query string (headers only)', async () => {
+    process.env.CRON_SECRET = SECRET;
+    const res = await call({ query: { secret: SECRET, confirm: 'true' } });
+    expect(res.status).toBe(401);
+    expect(mockBackfill).not.toHaveBeenCalled();
   });
 });

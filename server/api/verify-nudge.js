@@ -9,8 +9,8 @@
  * sends, email via Postmark, record the send) and returns a summary of counts.
  *
  * AUTH: guarded by CRON_SECRET, compared with crypto.timingSafeEqual (constant-time).
- * The secret may be supplied as the `X-Cron-Secret` header, an `Authorization: Bearer …`
- * header, or a `?secret=` query param.
+ * The secret may be supplied as the `X-Cron-Secret` header or an `Authorization: Bearer …`
+ * header (headers only; the `?secret=` query form was removed, see api-util/cronAuth.js).
  *
  * FAIL-SAFE / DORMANT UNTIL PROVISIONED (never crashes):
  *   - CRON_SECRET unset            → 200 { ok:true, configured:false, reason:'cron-secret-not-set' }

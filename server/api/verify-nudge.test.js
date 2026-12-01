@@ -99,13 +99,13 @@ describe('verify-nudge endpoint', () => {
     expect(runVerifyNudgeSweep).toHaveBeenCalledWith({ dryRun: true });
   });
 
-  it('accepts the secret via ?secret= query param', async () => {
+  it('RT-FB-03 recheck: refuses the secret in a ?secret= query param (headers only)', async () => {
     process.env.CRON_SECRET = SECRET;
     runVerifyNudgeSweep.mockResolvedValue({ configured: true, nudged: 0 });
     const res = makeRes();
     await handler(makeReq({ query: { secret: SECRET } }), res);
-    expect(res.statusCode).toBe(200);
-    expect(runVerifyNudgeSweep).toHaveBeenCalled();
+    expect(res.statusCode).toBe(401);
+    expect(runVerifyNudgeSweep).not.toHaveBeenCalled();
   });
 
   it('still returns 200 if the sweep rejects (never crashes)', async () => {

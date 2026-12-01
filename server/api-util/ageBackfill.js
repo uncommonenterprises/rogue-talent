@@ -3,7 +3,7 @@
  * ---------------------------------------------------------------------------
  * RT-FB-03 Fable finding 8: ONE-OFF backfill of the model 18+ check for profiles that were
  * published before the check existed. Run by hand through POST /api/cron/age-backfill (CRON_SECRET),
- * dry run first. Not scheduled.
+ * which is a dry run unless called with ?confirm=true. Not scheduled.
  *
  * For every PUBLISHED model profile, one author at a time, inside the per-user lock:
  *   1. re-read the author with their OWN Stripe relationship (getOwnStripeAccountId; the listing
@@ -57,7 +57,8 @@ let backfillInProgress = false;
  * Run the backfill. Never rejects; resolves a counts-only summary.
  *
  * @param {Object} [params]
- * @param {boolean} [params.dryRun] - read and count only; write nothing
+ * @param {boolean} [params.dryRun] - read and count only; write nothing. DEFAULTS TO TRUE
+ *   (RT-FB-03 recheck): only an explicit `dryRun: false` writes.
  * @param {Object} [params.integrationSdk]
  * @param {Function} [params.readFlags] - stripeConnectStatus.getStripeAccountFlags (tests)
  * @param {Function} [params.recordAge] - recordModelAgeOutcome (tests)
@@ -66,13 +67,15 @@ let backfillInProgress = false;
  * @returns {Promise<Object>}
  */
 const runAgeBackfill = ({
-  dryRun = false,
+  dryRun: dryRunParam = true,
   integrationSdk = getIntegrationSdk(),
   readFlags,
   recordAge = recordModelAgeOutcome,
   reconcile = reconcileModelListingVisibility,
   lock = withUserLock,
 } = {}) => {
+  // Anything other than an explicit false is a dry run.
+  const dryRun = dryRunParam !== false;
   const summary = {
     configured: !!integrationSdk,
     dryRun,
