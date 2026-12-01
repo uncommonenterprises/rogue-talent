@@ -29,7 +29,8 @@
  * and points to the safety@ email, which carries the same details). The hold itself keeps
  * working either way, because it is the plain boolean, not the sealed record.
  *
- * Stage 2b (closing a case) reads the record with openCase and writes a new sealed record. A
+ * Stage 2b (closing a case, reviewCaseClose.js) opens the record, adds the outcome, re-seals it
+ * into the closed-case history (`reviewCaseHistory`) and removes `reviewCase` in the same write. A
  * proper server-side case store can replace this module later without changing its callers.
  *
  * ⚠️ TEST MARKETPLACE ONLY (ndstealth1-test). Never logs a record's content.
@@ -47,6 +48,13 @@ const HKDF_INFO = 'v1';
 const IV_BYTES = 12;
 
 const CASE_STATUS_OPEN = 'open';
+const CASE_STATUS_CLOSED = 'closed';
+
+// Stage 2b: closed cases. A closed record cannot stay under `reviewCase` (its presence is a hold,
+// finding 15), so on close it is re-sealed and appended here: an array of sealed strings, newest
+// last, capped. Append-only from code: entries are never edited, only added.
+const CASE_HISTORY_METADATA_KEY = 'reviewCaseHistory';
+const CASE_HISTORY_MAX = 10;
 
 const b64url = buf => Buffer.from(buf).toString('base64url');
 const fromB64url = str => Buffer.from(str, 'base64url');
@@ -268,6 +276,57 @@ const buildAlertSentUpdate = ({ userId, record, sentAt, env = process.env }) => 
 });
 
 /**
+ * Re-seal a changed case record under the open-case key (e.g. a reminder stamp). Only the case
+ * key is written.
+ *
+ * @param {Object} params - { userId, record, env }
+ * @returns {Object} users.updateProfile params
+ */
+const buildCaseRecordUpdate = ({ userId, record, env = process.env }) => ({
+  id: userId,
+  metadata: { [CASE_METADATA_KEY]: sealCase(record, userId, env) },
+});
+
+/**
+ * The sealed closed-case history with one more sealed record, newest last, capped. Anything in
+ * the existing value that is not a string is dropped (it could never be opened anyway).
+ *
+ * @param {Array} existing
+ * @param {string} sealed
+ * @returns {Array<string>}
+ */
+const appendCaseHistory = (existing, sealed) =>
+  [...(Array.isArray(existing) ? existing.filter(v => typeof v === 'string') : []), sealed].slice(
+    -CASE_HISTORY_MAX
+  );
+
+/**
+ * The closed cases on a user resource, opened, newest last. Records that cannot be opened are
+ * counted, never guessed at.
+ *
+ * @param {Object} user
+ * @param {Object} [env]
+ * @returns {{records: Array<Object>, unreadable: number}}
+ */
+const readCaseHistory = (user, env = process.env) => {
+  const raw = user?.attributes?.profile?.metadata?.[CASE_HISTORY_METADATA_KEY];
+  const list = Array.isArray(raw) ? raw : [];
+  const userId = user?.id?.uuid;
+  return list.reduce(
+    (acc, sealed) => {
+      const record = openCase(sealed, userId, env);
+      if (record) {
+        acc.records.push(record);
+      } else {
+        acc.unreadable += 1;
+      }
+      return acc;
+    },
+    { records: [], unreadable: 0 }
+  );
+};
+
+/**
  * The open case on a user resource, opened, or null (no case, closed case, or unreadable).
  * @param {Object} user
  * @param {Object} [env]
@@ -286,6 +345,9 @@ const readCase = (user, env = process.env) => {
 module.exports = {
   CASE_METADATA_KEY,
   CASE_STATUS_OPEN,
+  CASE_STATUS_CLOSED,
+  CASE_HISTORY_METADATA_KEY,
+  CASE_HISTORY_MAX,
   MIN_KEY_LENGTH,
   getCaseKeyStatus,
   getSealingKey,
@@ -295,5 +357,8 @@ module.exports = {
   openCase,
   buildOpenCaseRecord,
   buildAlertSentUpdate,
+  buildCaseRecordUpdate,
+  appendCaseHistory,
+  readCaseHistory,
   readCase,
 };

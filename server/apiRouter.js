@@ -26,6 +26,7 @@ const reviewAccess = require('./api/review-access');
 const reviewQueue = require('./api/review-queue');
 const reviewProfile = require('./api/review-profile');
 const reviewAction = require('./api/review-action');
+const reviewCloseCase = require('./api/review-close-case');
 
 const createUserWithIdp = require('./api/auth/createUserWithIdp');
 
@@ -106,6 +107,9 @@ router.get('/review/user/:userId', reviewProfile);
 // (admins). Same reviewer check, plus same-origin, own-account and admin checks; the write order
 // and idempotent retry are in server/api-util/reviewActions.js.
 router.post('/review/action', reviewAction);
+// Review tool stage 2b (R08, board policy B13): close a flagged safety case. Safety leads only
+// (REVIEW_SAFETY_LEAD_USER_IDS plus admins); same session, origin and body checks as above.
+router.post('/review/close-case', reviewCloseCase);
 
 // Create user with identity provider (e.g. Facebook or Google)
 // This endpoint is called to create a new user after user has confirmed
