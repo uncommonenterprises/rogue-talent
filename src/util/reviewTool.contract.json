@@ -31,5 +31,7 @@
   },
   "declineReasonsNeedingNote": ["not-suitable"],
   "flagCategories": ["under-18", "stolen-photos", "coercion", "other"],
-  "limits": { "declineNote": 300, "flagNote": 500 }
+  "closeOutcomes": ["clear", "decline-no-email", "decline-email"],
+  "emailDeclineCategories": ["stolen-photos"],
+  "limits": { "declineNote": 300, "flagNote": 500, "closeNote": 1000 }
 }

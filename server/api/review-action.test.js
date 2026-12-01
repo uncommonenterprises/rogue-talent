@@ -379,7 +379,8 @@ describe('review page payload (stage 2 facts)', () => {
     const res = await call(reviewProfile, { params: { userId: CLIENT_ID } });
     expect(res.status).toBe(200);
     expect(res.body.status).toEqual({ decision: null, waiting: true });
-    expect(res.body.viewer).toEqual({ isAdmin: true });
+    // Admins are safety leads (R08 stage 2b).
+    expect(res.body.viewer).toEqual({ isAdmin: true, isSafetyLead: true });
     expect(res.body.review.held).toBe(true);
     expect(res.body.review.hold).toMatchObject({
       readable: true,

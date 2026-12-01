@@ -25,6 +25,8 @@ import {
   formatUkDateTime,
   getDeclineReasons,
   getReviewActionState,
+  getCloseOutcomes,
+  isReviewIdentityVerified,
   isDeclineNoteRequired,
 } from './reviewTool';
 import reviewContract from './reviewTool.contract.json';
@@ -175,6 +177,7 @@ describe('reviewTool stage 2', () => {
       canApproveOrDecline: true,
       canFlag: true,
       canReopen: false,
+      canCloseCase: false,
     });
     const held = { status: { decision: null, waiting: true }, review: { held: true } };
     expect(getReviewActionState(held)).toMatchObject({
@@ -194,6 +197,48 @@ describe('reviewTool stage 2', () => {
       viewer: { isAdmin: true },
     };
     expect(getReviewActionState(declined)).toMatchObject({ canFlag: false, canReopen: true });
+  });
+
+  it('stage 2b: only safety leads may decide a case, and only one the server could read', () => {
+    const held = (viewer, readable = true) => ({
+      status: { decision: null, waiting: true },
+      review: { held: true, hold: { readable } },
+      viewer,
+    });
+    expect(getReviewActionState(held({ isSafetyLead: true })).canCloseCase).toBe(true);
+    expect(getReviewActionState(held({ isSafetyLead: false })).canCloseCase).toBe(false);
+    expect(getReviewActionState(held({ isAdmin: true })).canCloseCase).toBe(false);
+    expect(getReviewActionState(held({ isSafetyLead: true }, false)).canCloseCase).toBe(false);
+  });
+
+  it('stage 2b (B13(1)): the emailed decline is offered only for stolen photos', () => {
+    expect(getCloseOutcomes('stolen-photos')).toEqual([
+      'clear',
+      'decline-no-email',
+      'decline-email',
+    ]);
+    ['under-18', 'coercion', 'other', null].forEach(category => {
+      expect(getCloseOutcomes(category)).toEqual(['clear', 'decline-no-email']);
+    });
+    expect(reviewContract.emailDeclineCategories).toEqual(['stolen-photos']);
+  });
+
+  it('stage 2b (B13(5)): Stripe identity as the review page shows it', () => {
+    expect(isReviewIdentityVerified({ kind: 'model', stripe: { identity: 'verified' } })).toBe(
+      true
+    );
+    expect(isReviewIdentityVerified({ kind: 'model', stripe: { identity: 'unknown' } })).toBe(
+      false
+    );
+    expect(isReviewIdentityVerified({ kind: 'client', identity: { status: 'verified' } })).toBe(
+      true
+    );
+    expect(
+      isReviewIdentityVerified({
+        kind: 'client',
+        identity: { status: 'verified', ageCheckFailed: true },
+      })
+    ).toBe(false);
   });
 
   it('formats a date and time in UK time', () => {

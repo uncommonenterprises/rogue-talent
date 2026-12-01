@@ -28,7 +28,11 @@ module.exports = withReviewerAccess((req, res, access) => {
     return sendReviewJson(res, 503, { error: 'not-configured', status: 503 });
   }
   const userId = req.params?.userId;
-  return loadReviewProfile({ integrationSdk, userId, viewer: { isAdmin: access?.isAdmin } })
+  return loadReviewProfile({
+    integrationSdk,
+    userId,
+    viewer: { isAdmin: access?.isAdmin, isSafetyLead: access?.isSafetyLead },
+  })
     .then(payload => sendReviewJson(res, 200, payload))
     .catch(e => {
       if (isRateLimited(e)) {

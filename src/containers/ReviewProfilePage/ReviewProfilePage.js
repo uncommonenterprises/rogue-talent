@@ -76,6 +76,16 @@ const DONE_MESSAGE_IDS = {
   reopen: 'ReviewProfilePage.done.reopened',
 };
 
+// Stage 2b (R08): the notice after a safety lead closes a case, by outcome and where it left them.
+const closeCaseMessageId = result =>
+  result.outcome === 'clear'
+    ? result.stateAfter === 'approved'
+      ? 'ReviewProfilePage.done.caseClearedApproved'
+      : 'ReviewProfilePage.done.caseCleared'
+    : result.outcome === 'decline-email'
+    ? 'ReviewProfilePage.done.caseDeclinedEmail'
+    : 'ReviewProfilePage.done.caseDeclinedNoEmail';
+
 /**
  * What just happened (R03 "decision confirmed" notices), or what is still to finish. A
  * follow-on step that failed after a decline, flag or reopen is retried by sending the same
@@ -112,7 +122,7 @@ const ActionResultBanner = ({ result, name, onRetry, inProgress }) => {
           className={css.inlineButton}
           inProgress={inProgress}
           disabled={inProgress}
-          onClick={() => onRetry(result.action)}
+          onClick={() => onRetry(result)}
         >
           <FormattedMessage id="ReviewProfilePage.retryAction" />
         </SecondaryButton>
@@ -122,6 +132,8 @@ const ActionResultBanner = ({ result, name, onRetry, inProgress }) => {
   const id =
     result.action === 'flag' && result.alertSent === false
       ? 'ReviewProfilePage.done.flaggedNoAlert'
+      : result.action === 'close-case'
+      ? closeCaseMessageId(result)
       : DONE_MESSAGE_IDS[result.action];
   return (
     <Notice
@@ -580,7 +592,14 @@ export const ReviewProfilePageComponent = props => {
     bannerProps: {
       result: actionResult,
       inProgress: actionInProgress,
-      onRetry: action => runAction({ action }),
+      // Re-sending the same action is the idempotent retry. A case close needs the case id and
+      // outcome it was sent with (the server skips the write and re-runs the follow-on steps).
+      onRetry: result =>
+        runAction(
+          result.action === 'close-case'
+            ? { action: result.action, caseId: result.caseId, outcome: result.outcome }
+            : { action: result.action }
+        ),
     },
   };
   const backToProfile = () =>

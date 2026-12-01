@@ -221,6 +221,18 @@ const lastHistory = sdk => {
   return records[records.length - 1];
 };
 
+// ---- Contract with the browser ---------------------------------------------------------------
+
+describe('contract with the browser', () => {
+  it('outcomes, the email-decline categories and the note limit match reviewTool.contract.json', () => {
+    const contract = require('../../src/util/reviewTool.contract.json');
+    const { CLOSE_OUTCOMES, CLOSE_NOTE_MAX } = require('./reviewCaseClose');
+    expect(CLOSE_OUTCOMES).toEqual(contract.closeOutcomes);
+    expect(EMAIL_DECLINE_CATEGORIES).toEqual(contract.emailDeclineCategories);
+    expect(CLOSE_NOTE_MAX).toBe(contract.limits.closeNote);
+  });
+});
+
 // ---- Validation ------------------------------------------------------------------------------
 
 describe('validateCloseRequest', () => {

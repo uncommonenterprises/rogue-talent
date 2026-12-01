@@ -26,6 +26,7 @@ import ReviewTimeAgo from '../ReviewQueuePage/ReviewTimeAgo';
 import ReviewStatusChip from '../ReviewQueuePage/ReviewStatusChip';
 
 import { ApproveModal, ReopenModal } from './ReviewActionModals';
+import ReviewCloseCaseForm from './ReviewCloseCaseForm';
 import css from './ReviewProfilePage.module.css';
 
 export const REVIEW_PANEL_ID = 'review-panel';
@@ -442,10 +443,26 @@ const DecidedSection = props => {
               </dt>
               <dd>
                 <FormattedMessage
-                  id={decided?.email === 'sent' ? 'ReviewPanel.emailSent' : 'ReviewPanel.emailDue'}
+                  id={
+                    decided?.email === 'none'
+                      ? 'ReviewPanel.emailNone'
+                      : decided?.email === 'sent'
+                      ? 'ReviewPanel.emailSent'
+                      : 'ReviewPanel.emailDue'
+                  }
                 />
               </dd>
             </div>
+            {decided?.final ? (
+              <div>
+                <dt>
+                  <FormattedMessage id="ReviewPanel.resubmissionLabel" />
+                </dt>
+                <dd>
+                  <FormattedMessage id="ReviewPanel.resubmissionBlocked" />
+                </dd>
+              </div>
+            ) : null}
           </dl>
         )}
         {decision === 'declined' && decided?.rejectionReason ? (
@@ -577,8 +594,9 @@ const OpenTransactions = ({ openTransactions }) => {
 };
 
 // Flagged (R03 "Flagged - with the safety team"): no Approve, Decline or Flag; nothing that
-// implies a verdict. Closing the case is stage 2b (R08).
-const FlaggedSection = ({ profile, firstName }) => {
+// implies a verdict. Safety leads also get "Decide this case" (stage 2b, R08, B13).
+const FlaggedSection = props => {
+  const { profile, firstName, actionState, onAction, actionInProgress, actionError } = props;
   const hold = profile?.review?.hold || {};
   return (
     <div className={css.sec}>
@@ -648,6 +666,15 @@ const FlaggedSection = ({ profile, firstName }) => {
       <p className={css.hint}>
         <FormattedMessage id="ReviewPanel.flaggedText" values={{ name: firstName }} />
       </p>
+      {actionState?.canCloseCase ? (
+        <ReviewCloseCaseForm
+          profile={profile}
+          firstName={firstName}
+          onAction={onAction}
+          actionInProgress={actionInProgress}
+          errorNotice={<ReviewActionError error={actionError} />}
+        />
+      ) : null}
       <NamedLink name="ReviewQueuePage" className={css.secondaryLinkButton}>
         <FormattedMessage id="ReviewTool.backToQueueLink" />
       </NamedLink>
@@ -714,7 +741,7 @@ const ReviewPanel = props => {
       </div>
 
       {actionState.held ? (
-        <FlaggedSection profile={profile} firstName={firstName} />
+        <FlaggedSection {...props} actionState={actionState} />
       ) : actionState.waiting ? (
         // Keyed by the content fingerprint: if the profile changed (and was re-read after a
         // 409 profile-changed), the ticks start again, so nobody approves what they didn't see.

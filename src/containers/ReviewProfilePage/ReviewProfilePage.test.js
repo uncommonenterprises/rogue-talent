@@ -322,6 +322,98 @@ describe('ReviewProfilePage', () => {
     expect(screen.queryByRole('link', { name: 'Flag a safety concern' })).toBeNull();
   });
 
+  describe('stage 2b: deciding a flagged case (R08, B13)', () => {
+    const flagged = (category, viewer, extra = {}) => ({
+      ...clientProfile(),
+      review: {
+        held: true,
+        hold: {
+          readable: true,
+          caseId: 'case-7',
+          category,
+          note: 'n',
+          flaggedAt: '2026-11-29T14:31:00.000Z',
+          flaggedByName: 'Sam Okafor',
+          decisionBefore: null,
+        },
+        openTransactions: { ok: true, items: [], truncated: false },
+        ...extra,
+      },
+      viewer,
+    });
+
+    it('reviewers who are not safety leads cannot decide it', () => {
+      renderPage({ profile: flagged('under-18', { isAdmin: false, isSafetyLead: false }) });
+      expect(screen.queryByText('Decide this case')).toBeNull();
+      expect(screen.queryByRole('radio', { name: /Clear - no concern/ })).toBeNull();
+    });
+
+    it('suspected under 18: no emailed decline, and clearing needs a note when not Verified', async () => {
+      const user = userEvent.setup();
+      const onAction = resolvedAction();
+      renderPage({ onAction, profile: flagged('under-18', { isSafetyLead: true }) });
+      expect(screen.getByText('Decide this case')).toBeInTheDocument();
+      expect(screen.queryByRole('radio', { name: /Decline - standard email/ })).toBeNull();
+      await user.click(screen.getByRole('radio', { name: /Clear - no concern/ }));
+      const review = screen.getByRole('button', { name: 'Review and confirm' });
+      expect(review).toBeDisabled();
+      await user.type(screen.getByLabelText('What did you check? (required)'), 'Saw her passport.');
+      expect(review).toBeEnabled();
+      await user.click(review);
+      expect(screen.getByText(/goes back to the waiting queue/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Clear the flag' }));
+      expect(onAction).toHaveBeenCalledWith({
+        userId: 'c1',
+        action: 'close-case',
+        caseId: 'case-7',
+        outcome: 'clear',
+        note: 'Saw her passport.',
+      });
+    });
+
+    it('decline with no email needs the internal reason and is confirmed first', async () => {
+      const user = userEvent.setup();
+      const onAction = resolvedAction();
+      renderPage({ onAction, profile: flagged('coercion', { isSafetyLead: true }) });
+      await user.click(screen.getByRole('radio', { name: /Decline - no email/ }));
+      const review = screen.getByRole('button', { name: 'Review and confirm' });
+      expect(review).toBeDisabled();
+      await user.type(
+        screen.getByLabelText('Why decline, without an email? (required, never sent to them)'),
+        'Someone else controls the account.'
+      );
+      await user.click(review);
+      expect(onAction).not.toHaveBeenCalled();
+      expect(screen.getByText(/no way to resubmit/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Decline, no email' }));
+      expect(onAction).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'close-case', outcome: 'decline-no-email' })
+      );
+    });
+
+    it('stolen photos: the standard emailed decline is offered', () => {
+      renderPage({ profile: flagged('stolen-photos', { isSafetyLead: true }) });
+      expect(screen.getByRole('radio', { name: /Decline - standard email/ })).toBeInTheDocument();
+    });
+
+    it('B13(6): with bookings in progress, says they are handled by hand', () => {
+      renderPage({
+        profile: flagged(
+          'coercion',
+          { isSafetyLead: true },
+          {
+            openTransactions: {
+              ok: true,
+              truncated: false,
+              items: [{ state: 'accepted', firstDay: '10/12/2026', lastDay: '10/12/2026' }],
+            },
+          }
+        ),
+      });
+      expect(screen.getByText(/does not cancel bookings or refund anyone/)).toBeInTheDocument();
+    });
+  });
+
   it('flagged: lists bookings and enquiries in progress, and says the flag does not stop them (finding 3)', () => {
     renderPage({
       profile: {

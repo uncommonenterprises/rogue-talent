@@ -223,3 +223,10 @@ export const fetchReviewProfile = userId => {
 export const postReviewAction = body => {
   return post('/api/review/action', body);
 };
+
+// Review tool stage 2b (R08): a safety lead closes a flagged case ({ userId, action:
+// 'close-case', caseId, outcome, note?, declineReason?, declineNote? }). The server re-checks the
+// safety-lead role from the session; reviewers get 403. See `server/api/review-close-case.js`.
+export const postReviewCloseCase = body => {
+  return post('/api/review/close-case', body);
+};

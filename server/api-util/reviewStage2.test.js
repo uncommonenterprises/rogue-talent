@@ -321,8 +321,21 @@ describe('review page facts', () => {
       at: '2026-11-29T10:00:00.000Z',
       byId: 'r1',
       email: 'sent',
+      final: false,
       rejectionReason: 'Fix photo 2.',
       rejectionReasonAltered: false,
+    });
+    // R08 stage 2b: a safety lead's no-email decline shows no email and is final.
+    const finalDecline = user('d2', {
+      reviewDecision: 'declined',
+      reviewDecisionEmailed: 'declined',
+      reviewDeclineFinal: true,
+    });
+    expect(buildReviewFacts(finalDecline, { env: ENV }).decided).toMatchObject({
+      decision: 'declined',
+      email: 'none',
+      final: true,
+      rejectionReason: null,
     });
     // Finding 10: a note the person rewrote is not shown as "what they were told".
     const tampered = user(

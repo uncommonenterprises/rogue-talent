@@ -1,6 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { fetchReviewProfile, postReviewAction } from '../../util/api';
-import { toReviewError } from '../../util/reviewTool';
+import { fetchReviewProfile, postReviewAction, postReviewCloseCase } from '../../util/api';
+import { REVIEW_ACTION_CLOSE_CASE, toReviewError } from '../../util/reviewTool';
 
 // ================ Async Thunks ================ //
 
@@ -29,18 +29,45 @@ export const fetchProfile = userId => dispatch => {
 // reviewer was shown, so the server can refuse an approve of content that changed since
 // (409 profile-changed). Whatever the outcome, the person is then re-read so the page shows what
 // the server now holds (including someone else's decision, or the changed profile, on a 409).
+// Stage 2b: 'close-case' (a safety lead deciding a flagged case) goes to its own endpoint with the
+// case id and outcome, and shares the same in-progress / error / result state.
 export const submitReviewActionThunk = createAsyncThunk(
   'ReviewProfilePage/submitReviewAction',
-  ({ userId, action, checklist, reason, note, fingerprint }, { dispatch, rejectWithValue }) => {
-    const body = {
+  (
+    {
       userId,
       action,
-      ...(checklist ? { checklist } : {}),
-      ...(reason ? { reason } : {}),
-      ...(note ? { note } : {}),
-      ...(fingerprint ? { fingerprint } : {}),
-    };
-    return postReviewAction(body)
+      checklist,
+      reason,
+      note,
+      fingerprint,
+      caseId,
+      outcome,
+      declineReason,
+      declineNote,
+    },
+    { dispatch, rejectWithValue }
+  ) => {
+    const isClose = action === REVIEW_ACTION_CLOSE_CASE;
+    const body = isClose
+      ? {
+          userId,
+          action,
+          caseId,
+          outcome,
+          ...(note ? { note } : {}),
+          ...(declineReason ? { declineReason } : {}),
+          ...(declineNote ? { declineNote } : {}),
+        }
+      : {
+          userId,
+          action,
+          ...(checklist ? { checklist } : {}),
+          ...(reason ? { reason } : {}),
+          ...(note ? { note } : {}),
+          ...(fingerprint ? { fingerprint } : {}),
+        };
+    return (isClose ? postReviewCloseCase(body) : postReviewAction(body))
       .then(result => {
         dispatch(fetchProfile(userId));
         return result;

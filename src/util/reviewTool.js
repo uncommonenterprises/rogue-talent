@@ -40,6 +40,11 @@ export const REVIEW_ACTION_APPROVE = 'approve';
 export const REVIEW_ACTION_DECLINE = 'decline';
 export const REVIEW_ACTION_FLAG = 'flag';
 export const REVIEW_ACTION_REOPEN = 'reopen';
+// Stage 2b (R08, board policy B13): a safety lead closes a flagged case.
+export const REVIEW_ACTION_CLOSE_CASE = 'close-case';
+export const CLOSE_OUTCOME_CLEAR = 'clear';
+export const CLOSE_OUTCOME_DECLINE_NO_EMAIL = 'decline-no-email';
+export const CLOSE_OUTCOME_DECLINE_EMAIL = 'decline-email';
 
 // Decline reasons (decision 7, approved wording) and safety-concern categories (decision 1,
 // draft list). Labels and sentences in en.json: ReviewDecline.reason.<kind>.<code>,
@@ -49,6 +54,11 @@ export const DECLINE_REASONS_NEEDING_NOTE = reviewContract.declineReasonsNeeding
 export const FLAG_CATEGORIES = reviewContract.flagCategories;
 export const DECLINE_NOTE_MAX = reviewContract.limits.declineNote;
 export const FLAG_NOTE_MAX = reviewContract.limits.flagNote;
+export const CLOSE_OUTCOMES = reviewContract.closeOutcomes;
+// B13(1): the standard (emailed) decline is offered only for these flag categories.
+export const EMAIL_DECLINE_CATEGORIES = reviewContract.emailDeclineCategories;
+export const CLOSE_NOTE_MAX = reviewContract.limits.closeNote;
+export const FLAG_CATEGORY_UNDER_18 = 'under-18';
 
 // Follow-on steps the server can report as not finished (retry by sending the action again).
 export const REVIEW_STEP_TRANSACTION_RIGHTS = 'transaction-rights';
@@ -173,7 +183,7 @@ export const isDeclineNoteRequired = reason => DECLINE_REASONS_NEEDING_NOTE.incl
  *
  * @param {Object} profile - review payload
  * @returns {{waiting: boolean, held: boolean, decision: (string|null), canApproveOrDecline: boolean,
- *   canFlag: boolean, canReopen: boolean}}
+ *   canFlag: boolean, canReopen: boolean, canCloseCase: boolean}}
  */
 export const getReviewActionState = profile => {
   const held = profile?.review?.held === true;
@@ -188,8 +198,37 @@ export const getReviewActionState = profile => {
     // Not offered on declined people (PM call 07/11/2026), nor once a concern is open.
     canFlag: !held && decision !== 'declined',
     canReopen: isAdmin && !held && (decision === 'approved' || decision === 'declined'),
+    // Stage 2b: only safety leads, only on a case whose record the server could open.
+    canCloseCase:
+      held && profile?.viewer?.isSafetyLead === true && profile?.review?.hold?.readable === true,
   };
 };
+
+/**
+ * The close outcomes to offer for a flagged case (B13(1)): the standard emailed decline only
+ * where the concern is one of EMAIL_DECLINE_CATEGORIES (stolen photos). Display only.
+ *
+ * @param {string|null} category - the flag category
+ * @returns {Array<string>}
+ */
+export const getCloseOutcomes = category =>
+  CLOSE_OUTCOMES.filter(
+    outcome =>
+      outcome !== CLOSE_OUTCOME_DECLINE_EMAIL || EMAIL_DECLINE_CATEGORIES.includes(category)
+  );
+
+/**
+ * Does the review page show this person's Stripe identity as Verified (B13(5) display)? The
+ * server re-reads it before a clear; this only decides whether the note is asked for.
+ *
+ * @param {Object} profile - review payload
+ * @returns {boolean}
+ */
+export const isReviewIdentityVerified = profile =>
+  !profile?.identity?.ageCheckFailed &&
+  (profile?.kind === REVIEW_KIND_MODEL
+    ? profile?.stripe?.identity === 'verified'
+    : profile?.identity?.status === 'verified');
 
 /**
  * DD/MM/YYYY, HH:mm in UK time (decided-by panels and Recently decided).

@@ -681,6 +681,7 @@ const applyCaseClose = ({ integrationSdk, access, body, deps = {} }) => {
             body: {
               ok: true,
               action: ACTION_CLOSE_CASE,
+              caseId: request.caseId,
               outcome: request.outcome,
               already,
               complete,

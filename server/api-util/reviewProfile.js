@@ -31,6 +31,7 @@ const crypto = require('crypto');
 const {
   getReviewDecision,
   isReviewHeld,
+  isReviewDeclineFinal,
   REVIEW_DECISION_EMAILED_METADATA_KEY,
 } = require('./reviewDecision');
 const { readCase } = require('./reviewCaseStore');
@@ -472,19 +473,25 @@ const buildReviewFacts = (user, { transactionRights, env = process.env } = {}) =
             flaggedById: record.flaggedBy || null,
             // Finding 9: false = the safety@ alert has not gone yet (red banner; cron retries).
             alertSent: !!validDateIso(record.alertSentAt),
+            // R08 stage 2b: whether clearing would restore an approval (the confirm step says
+            // which). Only the exact value 'approved' counts, as in reviewCaseClose.
+            decisionBefore: record.decisionBefore === 'approved' ? 'approved' : null,
           }
         : { readable: false };
     return facts;
   }
   if (decision) {
     const emailed = metadata[REVIEW_DECISION_EMAILED_METADATA_KEY] === decision;
+    // R08 stage 2b: a safety lead's "Decline - no email" (never emailed, no resubmit).
+    const final = decision === 'declined' && isReviewDeclineFinal(user);
     // Finding 10: only text provably written by the reviewer (the person can edit privateData).
     const rejection = decision === 'declined' ? getVerifiedRejectionReason(user, env) : null;
     facts.decided = {
       decision,
       at: validDateIso(metadata.reviewedAt),
       byId: typeof metadata.reviewedBy === 'string' ? metadata.reviewedBy : null,
-      email: emailed ? 'sent' : 'due',
+      email: final ? 'none' : emailed ? 'sent' : 'due',
+      final,
       // Only what the person was told for THIS decline (written by the reviewer).
       rejectionReason: rejection?.text || null,
       // True when the stored note was changed after the decline, so only the reason is shown
@@ -537,7 +544,9 @@ const enrichPayload = ({ integrationSdk, user, payload, viewer }) => {
       return {
         ...payload,
         review: openTransactions ? { ...review, openTransactions } : review,
-        viewer: { isAdmin: viewer?.isAdmin === true },
+        // R08 stage 2b: safety leads see the "Decide this case" form. Display only; the
+        // close endpoint checks the role again from the session.
+        viewer: { isAdmin: viewer?.isAdmin === true, isSafetyLead: viewer?.isSafetyLead === true },
       };
     })
   );
