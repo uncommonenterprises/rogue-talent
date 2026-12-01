@@ -111,6 +111,13 @@ const AGE_CHECKED_AT_METADATA_KEY = 'age_checked_at';
 const AGE_ALERT_SENT_AT_METADATA_KEY = 'age_alert_sent_at';
 // When the "self-declared, unverified under 18" alert was sent (dedupes it; not a block).
 const AGE_UNVERIFIED_ALERT_AT_METADATA_KEY = 'age_unverified_under18_alerted_at';
+// RT-FB-03 recheck (N1): LISTING metadata (operator-only; the model cannot write or clear it)
+// stamped when the 18+ check closes a published profile (the invariant sweep or the backfill).
+// It is the only evidence that a closed listing was closed BY THE AGE CHECK rather than by the
+// model, a reviewer or a Stripe lapse, so the backfill re-opens only listings that carry it (and
+// then only if the model is otherwise eligible). Cleared whenever a reconcile publishes the
+// listing again.
+const LISTING_AGE_CLOSED_AT_METADATA_KEY = 'ageCheckClosedAt';
 
 const MODEL_LISTING_TYPE = 'model-profile';
 const MODEL_USER_TYPE = 'model';
@@ -523,6 +530,47 @@ const pickModelListing = listings => {
 const getListingId = listing => listing?.id?.uuid || listing?.id || null;
 
 /**
+ * RT-FB-03 recheck (N1): was this listing closed by the 18+ check (marker present)?
+ * @param {Object} listing - an Integration API listing (metadata is returned there)
+ * @returns {boolean}
+ */
+const isListingAgeClosed = listing =>
+  !!listing?.attributes?.metadata?.[LISTING_AGE_CLOSED_AT_METADATA_KEY];
+
+/**
+ * RT-FB-03 recheck (N1): stamp (or clear, with `at: null`) the "closed by the 18+ check" marker on
+ * a listing's operator-only metadata. Best-effort: logs and resolves false on failure, never
+ * throws. Failing to stamp leaves the listing closed with no marker, so it is simply never
+ * re-opened by the backfill (the safe direction).
+ * @param {Object} integrationSdk
+ * @param {string} listingId
+ * @param {string|null} at - ISO time, or null to clear
+ * @param {Object} [ctx] - log context
+ * @returns {Promise<boolean>}
+ */
+const setListingAgeClosedMarker = (integrationSdk, listingId, at, ctx = {}) =>
+  !integrationSdk || !listingId
+    ? Promise.resolve(false)
+    : Promise.resolve()
+        .then(() =>
+          integrationSdk.listings.update({
+            id: listingId,
+            metadata: { [LISTING_AGE_CLOSED_AT_METADATA_KEY]: at },
+          })
+        )
+        .then(
+          () => true,
+          err => {
+            log.error(
+              err,
+              at ? 'rtfb03-age-closed-marker-failed' : 'rtfb03-age-closed-marker-clear-failed',
+              { ...ctx, listingId }
+            );
+            return false;
+          }
+        );
+
+/**
  * Find a user's model-profile listing via the Integration API (any state).
  * @param {Object} integrationSdk
  * @param {string} userId
@@ -721,7 +769,24 @@ const reconcileModelListingVisibility = ({
             'acct-status-reconcile-applied',
             { userId, listingId, action, from, to, verified, reason }
           );
-          return { reconciled: true, action, listingId, from, to, verified, reason, stamped };
+          const result = {
+            reconciled: true,
+            action,
+            listingId,
+            from,
+            to,
+            verified,
+            reason,
+            stamped,
+          };
+          // RT-FB-03 recheck (N1): published again, so the "closed by the 18+ check" marker no
+          // longer describes this listing. Clear it (best-effort) so a later close by the model
+          // or a reviewer is never mistaken for an age close.
+          return action !== 'close' && isListingAgeClosed(listing)
+            ? setListingAgeClosedMarker(integrationSdk, listingId, null, { userId, reason }).then(
+                () => result
+              )
+            : result;
         });
       });
     })
@@ -954,6 +1019,8 @@ module.exports = {
   getOwnStripeAccountId,
   findListingByStripeAccountId,
   hasModelProfileListing,
+  isListingAgeClosed,
+  setListingAgeClosedMarker,
   stampStripeAccountId,
   MODEL_LISTING_TYPE,
   MODEL_USER_TYPE,
@@ -961,4 +1028,5 @@ module.exports = {
   AGE_VERIFIED_METADATA_KEY,
   AGE_CHECK_FAILED_METADATA_KEY,
   AGE_ALERT_SENT_AT_METADATA_KEY,
+  LISTING_AGE_CLOSED_AT_METADATA_KEY,
 };

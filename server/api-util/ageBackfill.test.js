@@ -220,3 +220,227 @@ describe('runAgeBackfill', () => {
     expect(summary).toMatchObject({ configured: false, reason: 'not-configured' });
   });
 });
+
+// RT-FB-03 recheck (N1): the sweep closes unconfirmed models every 10 minutes, so by the time the
+// backfill runs their profiles are CLOSED. The backfill scans closed profiles too and re-opens
+// only those the 18+ check closed (operator-only marker), only for a confirmed adult who is
+// otherwise eligible.
+describe('runAgeBackfill: closed profiles (N1)', () => {
+  const FLAG = 'REACT_APP_ACCOUNT_STATUS_FLOW_ENABLED';
+  const original = process.env[FLAG];
+  beforeEach(() => {
+    process.env[FLAG] = 'true';
+  });
+  afterAll(() => {
+    if (original === undefined) {
+      delete process.env[FLAG];
+    } else {
+      process.env[FLAG] = original;
+    }
+  });
+
+  const MARK = { ageCheckClosedAt: '2026-12-01T09:00:00.000Z' };
+  const closedListing = (id, authorId, metadata = {}) => ({
+    id: { uuid: id },
+    type: 'listing',
+    attributes: { state: 'closed', publicData: { listingType: 'model-profile' }, metadata },
+    relationships: { author: { data: { id: { uuid: authorId } } } },
+  });
+  const APPROVED = { reviewDecision: 'approved' };
+  const COMPLETE_ADULT = { charges_enabled: true, payouts_enabled: true, ageStatus: 'adult' };
+
+  // A stateful listings fake for show/open/update, on top of makeSdk.
+  const withListingStore = (sdk, listings) => {
+    const store = new Map(listings.map(l => [l.id.uuid, JSON.parse(JSON.stringify(l))]));
+    sdk.store = store;
+    sdk.listings.show = jest.fn(({ id }) => Promise.resolve({ data: { data: store.get(id) } }));
+    sdk.listings.open = jest.fn(({ id }) => {
+      store.get(id).attributes.state = 'published';
+      return Promise.resolve({});
+    });
+    sdk.listings.update = jest.fn(({ id, metadata }) => {
+      const attrs = store.get(id).attributes;
+      attrs.metadata = { ...(attrs.metadata || {}), ...metadata };
+      return Promise.resolve({});
+    });
+    return sdk;
+  };
+
+  const runReal = (sdk, readFlags, extra = {}) =>
+    runAgeBackfill({
+      dryRun: false,
+      integrationSdk: sdk,
+      readFlags,
+      reconcile: closeReconcile(),
+      recordAge: jest.fn(() => Promise.resolve({ written: true })),
+      ...extra,
+    });
+
+  it('scans published AND closed model profiles', async () => {
+    const sdk = makeSdk([], []);
+    await runAgeBackfill({ integrationSdk: sdk });
+    expect(sdk.listings.query).toHaveBeenCalledWith(
+      expect.objectContaining({ pub_listingType: 'model-profile', states: 'published,closed' })
+    );
+  });
+
+  it('re-opens a profile the age check closed, for an approved, complete, confirmed adult', async () => {
+    const listings = [closedListing('l1', 'adult', MARK)];
+    const sdk = withListingStore(
+      makeSdk([model('adult', { metadata: APPROVED })], listings),
+      listings
+    );
+    const readFlags = jest.fn(() => Promise.resolve(COMPLETE_ADULT));
+    const summary = await runReal(sdk, readFlags);
+
+    expect(readFlags).toHaveBeenCalledTimes(1); // the assessment reuses the read
+    // The 18+ flag is recorded BEFORE the re-open (the normal assessment).
+    expect(sdk.users.updateProfile).toHaveBeenCalledWith({
+      id: 'adult',
+      metadata: expect.objectContaining({ age_verified_18plus: true }),
+    });
+    expect(sdk.listings.open).toHaveBeenCalledWith({ id: 'l1' });
+    expect(sdk.store.get('l1').attributes.state).toBe('published');
+    expect(sdk.store.get('l1').attributes.metadata.ageCheckClosedAt).toBeNull();
+    expect(summary).toMatchObject({
+      closedListings: 1,
+      ageClosedListings: 1,
+      adult: 1,
+      reopened: 1,
+      reopenNotEligible: 0,
+      closedNotByAgeCheck: 0,
+    });
+  });
+
+  it('never re-opens a closed profile WITHOUT the marker (closed by the model or a reviewer); counts it', async () => {
+    const listings = [closedListing('l1', 'adult')];
+    const sdk = withListingStore(
+      makeSdk([model('adult', { metadata: APPROVED })], listings),
+      listings
+    );
+    const summary = await runReal(sdk, jest.fn(() => Promise.resolve(COMPLETE_ADULT)));
+    expect(sdk.listings.open).not.toHaveBeenCalled();
+    expect(sdk.store.get('l1').attributes.state).toBe('closed');
+    expect(summary).toMatchObject({ closedNotByAgeCheck: 1, reopened: 0 });
+  });
+
+  it('does not re-open for an adult who is otherwise not eligible', async () => {
+    const cases = [
+      ['no decision', {}, COMPLETE_ADULT],
+      ['declined', { reviewDecision: 'declined' }, COMPLETE_ADULT],
+      ['held', { ...APPROVED, reviewHold: true }, COMPLETE_ADULT],
+      ['Stripe incomplete', APPROVED, { ...COMPLETE_ADULT, payouts_enabled: false }],
+    ];
+    for (const [, metadata, flags] of cases) {
+      const listings = [closedListing('l1', 'adult', MARK)];
+      const sdk = withListingStore(makeSdk([model('adult', { metadata })], listings), listings);
+      const summary = await runReal(sdk, jest.fn(() => Promise.resolve(flags)));
+      expect(sdk.listings.open).not.toHaveBeenCalled();
+      expect(summary).toMatchObject({ reopened: 0, reopenNotEligible: 1 });
+    }
+  });
+
+  it('does not re-open when the 18+ flag cannot be recorded (N2)', async () => {
+    const listings = [closedListing('l1', 'adult', MARK)];
+    const sdk = withListingStore(
+      makeSdk([model('adult', { metadata: APPROVED })], listings),
+      listings
+    );
+    sdk.users.updateProfile.mockImplementation(() => Promise.reject(new Error('write failed')));
+    const summary = await runReal(sdk, jest.fn(() => Promise.resolve(COMPLETE_ADULT)));
+    expect(sdk.listings.open).not.toHaveBeenCalled();
+    expect(summary).toMatchObject({ reopened: 0, reopenNotEligible: 1 });
+  });
+
+  it('re-reads the listing in the lock: no re-open if it is no longer closed or no longer marked', async () => {
+    for (const change of [
+      l => {
+        l.attributes.state = 'published';
+      },
+      l => {
+        l.attributes.metadata = {};
+      },
+    ]) {
+      const listings = [closedListing('l1', 'adult', MARK)];
+      const sdk = withListingStore(
+        makeSdk([model('adult', { metadata: APPROVED })], listings),
+        listings
+      );
+      change(sdk.store.get('l1'));
+      const summary = await runReal(sdk, jest.fn(() => Promise.resolve(COMPLETE_ADULT)));
+      expect(sdk.listings.open).not.toHaveBeenCalled();
+      expect(summary.reopened).toBe(0);
+    }
+  });
+
+  it('a marked closed profile of someone not confirmed adult stays closed; flags and alerts still recorded', async () => {
+    const listings = [closedListing('l1', 'minor', MARK)];
+    const sdk = withListingStore(
+      makeSdk([model('minor', { metadata: APPROVED })], listings),
+      listings
+    );
+    const recordAge = jest.fn(() => Promise.resolve({ written: true }));
+    const reconcile = closeReconcile();
+    const summary = await runReal(
+      sdk,
+      jest.fn(() => Promise.resolve({ ...COMPLETE_ADULT, ageStatus: 'under-18' })),
+      { recordAge, reconcile }
+    );
+    expect(recordAge).toHaveBeenCalledWith(expect.objectContaining({ ageStatus: 'under-18' }));
+    expect(reconcile).not.toHaveBeenCalled(); // nothing published to close
+    expect(sdk.listings.open).not.toHaveBeenCalled();
+    expect(summary).toMatchObject({ under18: 1, reopened: 0, closed: 0 });
+  });
+
+  it('a close by the backfill marks the listing as closed by the age check', async () => {
+    const listings = [listing('l1', 'nokyc')];
+    const sdk = withListingStore(makeSdk([model('nokyc')], listings), listings);
+    const reconcile = jest.fn(() =>
+      Promise.resolve({ reconciled: true, action: 'close', listingId: 'l1' })
+    );
+    const summary = await runReal(
+      sdk,
+      jest.fn(() => Promise.resolve({ ...COMPLETE_ADULT, ageStatus: 'kyc-unverified' })),
+      { reconcile, now: () => new Date('2026-12-01T10:00:00Z') }
+    );
+    expect(sdk.listings.update).toHaveBeenCalledWith({
+      id: 'l1',
+      metadata: { ageCheckClosedAt: '2026-12-01T10:00:00.000Z' },
+    });
+    expect(summary).toMatchObject({ closed: 1, ageClosedMarked: 1 });
+  });
+
+  it('dry run: counts what it would re-open and writes nothing', async () => {
+    const listings = [
+      closedListing('l1', 'adult', MARK),
+      closedListing('l2', 'other', MARK),
+      closedListing('l3', 'third'),
+    ];
+    const sdk = withListingStore(
+      makeSdk(
+        [
+          model('adult', { metadata: APPROVED }),
+          model('other'),
+          model('third', { metadata: APPROVED }),
+        ],
+        listings
+      ),
+      listings
+    );
+    const summary = await runAgeBackfill({
+      integrationSdk: sdk,
+      readFlags: jest.fn(() => Promise.resolve(COMPLETE_ADULT)),
+      reconcile: closeReconcile(),
+    });
+    expect(sdk.listings.open).not.toHaveBeenCalled();
+    expect(sdk.listings.update).not.toHaveBeenCalled();
+    expect(sdk.users.updateProfile).not.toHaveBeenCalled();
+    expect(summary).toMatchObject({
+      dryRun: true,
+      wouldReopen: 1,
+      reopenNotEligible: 1,
+      closedNotByAgeCheck: 1,
+      reopened: 0,
+    });
+  });
+});

@@ -170,6 +170,26 @@ describe('reconcileModelListingVisibility', () => {
     expect(result).toMatchObject({ reconciled: true, action: 'open' });
   });
 
+  it('RT-FB-03 recheck (N1): re-opening clears the "closed by the 18+ check" marker', async () => {
+    const closed = modelListing('closed');
+    closed.data.data[0].attributes.metadata = { ageCheckClosedAt: '2026-12-01T09:00:00.000Z' };
+    mockSdk.listings.query.mockResolvedValue(closed);
+    const result = await reconcileModelListingVisibility({ userId: 'u1', verified: true });
+    expect(result).toMatchObject({ reconciled: true, action: 'open' });
+    expect(mockSdk.listings.update).toHaveBeenCalledWith({
+      id: 'listing-1',
+      metadata: { ageCheckClosedAt: null },
+    });
+  });
+
+  it('RT-FB-03 recheck (N1): a close or an unmarked open writes no marker', async () => {
+    mockSdk.listings.query.mockResolvedValue(modelListing('closed'));
+    await reconcileModelListingVisibility({ userId: 'u1', verified: true });
+    mockSdk.listings.query.mockResolvedValue(modelListing('published'));
+    await reconcileModelListingVisibility({ userId: 'u1', verified: false });
+    expect(mockSdk.listings.update).not.toHaveBeenCalled();
+  });
+
   it('hides a published listing on the live-lapse (close)', async () => {
     mockSdk.listings.query.mockResolvedValue(modelListing('published'));
     const result = await reconcileModelListingVisibility({ userId: 'u1', verified: false });

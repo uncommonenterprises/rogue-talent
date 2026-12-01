@@ -189,6 +189,49 @@ describe('runInvariantSweep', () => {
     expect(authorFailsAgeCheck(null)).toBe(true);
   });
 
+  // RT-FB-03 recheck (N1): an age close is marked on the listing so the backfill can re-open it.
+  it('marks a listing closed for the 18+ reason, and only for that reason', async () => {
+    const sdk = makeSdk({
+      people: [
+        person('m-noflag', { userType: 'model', metadata: { reviewDecision: 'approved' } }),
+        person('m-unapproved', { userType: 'model', metadata: { age_verified_18plus: true } }),
+      ],
+      listings: [published('l1', 'm-noflag'), published('l2', 'm-unapproved')],
+    });
+    sdk.listings.update = jest.fn(() => Promise.resolve({}));
+    const listingFor = { 'm-noflag': 'l1', 'm-unapproved': 'l2' };
+    const reconcile = jest.fn(({ userId }) =>
+      Promise.resolve({ reconciled: true, action: 'close', listingId: listingFor[userId] })
+    );
+    const summary = await runInvariantSweep({
+      integrationSdk: sdk,
+      flowEnabled: true,
+      reconcile,
+      now: () => new Date('2026-12-01T09:00:00Z'),
+    });
+    expect(sdk.listings.update.mock.calls).toEqual([
+      [{ id: 'l1', metadata: { ageCheckClosedAt: '2026-12-01T09:00:00.000Z' } }],
+    ]);
+    expect(summary).toMatchObject({ listingsClosed: 2, ageClosedMarked: 1 });
+  });
+
+  it('a failed marker write is counted and never undoes the close', async () => {
+    const sdk = makeSdk({
+      people: [person('m-noflag', { userType: 'model', metadata: { reviewDecision: 'approved' } })],
+      listings: [published('l1', 'm-noflag')],
+    });
+    sdk.listings.update = jest.fn(() => Promise.reject(new Error('write failed')));
+    const reconcile = jest.fn(() =>
+      Promise.resolve({ reconciled: true, action: 'close', listingId: 'l1' })
+    );
+    const summary = await runInvariantSweep({ integrationSdk: sdk, flowEnabled: true, reconcile });
+    expect(summary).toMatchObject({
+      listingsClosed: 1,
+      ageClosedMarked: 0,
+      ageClosedMarkFailed: 1,
+    });
+  });
+
   // RT-FB-03 Fable finding 6: a failed under-18 alert is re-sent and then recorded.
   it('re-sends under-18 alerts that were never recorded as sent, clients and models', async () => {
     const flagged = { age_check_failed: true };

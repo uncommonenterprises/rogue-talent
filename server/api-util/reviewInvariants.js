@@ -9,7 +9,9 @@
  *   1. No published model profile whose author fails Gate A (active AND reviewDecision
  *      'approved'; a hold or a reviewCase means no decision), or (RT-FB-03 Fable finding 5) has
  *      not been confirmed 18+ (age_verified_18plus !== true, or age_check_failed). Such a
- *      profile is CLOSED (hidden) through the normal reconcile.
+ *      profile is CLOSED (hidden) through the normal reconcile. A close for the 18+ reason also
+ *      stamps the listing's operator-only metadata `ageCheckClosedAt` (RT-FB-03 recheck, N1), so
+ *      the age backfill can later re-open it, and only it, once the model is confirmed 18+.
  *   2. No client holding initiateTransactions without an approved decision. Their right is set
  *      to DENY. (Enquiries are not privileged, so this permission is the only thing that stops
  *      an unapproved client starting one.)
@@ -37,7 +39,7 @@ const {
   REVIEW_DECISION_APPROVED,
 } = require('./reviewDecision');
 const { getIntegrationSdk, scanPages, scanModelListings, indexIncluded } = require('./reviewQueue');
-const { reconcileModelListingVisibility } = require('./modelVisibility');
+const { reconcileModelListingVisibility, setListingAgeClosedMarker } = require('./modelVisibility');
 const { withUserLock } = require('./userLock');
 const { readCase, buildAlertSentUpdate, CASE_STATUS_OPEN } = require('./reviewCaseStore');
 const { sendSafeguardingAlert, ALERT_REVIEW_FLAG, ALERT_UNDER_18 } = require('./safeguardingAlert');
@@ -142,6 +144,8 @@ const runInvariantSweep = ({
     publishedChecked: 0,
     listingsClosed: 0,
     listingsClosedAge: 0,
+    ageClosedMarked: 0,
+    ageClosedMarkFailed: 0,
     listingsCloseFailed: 0,
     clientsChecked: 0,
     rightsDenied: 0,
@@ -204,9 +208,25 @@ const runInvariantSweep = ({
                     if (ageReason) {
                       summary.listingsClosedAge += 1;
                     }
+                    // RT-FB-03 recheck (N1): record on the listing (operator-only metadata) that
+                    // the 18+ check closed it, so the backfill can tell it apart from a close by
+                    // the model or a reviewer and re-open it once the model is confirmed 18+.
+                    if (fresh && authorFailsAgeCheck(fresh) && r.listingId) {
+                      return setListingAgeClosedMarker(
+                        integrationSdk,
+                        r.listingId,
+                        now().toISOString(),
+                        {
+                          reason: 'invariant-sweep',
+                        }
+                      ).then(ok => {
+                        summary[ok ? 'ageClosedMarked' : 'ageClosedMarkFailed'] += 1;
+                      });
+                    }
                   } else if (r?.why === 'error' || r?.why === 'not-configured') {
                     summary.listingsCloseFailed += 1;
                   }
+                  return null;
                 });
               })
             ).catch(err => {

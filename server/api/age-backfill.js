@@ -2,9 +2,11 @@
  * server/api/age-backfill.js
  * ---------------------------------------------------------------------------
  * POST /api/cron/age-backfill (RT-FB-03 Fable finding 8). A PROTECTED, ONE-OFF endpoint: it runs
- * api-util/ageBackfill.js, which re-checks every published model against a fresh read of their
- * own Stripe account, records the derived 18+ flags, and hides anyone who is not a confirmed
- * adult. NOT scheduled: run by hand, dry run first.
+ * api-util/ageBackfill.js, which re-checks every published AND closed model against a fresh read
+ * of their own Stripe account, records the derived 18+ flags, hides anyone who is not a confirmed
+ * adult, and re-opens a profile only if the 18+ check itself closed it (operator-only listing
+ * marker) and the model is now a confirmed adult who is otherwise eligible. NOT scheduled: run by
+ * hand, dry run first.
  *
  * AUTH: CRON_SECRET (constant-time compare, api-util/cronAuth.js), same as the other cron
  * endpoints. Send it as the `X-Cron-Secret` header (or `Authorization: Bearer …`); headers only, never a
