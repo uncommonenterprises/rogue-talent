@@ -11,6 +11,15 @@
  *              user, so a role cannot be self-granted. (Metadata is publicly readable, which is why
  *              reviewers are dedicated staff accounts; see the spike §1.4.)
  *
+ *   Safety leads  (stage 2b, board decision B13(3): Neil plus one named deputy) the only people who
+ *              may CLOSE a flagged safety case. REVIEW_SAFETY_LEAD_USER_IDS, a comma-separated list
+ *              of Sharetribe user ids in Railway / the gitignored .env only, PLUS every admin.
+ *              Deliberately an env allow-list like the admins, NOT a metadata role: closing a
+ *              case can clear a suspected under-18 flag, so the power must not be grantable from
+ *              Console or by anything that can write metadata (including this server's own
+ *              Integration API writes). A safety lead who is not an admin is a reviewer with
+ *              one extra power; they cannot reopen reviews.
+ *
  * Admins can do everything a reviewer can. Every review endpoint resolves the caller from the
  * request's OWN session token (sdk.currentUser.show) and re-checks access on every request: no
  * caching and no user id is ever taken from the browser for "who am I". Removing a role takes
@@ -69,6 +78,23 @@ const isAdminUserId = userId =>
   typeof userId === 'string' && userId.length > 0 && getAdminUserIds().has(userId.toLowerCase());
 
 /**
+ * The current safety-lead allow-list (REVIEW_SAFETY_LEAD_USER_IDS), read on every call.
+ * @returns {Set<string>}
+ */
+const getSafetyLeadUserIds = () => parseAdminUserIds(process.env.REVIEW_SAFETY_LEAD_USER_IDS);
+
+/**
+ * May this user id close a flagged safety case? Admins always may; otherwise only ids on the
+ * safety-lead allow-list.
+ * @param {string} userId
+ * @returns {boolean}
+ */
+const isSafetyLeadUserId = userId =>
+  typeof userId === 'string' &&
+  userId.length > 0 &&
+  (isAdminUserId(userId) || getSafetyLeadUserIds().has(userId.toLowerCase()));
+
+/**
  * The roles on a user resource (Marketplace or Integration API shape). Only strings count.
  * @param {Object} user
  * @returns {Array<string>}
@@ -90,7 +116,8 @@ const isReviewerUser = user => getRoles(user).includes(REVIEWER_ROLE);
  * @param {Object} user
  * @returns {boolean}
  */
-const isStaffUser = user => isReviewerUser(user) || isAdminUserId(user?.id?.uuid);
+const isStaffUser = user =>
+  isReviewerUser(user) || isAdminUserId(user?.id?.uuid) || isSafetyLeadUserId(user?.id?.uuid);
 
 const isBlockedAccount = user => {
   const attrs = user?.attributes || {};
@@ -103,17 +130,25 @@ const isBlockedAccount = user => {
  * @param {Object|null} user - the caller's own currentUser resource (null when logged out)
  * @param {Object} [options]
  * @param {boolean} [options.toolEnabled] - defaults to the account-status flag
- * @returns {{allowed: boolean, userId: (string|null), isAdmin: boolean, isReviewer: boolean}}
+ * @returns {{allowed: boolean, userId: (string|null), isAdmin: boolean, isReviewer: boolean,
+ *   isSafetyLead: boolean}}
  */
 const getReviewAccess = (user, { toolEnabled = isAccountStatusFlowEnabled() } = {}) => {
   const userId = user?.id?.uuid || null;
-  const none = { allowed: false, userId, isAdmin: false, isReviewer: false };
+  const none = { allowed: false, userId, isAdmin: false, isReviewer: false, isSafetyLead: false };
   if (!toolEnabled || !userId || isBlockedAccount(user)) {
     return none;
   }
   const isAdmin = isAdminUserId(userId);
   const isReviewer = isReviewerUser(user);
-  return { allowed: isAdmin || isReviewer, userId, isAdmin, isReviewer };
+  const isSafetyLead = isSafetyLeadUserId(userId);
+  return {
+    allowed: isAdmin || isReviewer || isSafetyLead,
+    userId,
+    isAdmin,
+    isReviewer,
+    isSafetyLead,
+  };
 };
 
 /**
@@ -124,7 +159,7 @@ const getReviewAccess = (user, { toolEnabled = isAccountStatusFlowEnabled() } = 
  * @param {Object} res
  * @param {Object} [options]
  * @param {Function} [options.getSdkFn] - inject getSdk (tests)
- * @returns {Promise<{allowed: boolean, userId: (string|null), isAdmin: boolean, isReviewer: boolean, failed?: boolean}>}
+ * @returns {Promise<{allowed: boolean, userId: (string|null), isAdmin: boolean, isReviewer: boolean, isSafetyLead: boolean, failed?: boolean}>}
  */
 const resolveReviewer = (req, res, { getSdkFn = getSdk } = {}) => {
   if (!isAccountStatusFlowEnabled()) {
@@ -245,6 +280,8 @@ module.exports = {
   parseAdminUserIds,
   getAdminUserIds,
   isAdminUserId,
+  getSafetyLeadUserIds,
+  isSafetyLeadUserId,
   getRoles,
   isReviewerUser,
   isStaffUser,

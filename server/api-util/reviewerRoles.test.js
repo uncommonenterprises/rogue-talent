@@ -14,6 +14,7 @@ const {
   getRoles,
   isReviewerUser,
   isStaffUser,
+  isSafetyLeadUserId,
   getReviewAccess,
   resolveReviewer,
   isLoggedInAsSession,
@@ -95,12 +96,15 @@ describe('getReviewAccess', () => {
       userId: REVIEWER_ID,
       isAdmin: false,
       isReviewer: true,
+      isSafetyLead: false,
     });
     expect(getReviewAccess(user(ADMIN_ID))).toEqual({
       allowed: true,
       userId: ADMIN_ID,
       isAdmin: true,
       isReviewer: false,
+      // Admins are always safety leads (R08 stage 2b, B13(3)).
+      isSafetyLead: true,
     });
   });
 
@@ -196,6 +200,7 @@ describe('resolveReviewer (from the caller’s own session)', () => {
       userId: null,
       isAdmin: false,
       isReviewer: false,
+      isSafetyLead: false,
     });
   });
 
@@ -216,5 +221,48 @@ describe('resolveReviewer (from the caller’s own session)', () => {
   it('has one fixed no-access body', () => {
     expect(NO_ACCESS_BODY).toEqual({ error: 'not-found', status: 404 });
     expect(Object.isFrozen(NO_ACCESS_BODY)).toBe(true);
+  });
+});
+
+describe('safety leads (R08 stage 2b, B13(3))', () => {
+  const LEAD_ID = 'eeeeeeee-0000-4000-8000-000000000005';
+  beforeEach(() => {
+    process.env.REVIEW_SAFETY_LEAD_USER_IDS = ` ${LEAD_ID.toUpperCase()} `;
+  });
+  afterEach(() => {
+    delete process.env.REVIEW_SAFETY_LEAD_USER_IDS;
+  });
+
+  it('are the env allow-list plus every admin, read on every call', () => {
+    expect(isSafetyLeadUserId(LEAD_ID)).toBe(true);
+    expect(isSafetyLeadUserId(ADMIN_ID)).toBe(true);
+    expect(isSafetyLeadUserId(REVIEWER_ID)).toBe(false);
+    expect(isSafetyLeadUserId('')).toBe(false);
+    expect(isSafetyLeadUserId(undefined)).toBe(false);
+    process.env.REVIEW_SAFETY_LEAD_USER_IDS = '';
+    expect(isSafetyLeadUserId(LEAD_ID)).toBe(false);
+  });
+
+  it('cannot be granted through metadata (a "safety-lead" role does nothing)', () => {
+    const selfGranted = user(REVIEWER_ID, { roles: ['reviewer', 'safety-lead', 'safetyLead'] });
+    expect(getReviewAccess(selfGranted).isSafetyLead).toBe(false);
+  });
+
+  it('a safety lead who is not a reviewer or admin can use the tool, and is staff', () => {
+    expect(getReviewAccess(user(LEAD_ID))).toEqual({
+      allowed: true,
+      userId: LEAD_ID,
+      isAdmin: false,
+      isReviewer: false,
+      isSafetyLead: true,
+    });
+    expect(isStaffUser(user(LEAD_ID))).toBe(true);
+  });
+
+  it('a banned safety lead, or a disabled tool, has no access at all', () => {
+    expect(getReviewAccess(user(LEAD_ID, {}, { banned: true }))).toEqual(
+      expect.objectContaining({ allowed: false, isSafetyLead: false })
+    );
+    expect(getReviewAccess(user(LEAD_ID), { toolEnabled: false }).isSafetyLead).toBe(false);
   });
 });
