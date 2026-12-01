@@ -1,11 +1,20 @@
-# Rogue Talent Terms of Service - DRAFT v2.2
+# Rogue Talent Terms of Service - DRAFT v2.3
 
-**Status:** DRAFT v2.2, 30/11/2026. v2.1 was prepared 29/11/2026 and revised the same day: first with the
+**Changes in v2.3 (01/12/2026, Board 30/11/2026):** the B26 booking-terms decisions written in and their
+brackets removed: 48-hour dispute window before release (clauses 14, 17 and 23); our fee refunded in
+proportion on an agreed split (17); dispute decision within 5 working days where we can, and always within
+20 (17); disputes on bookings by group companies decided by an independent person (17); if we cancel a
+confirmed booking, full refund and the model is not paid (16); 14 days to repay and interest at 4% a year
+above Bank of England base rate (18(e)). B18: the fee clause in 14 now reads "plus VAT where we are
+required to charge it", true before and after VAT registration. The "Version" line is now 2.3. Nothing
+else changed.
+
+**Status:** DRAFT v2.3, 01/12/2026 (v2.2 was 30/11/2026). v2.1 was prepared 29/11/2026 and revised the same day: first with the
 fixes in Fable's review (`docs/ceo/advisor-2026-11-29-reg8-and-draft-review.md`, "Terms v2: fix first"),
 then with the payment clauses (14, 17, 22 and 23) taken off hold and redrafted for the current payment
 structure, which the board confirmed on 29/11/2026. v2.2 applies Fable's review of the redrafted payment
 clauses (`docs/ceo/reviews/2026-11-30-payment-clauses-fable.md`). Not in use with real users. Not legal
-advice. Next: the board answers B26 (a) to (h) and B23, then a fixed-fee light-touch wording review by a
+advice. Next: the board answers B23 (B26 answered 30/11/2026), then a fixed-fee light-touch wording review by a
 solicitor (`docs/ceo/packs/solicitor-brief-v2.md`). It may also go onto the **test** site only. Nothing
 goes live, and nothing is published, until the board approves it.
 
@@ -121,7 +130,7 @@ are not applied here (board item and product/process changes, handled separately
 
 ## Terms of Service
 
-**Version:** 2.2 DRAFT. **Last updated:** [DATE].
+**Version:** 2.3 DRAFT. **Last updated:** [DATE].
 
 Rogue Talent is a trading name of Uncommon Enterprises Ltd, a company registered in England and Wales
 (company number [NUMBER]), whose registered office is at [REGISTERED OFFICE] ("Rogue Talent", "we",
@@ -315,17 +324,15 @@ before the shoot starts, the booking is non-refundable from the moment the model
 30/11/2026).]
 
 **Where the money goes.** Our booking fee is paid to us. The model's rate goes into the model's own Stripe
-account, where it is held by Stripe until it is released to the model after the shoot. We aim to release
-it [the next working day after the shoot] [BOARD B26(a): if the board sets a dispute window, this becomes
-"once the dispute window in clause 17 has closed"]. If we have not released it by then, it is released
+account, where it is held by Stripe until it is released to the model after the shoot. We release it once
+the dispute window in clause 17 (48 hours after the shoot ends) has closed. If we have not released it by
+then, it is released
 automatically five days after the shoot ends. It is not released while a dispute is open (clause 17). If
 you cancel, or a dispute is decided in your favour, you are refunded under clause 16 or 17.
 
-**Our booking fee.** Rogue Talent charges the client a booking fee of 15% of the model's rate. Models keep
-100% of their rate; no fee is charged to models.
-
-[BOARD B18: if Uncommon Enterprises Ltd is or becomes VAT-registered, add "VAT is added to our booking fee
-at the standard rate." and show the fee as "15% + VAT" everywhere.]
+**Our booking fee.** Rogue Talent charges the client a booking fee of 15% of the model's rate, plus VAT
+where we are required to charge it. Models keep 100% of their rate; no fee is charged to models. Any VAT on
+our booking fee is shown separately at checkout, before you pay, and on our invoice.
 
 **Invoices.** We send you an invoice for our booking fee, which is our charge to you for using the
 Platform. The model's rate is for the model's services, which the model supplies to you, not to us. You
@@ -360,8 +367,8 @@ of everything you paid (the model's rate and the booking fee). If you cancel les
 shoot start time, the booking is non-refundable and the model is paid in full. If the model cancels a
 confirmed booking, you receive a full refund regardless of timing.
 
-[BOARD: If we cancel a confirmed booking, for example for a safety reason (clause 31), you receive a full
-refund and the model is not paid.]
+If we cancel a confirmed booking, for example for a safety reason (clause 31), you receive a full refund
+of everything you paid, and the model is not paid.
 
 The same rules are in the booking terms of the Model Release and Content Permission, so the model can
 enforce them against you directly (clause 12).
@@ -369,21 +376,20 @@ enforce them against you directly (clause 12).
 ### 17. Disputes
 
 **When you can raise a dispute.** If something went wrong with a booking, you can raise a dispute through
-the booking page. You can raise a dispute for [48 hours] after the shoot ends. We do not release the
+the booking page. You can raise a dispute for 48 hours after the shoot ends. We do not release the
 model's rate during that time. The model can ask us to look at a booking in the same period by contacting
-us. Once the model's rate has been released, it cannot be held back. [BOARD B26(a): confirm the dispute
-window. Nothing enforces it today: release is a hand action, and a guard in the booking process would
-touch payouts, so it is Neil's call (Fable, 30/11/2026). As built, the window closes when the model's rate
-is released, usually the next working day after the shoot and never later than five days after it.]
+us. Once the model's rate has been released, it cannot be held back. [DEVELOPER: nothing in the booking
+process enforces the 48 hours yet; release is a hand action. A payout guard touches money, so it is
+Neil's call (Fable, 30/11/2026).]
 
 **What we do.** While a dispute is open, the model's rate stays where it is. We consider what both of you
 tell us and decide whether the money held for that booking is released to the model or refunded to you in
 full. Where you and the model both agree a split, we will arrange it. A full refund includes our booking
-fee. [BOARD B26(b): what happens to our booking fee on an agreed split; proposed: refunded in proportion.
-Part refunds depend on a test on test Stripe (Fable, 30/11/2026, finding 5).] We decide fairly and in good
-faith, on the booking terms and what each of you shows us, and each of you can respond to what the other
-says. We tell you both our decision through the booking page. We aim to decide within [5] working days,
-and will always decide within [20] working days. [BOARD B26(c).]
+fee. On an agreed split, we refund the same proportion of our booking fee as of the model's rate. [CEO:
+an agreed split needs a part refund, which is not yet proven on test Stripe (Fable, 30/11/2026, finding
+5).] We decide fairly and in good faith, on the booking terms and what each of you shows us, and each of
+you can respond to what the other says. We tell you both our decision through the booking page. We aim to
+decide within 5 working days, and will always decide within 20 working days.
 
 **Our dispute decision governs the platform payment only.** It decides what happens to the money held by
 Stripe for that booking, and nothing else. It is not a decision on the legal rights between you and the
@@ -395,9 +401,7 @@ is not a way to challenge a dispute we have decided, or to avoid raising one. Cl
 happens if you do.
 
 **Bookings by companies in our group.** If the client is a company in our own group (clause 26), the
-dispute is decided by a person at Rogue Talent who has no role at that client. [BOARD B26(d): Felix
-decides these disputes. Not "the CEO with Felix sign-off": the CEO is an AI, and refunds are money,
-reserved to Neil (Fable, 30/11/2026). Confirm before the first booking by a group client.]
+dispute is decided by an independent person we appoint, who has no role in the client's business.
 
 ### 18. Chargebacks and recovering payments
 
@@ -413,9 +417,8 @@ had no valid reason under clause 16 or 17 to get your money back:
 (b) we may set off what you owe us against any refund due to you;
 (c) we may suspend your account and decline new bookings until you have repaid us;
 (d) we may recover the amount as a debt, together with our reasonable costs of recovery; and
-(e) we may charge interest on any amount not repaid within [14] days of our demand, from the date of our
-demand until you pay, at 4% a year above the Bank of England base rate. [BOARD B26(h): confirm the [14]
-days, and the contractual rate, which Fable recommends over the statutory late-payment rate (30/11/2026).]
+(e) we may charge interest on any amount not repaid within 14 days of our demand, from the date of our
+demand until you pay, at 4% a year above the Bank of England base rate.
 
 [BOARD B19: we may also hold new clients to extra checks before their first bookings. Not drafted until
 the policy is approved.]
@@ -519,9 +522,8 @@ your own Stripe account. It is held there by Stripe until it is released to you 
 shoot is some weeks away, that can be some weeks. By accepting a booking, you agree to your rate being
 held in this way.
 
-**When it is released.** We aim to release it [the next working day after the shoot] [BOARD B26(a): if
-the board sets a dispute window, this becomes "once the dispute window in clause 17 has closed"]. If we
-have not released it by then, it is released automatically five days after the shoot ends. It is not released
+**When it is released.** We release it once the dispute window in clause 17 (48 hours after the shoot
+ends) has closed. If we have not released it by then, it is released automatically five days after the shoot ends. It is not released
 while a dispute is open (clause 17). If a client cancels less than 48 hours before the shoot, you are
 still paid in full (clause 16), and your rate is released automatically five days after the planned end
 of the shoot. Once released, Stripe

@@ -34,6 +34,9 @@ cancellations, platform reporting, which entity, group bookings) has been settle
    reviewed the redrafted payment clauses on 30/11/2026.
 3. **B12 (make the repo private) before this is sent** (Fable, 30/11/2026, finding 3; Neil's item).
 4. Send from hi@roguetalent.co only with Neil's yes. Any fee is a CFO decision.
+5. B18 (board, 30/11/2026): Uncommon Enterprises Ltd is not VAT-registered yet. Registration timing,
+   including voluntary registration before trading, is a question for Fable first, before it goes to the
+   accountant.
 
 ---
 

@@ -1,6 +1,14 @@
-# Rogue Talent - Model Release and Content Permission - DRAFT v4
+# Rogue Talent - Model Release and Content Permission - DRAFT v4.1 rev 4
 
-**Status:** DRAFT v4.1, prepared 29/11/2026 and revised the same day with Fable's four fixes
+**Changes in v4.1 rev 4 (01/12/2026, Board 30/11/2026):** the B26 decisions written in and their brackets
+removed: release after the shoot and the 48-hour dispute window (plain-English summary); overtime only if
+both agree at the time, at the Model's hourly rate (1A(b)); the Model may decline materially different
+work without it counting as a Model cancellation (1A(c)); a Client no-show, or the Client stopping the
+shoot on the day, counts as a late cancellation (1A(d)); if Rogue Talent cancels a confirmed Booking, the
+Model is not paid and the Client is refunded in full (1A(d), matching Terms v2.3 clause 16); 1A(e) points
+to the 48-hour dispute window. Nothing else changed.
+
+**Status:** DRAFT v4.1 rev 4, 01/12/2026. v4.1 was prepared 29/11/2026 and revised the same day with Fable's four fixes
 (`docs/ceo/advisor-2026-11-29-reg8-and-draft-review.md`, "Release v4: ready after four fixes"). Not in use
 with real users. Not legal advice. **Ready for the board.** The payment mechanics in clause 1A(e) were
 completed on 29/11/2026 to match the payment structure the board confirmed that day and Terms of Service
@@ -88,8 +96,8 @@ on the booking form changes in Terms clause 15; and strings for clause 1A.
 ## The key terms, in plain English (this box is a summary; the clauses below are what's binding)
 - **The booking is on the terms you both agreed in the booking request** - the date, hours, location
   and type of work. The Client pays the Model's rate through Rogue Talent when the Model accepts; it is
-  held in the Model's own Stripe account and released to the Model after the shoot [and the dispute
-  window] [BOARD B26(a)]. If the Client cancels
+  held in the Model's own Stripe account and released to the Model after the shoot and the 48-hour
+  dispute window. If the Client cancels
   48 hours or more before the shoot starts, the Model is not paid; if the Client cancels later than that,
   the Model is paid in full. If the Model cancels, the Model is not paid. The Model can enforce these
   booking terms directly against the Client.
@@ -142,22 +150,23 @@ Booking (including the type of work, whether the location is a private home, any
 risks and how they are controlled, any experience required, and any expenses) forms part of this
 agreement.
 
-(b) **Hours.** The Model's rate covers the hours stated in the Schedule. [BOARD B26(e): overtime rule - for
-example, extra time only if both agree at the time, paid at the Model's hourly rate shown on their
-profile.]
+(b) **Hours.** The Model's rate covers the hours stated in the Schedule. The Model works beyond those
+hours only if both the Client and the Model agree at the time. Any extra time is paid at the Model's
+hourly rate shown on their profile when the Booking was made.
 
 (c) **Changes.** The date, start time, hours, location or type of work can change only if both parties
-agree through the Platform's booking page. [BOARD B26(f): proposed model protection - "The Model does not have to
-do work that is materially different from the Booking, and declining it is not a cancellation by the
-Model."]
+agree through the Platform's booking page. The Model does not have to do work that is materially
+different from the Booking, and declining it is not a cancellation by the Model.
 
 (d) **Cancellation.**
 - If the Client cancels 48 hours or more before the shoot start time, the Model is not paid the Model's
   rate.
 - If the Client cancels less than 48 hours before the shoot start time, the Model is entitled to the
-  Model's rate in full. [BOARD B26(g): should a Client no-show, or a shoot the Client stops on the day, count as
-  a late cancellation? Terms clause 16 does not say.]
+  Model's rate in full. If the Client does not turn up, or stops the shoot on the day, this counts as a
+  cancellation less than 48 hours before the shoot start time, and the Model is paid in full.
 - If the Model cancels, at any time, the Model is not paid the Model's rate.
+- If Rogue Talent cancels a confirmed Booking, for example for a safety reason, the Model is not paid the
+  Model's rate and the Client is refunded in full.
 
 These are the same rules as clause 16 of the Rogue Talent Terms of Service. If the two ever differ on what
 is owed between the Client and the Model, this clause applies.
@@ -167,8 +176,8 @@ to the Model.
 - **How and when the Client pays.** The Client pays the Model's rate through the Platform, together with
   Rogue Talent's booking fee, in one card payment taken when the Model accepts the Booking.
 - **Where it is held.** The Model's rate goes into the Model's own Stripe account and is held there by
-  Stripe until it is released to the Model after the shoot, on the timetable in the Rogue Talent Terms of
-  Service.
+  Stripe until it is released to the Model after the shoot and the 48-hour dispute window, on the
+  timetable in the Rogue Talent Terms of Service.
 - **When the Client has paid.** The Client's obligation to pay the Model's rate is met when it is paid
   through the Platform, except for any amount that is later refunded to the Client.
 - **Refunds and disputes.** If the Booking is cancelled under clause 1A(d), or a dispute about the payment
