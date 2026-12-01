@@ -45,6 +45,7 @@ const flexIntegrationSdk = require('sharetribe-flex-integration-sdk');
 const {
   getReviewDecision,
   isReviewHeld,
+  isReviewDeclineFinal,
   isAccountStatusFlowEnabled,
   REVIEW_DECISION_EMAILED_METADATA_KEY,
 } = require('./reviewDecision');
@@ -494,6 +495,10 @@ const getEmailState = (user, action) => {
   }
   if (getReviewDecision(user) !== action) {
     return 'unknown';
+  }
+  // R08 stage 2b: a safety lead's "Decline - no email" is never emailed, by design.
+  if (action === 'declined' && isReviewDeclineFinal(user)) {
+    return 'none';
   }
   return getMetadata(user)[REVIEW_DECISION_EMAILED_METADATA_KEY] === action ? 'sent' : 'due';
 };

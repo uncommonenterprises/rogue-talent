@@ -50,6 +50,13 @@ const REVIEW_HOLD_METADATA_KEY = 'reviewHold';
 // reviewActions.buildClearHoldMetadata).
 const REVIEW_CASE_METADATA_KEY = 'reviewCase';
 
+// Review tool stage 2b (R08, board decision B13(1)-(2)): set when a safety lead closes a flagged
+// case as "Decline - no email". While set, the decline is FINAL: no decision email is ever sent
+// for it, the person cannot resubmit, and their account page shows a neutral message with no
+// reason and a contact route. Neutral on purpose (metadata is public): it says nothing about why.
+// Only an admin "Reopen review" clears it.
+const REVIEW_DECLINE_FINAL_METADATA_KEY = 'reviewDeclineFinal';
+
 const USER_STATE_ACTIVE = 'active';
 
 /**
@@ -75,6 +82,18 @@ const isReviewHeld = user => {
   const caseRecord = metadata[REVIEW_CASE_METADATA_KEY];
   const casePresent = caseRecord !== undefined && caseRecord !== null && caseRecord !== '';
   return holdSet || casePresent;
+};
+
+/**
+ * Is this a final, no-email decline (R08 stage 2b)? FAILS CLOSED like the hold: any value other
+ * than missing, null, false or "false" counts as set.
+ *
+ * @param {Object} user - a user / currentUser resource
+ * @returns {boolean}
+ */
+const isReviewDeclineFinal = user => {
+  const value = user?.attributes?.profile?.metadata?.[REVIEW_DECLINE_FINAL_METADATA_KEY];
+  return value !== undefined && value !== null && value !== false && value !== 'false';
 };
 
 /**
@@ -134,6 +153,7 @@ const isUserGateAPassed = (user, { flowEnabled } = {}) =>
 module.exports = {
   isAccountStatusFlowEnabled,
   isReviewHeld,
+  isReviewDeclineFinal,
   getReviewDecision,
   isGateAPassed,
   isUserGateAPassed,
@@ -144,5 +164,6 @@ module.exports = {
   REJECTION_REASON_PRIVATE_DATA_KEY,
   REVIEW_HOLD_METADATA_KEY,
   REVIEW_CASE_METADATA_KEY,
+  REVIEW_DECLINE_FINAL_METADATA_KEY,
   USER_STATE_ACTIVE,
 };

@@ -49,6 +49,7 @@ const { sendMail, isConfigured: isMailerConfigured } = require('./mailer');
 const {
   isAccountStatusFlowEnabled,
   getReviewDecision,
+  isReviewDeclineFinal,
   REVIEW_DECISION_APPROVED,
   REVIEW_DECISION_DECLINED,
   REVIEW_DECISION_EMAILED_METADATA_KEY,
@@ -92,6 +93,11 @@ const decideDecisionEmail = user => {
   const decision = getReviewDecision(user);
   if (!decision) {
     return { send: false, reason: 'no-decision' };
+  }
+  // R08 stage 2b (B13(1)): a safety lead's "Decline - no email" is never emailed, whatever the
+  // emailed stamp says (the close also pre-stamps it; this is the second line).
+  if (decision === REVIEW_DECISION_DECLINED && isReviewDeclineFinal(user)) {
+    return { send: false, reason: 'no-email-by-design' };
   }
   const emailed = user?.attributes?.profile?.metadata?.[REVIEW_DECISION_EMAILED_METADATA_KEY];
   if (emailed === decision) {

@@ -48,6 +48,7 @@ const {
   REVIEW_DECISION_EMAILED_METADATA_KEY,
   REJECTION_REASON_PRIVATE_DATA_KEY,
   REVIEW_HOLD_METADATA_KEY,
+  REVIEW_DECLINE_FINAL_METADATA_KEY,
 } = require('./reviewDecision');
 const { isStaffUser } = require('./reviewerRoles');
 const {
@@ -543,7 +544,8 @@ const buildFlagUpdate = ({ user, sealedCase }) => ({
 
 /**
  * Reopen: no decision (back to the queue), re-stamped as queued now, and the emailed stamp
- * cleared so the next decision is emailed. No email is sent by the reopen itself.
+ * cleared so the next decision is emailed. No email is sent by the reopen itself. A final
+ * (no-email, R08 stage 2b) decline is un-finalised: the admin is sending them back to the queue.
  * @param {Object} params - { user, reviewerId, nowIso }
  * @returns {Object} users.updateProfile params
  */
@@ -554,6 +556,7 @@ const buildReopenUpdate = ({ user, reviewerId, nowIso }) => ({
     [REVIEW_DECISION_EMAILED_METADATA_KEY]: null,
     [REVIEW_QUEUED_AT_METADATA_KEY]: nowIso,
     [REJECTION_REASON_MAC_METADATA_KEY]: null,
+    [REVIEW_DECLINE_FINAL_METADATA_KEY]: null,
     ...auditFields({ user, reviewerId, nowIso, logAction: LOG_REOPENED }),
   },
 });

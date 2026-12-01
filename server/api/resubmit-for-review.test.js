@@ -88,6 +88,19 @@ describe('POST /api/resubmit-for-review', () => {
     expect(JSON.stringify(update)).not.toMatch(/approved/);
   });
 
+  it('R08 stage 2b (B13(2)): refuses a final no-email safety decline (409) and writes nothing', async () => {
+    mockCurrentUserShow.mockResolvedValue(
+      sessionUser({ reviewDecision: 'declined', reviewDeclineFinal: true })
+    );
+    expect(await call()).toEqual({ status: 409, body: { error: 'resubmit-blocked' } });
+    // Fails closed on a hand-typed value too.
+    mockCurrentUserShow.mockResolvedValue(
+      sessionUser({ reviewDecision: 'declined', reviewDeclineFinal: 'yes' })
+    );
+    expect(await call()).toEqual({ status: 409, body: { error: 'resubmit-blocked' } });
+    expect(mockUpdateProfile).not.toHaveBeenCalled();
+  });
+
   it('refuses an approved account (409) and writes nothing', async () => {
     mockCurrentUserShow.mockResolvedValue(sessionUser({ reviewDecision: 'approved' }));
     const result = await call();

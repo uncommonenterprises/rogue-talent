@@ -38,6 +38,7 @@ const {
   REVIEW_DECISION_DECLINED,
   REVIEW_DECISION_EMAILED_METADATA_KEY,
   REJECTION_REASON_PRIVATE_DATA_KEY,
+  isReviewDeclineFinal,
 } = require('./reviewDecision');
 const log = require('../log');
 
@@ -90,6 +91,17 @@ const resubmitDeclinedReview = ({ user, sdk } = {}) => {
   const userId = user?.id?.uuid;
   if (!userId) {
     return Promise.resolve({ status: 401, body: { error: 'unauthorized' } });
+  }
+
+  // R08 stage 2b (B13(2)): after a safety lead's "Decline - no email" there is no resubmit. Checked
+  // first, so a final decline is never cleared from here whatever else is stored.
+  if (isReviewDeclineFinal(user)) {
+    log.error(
+      new Error('Resubmit refused: the decline is final (no-email safety decline)'),
+      'resubmit-review-blocked',
+      { userId }
+    );
+    return Promise.resolve({ status: 409, body: { error: 'resubmit-blocked' } });
   }
 
   // Read the RAW stored value: only the exact string 'declined' may be cleared.
