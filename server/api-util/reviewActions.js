@@ -75,9 +75,10 @@ const {
   recordModelAgeOutcome,
   hasFailedAgeCheck: hasModelAgeFlag,
   getOwnStripeAccountId,
+  AGE_VERIFIED_METADATA_KEY,
 } = require('./modelVisibility');
 const { getStripeAccountFlags } = require('./stripeConnectStatus');
-const { isUnder18Status } = require('./ageCheck');
+const { isUnder18Status, AGE_STATUS_ADULT } = require('./ageCheck');
 const { sendSafeguardingAlert } = require('./safeguardingAlert');
 const { withUserLock } = require('./userLock');
 const { listOpenTransactions } = require('./openTransactions');
@@ -703,8 +704,12 @@ const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
           if (r?.written) {
             onWritten();
           }
+          return r || null;
         },
-        err => log.error(err, 'review-action-age-record-failed', ctx)
+        err => {
+          log.error(err, 'review-action-age-record-failed', ctx);
+          return null;
+        }
       );
 
   // RT-FB-03: before planning a MODEL approve, read their age status fresh from Stripe so
@@ -860,16 +865,23 @@ const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
               return { live: false };
             }
             const ageStatus = flags.ageStatus || null;
-            const verified = computeVerified({
+            const computed = computeVerified({
               userState: fresh.user.attributes?.state,
               reviewDecision: getReviewDecision(fresh.user),
               stripeAccountData: flags,
               ageStatus,
               ageCheckFailed: hasModelAgeFlag(fresh.user),
             });
-            // Record the adult flag BEFORE going live: providerVerifiedGate requires it.
-            return recordModelAge(fresh, ageStatus).then(() =>
-              reconcile({
+            // RT-FB-03 recheck (N2): the adult flag is needed if it is not already recorded.
+            const adultWriteNeeded =
+              ageStatus === AGE_STATUS_ADULT &&
+              !hasModelAgeFlag(fresh.user) &&
+              fresh.user.attributes?.profile?.metadata?.[AGE_VERIFIED_METADATA_KEY] !== true;
+            // Record the adult flag BEFORE going live: providerVerifiedGate requires it. If a
+            // needed write fails, the profile does not go live now (a later trigger retries).
+            return recordModelAge(fresh, ageStatus).then(recorded => {
+              const verified = computed && !(adultWriteNeeded && recorded?.written !== true);
+              return reconcile({
                 userId,
                 verified,
                 reason: 'review-approve',
@@ -879,8 +891,8 @@ const applyReviewAction = ({ integrationSdk, access, body, deps = {} }) => {
                   pending.push(STEP_PROFILE_VISIBILITY);
                 }
                 return { live: verified && reconcileOk(r) };
-              })
-            );
+              });
+            });
           });
         };
 

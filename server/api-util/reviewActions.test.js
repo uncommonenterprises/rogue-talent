@@ -1165,6 +1165,16 @@ describe('applyReviewAction', () => {
       expect(JSON.stringify(sdk.users.updateProfile.mock.calls)).not.toMatch(/dob|birth/i);
     });
 
+    it('N2: adult but the 18+ flag write fails: approved (Gate A) but NOT live', async () => {
+      const sdk = makeSdk({ user: modelUser(), listings: [modelListing()] });
+      const recordAge = jest.fn(() => Promise.resolve({ written: false, alerted: false }));
+      const res = await approveModel(sdk, { getStripeFlags: flagsWith('adult'), recordAge });
+      expect(recordAge).toHaveBeenCalled();
+      expect(res.body).toMatchObject({ complete: true, live: false });
+      expect(metadataOf(sdk).reviewDecision).toBe('approved');
+      expect(callNames(sdk)).not.toContain('reconcile:true');
+    });
+
     it('missing DOB / unverified KYC: approved (Gate A) but NOT live (fail closed)', async () => {
       for (const ageStatus of ['dob-unavailable', 'kyc-unverified']) {
         const sdk = makeSdk({ user: modelUser(), listings: [modelListing()] });
