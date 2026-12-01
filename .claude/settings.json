@@ -36,7 +36,18 @@
       "Write(//Users/neildobbins/Desktop/ClaudeOS/Claude_Uncommon Enterprises/Projects/Rogue Talent/rogue-talent/**)",
       "WebSearch",
       "WebFetch",
-      "Agent"
+      "Agent",
+      "Bash(curl -s -o /dev/null -w * https://test.roguetalent.co*)",
+      "mcp__feddcb17-638d-406a-9e72-48a7f929e20e__COMPOSIO_SEARCH_TOOLS",
+      "mcp__ccd_turn__update_plan",
+      "mcp__ccd_turn__wrap_up",
+      "mcp__scheduled-tasks__list_task_runs",
+      "mcp__scheduled-tasks__list_scheduled_tasks",
+      "mcp__6bf09ad3-65b6-498f-a6b0-35595aa75628__search_threads",
+      "mcp__ccd_session_mgmt__list_events",
+      "mcp__ccd_session__mark_chapter",
+      "mcp__c0934c62-dd13-4e4f-8918-783d6e7d0333__firecrawl_search",
+      "mcp__c0934c62-dd13-4e4f-8918-783d6e7d0333__firecrawl_scrape"
     ]
   },
   "hooks": {
