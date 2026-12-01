@@ -466,6 +466,32 @@ describe('AccountStatusPage: 17 resubmit for approval (amendment 30/09/2026)', (
     expect(screen.getByRole('button', { name: 'Resubmitting…' })).toBeDisabled();
   });
 
+  it("R08 stage 2b (B13(2)): after a safety lead's no-email decline, a neutral message only", () => {
+    const onResubmit = jest.fn();
+    renderPage(
+      makeUser({
+        state: 'active',
+        metadata: { ...declined, reviewDeclineFinal: true },
+        // Even if a reason were somehow stored, it is never shown.
+        privateData: { rejectionReason: 'Should never be shown' },
+      }),
+      { onResubmit }
+    );
+    expect(screen.getByText("We're not able to offer you an account")).toBeInTheDocument();
+    expect(screen.getByText('If you think this is a mistake, contact us.')).toBeInTheDocument();
+    // A contact route, using the existing support address.
+    expect(screen.getByText('Contact us').closest('a')).toHaveAttribute(
+      'href',
+      'mailto:support@roguetalent.co'
+    );
+    // No reason, nothing to fix, no resubmit.
+    expect(screen.queryByText(/Should never be shown/)).toBeNull();
+    expect(screen.queryByText('What our reviewer noted')).toBeNull();
+    expect(screen.queryByText('Edit your profile')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Resubmit for approval' })).toBeNull();
+    expect(screen.queryByText(/no limit on attempts/)).toBeNull();
+  });
+
   it('no resubmit button for a suspended (banned) model: that is not a review decline', () => {
     renderPage(makeUser({ state: 'banned' }), { onResubmit: jest.fn() });
     expect(screen.getByText("Your profile wasn't approved this time")).toBeInTheDocument();

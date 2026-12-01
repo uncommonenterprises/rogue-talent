@@ -4,7 +4,7 @@ import { connect } from 'react-redux';
 
 // Import contexts and util modules
 import { FormattedMessage, useIntl } from '../../util/reactIntl';
-import { isAccountStatusFlowEnabled, isReviewDeclined } from '../../util/accountStatus';
+import { isAccountStatusFlowEnabled, canResubmitReview } from '../../util/accountStatus';
 import { isScrollingDisabled } from '../../ducks/ui.duck';
 
 // Import shared components
@@ -65,8 +65,9 @@ export const AccountStatusPageComponent = props => {
   }
 
   const isScreen = view.kind === 'screen';
-  // Resubmitting only applies to a review decline, not a suspension (ban).
-  const canResubmit = isReviewDeclined(currentUser);
+  // Resubmitting only applies to a review decline, not a suspension (ban), and never to a
+  // safety lead's final no-email decline (R08 stage 2b, B13(2)).
+  const canResubmit = canResubmitReview(currentUser);
   const title = intl.formatMessage({ id: 'AccountStatusPage.title' });
 
   return (

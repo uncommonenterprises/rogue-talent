@@ -9,7 +9,7 @@ import { useRouteConfiguration } from '../../context/routeConfigurationContext';
 import { FormattedMessage, useIntl } from '../../util/reactIntl';
 import { pathByRouteName } from '../../util/routes';
 import { isClientUser } from '../../util/userHelpers';
-import { isAccountStatusFlowEnabled, isReviewDeclined } from '../../util/accountStatus';
+import { isAccountStatusFlowEnabled, canResubmitReview } from '../../util/accountStatus';
 import { isScrollingDisabled } from '../../ducks/ui.duck';
 
 // Import shared components
@@ -44,14 +44,15 @@ export const SAVE_AND_EXIT_ROUTE_NAME = 'SearchPage';
 /**
  * Is "Submit for approval" a resubmission after a decline (screen 17, client variant)? Only
  * with the account-status lifecycle on, and only while the client's review decision is
- * 'declined'. The server clears the decision; it can never approve.
+ * 'declined', and never after a safety lead's final no-email decline (R08 stage 2b). The server
+ * clears the decision; it can never approve.
  *
  * @param {boolean} flagEnabled - isAccountStatusFlowEnabled()
  * @param {Object} currentUser - currentUser API entity
  * @returns {boolean}
  */
 export const isResubmission = (flagEnabled, currentUser) =>
-  !!flagEnabled && isReviewDeclined(currentUser);
+  !!flagEnabled && canResubmitReview(currentUser);
 
 /**
  * Client "Your business details" step (sign-up journey screen 18). Live regardless of the

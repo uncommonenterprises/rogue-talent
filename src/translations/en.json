@@ -24,6 +24,8 @@
   "AccountStatusPage.client.verified.thingsToKnowText": "You pay one flat 15% booking fee on top of the model's rate, and each model's profile shows whether travel is included. Every model you see has been reviewed by our team before appearing on Rogue Talent.",
   "AccountStatusPage.client.verified.thingsToKnowTitle": "A couple of things to know",
   "AccountStatusPage.client.verified.title": "You're ready to book.",
+  "AccountStatusPage.finalDecline.lede": "If you think this is a mistake, contact us.",
+  "AccountStatusPage.finalDecline.title": "We're not able to offer you an account",
   "AccountStatusPage.loading": "Loading your account status.",
   "AccountStatusPage.manageCalendar": "Manage your calendar",
   "AccountStatusPage.manageCalendarHint": "Optional. Block out dates you're not available. You're available by default, and you'll still confirm every booking request yourself.",

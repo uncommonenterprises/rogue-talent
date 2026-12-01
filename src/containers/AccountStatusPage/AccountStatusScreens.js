@@ -10,6 +10,7 @@ import {
   ACCOUNT_STATUS_APPROVED,
   ACCOUNT_STATUS_VERIFIED,
   ACCOUNT_STATUS_REJECTED,
+  isReviewDeclineFinal,
 } from '../../util/accountStatus';
 
 // Import shared components
@@ -360,7 +361,33 @@ const ResubmitForApproval = props => {
   );
 };
 
+// After a safety lead's "Decline - no email" (R08 stage 2b, board decision B13(2)): a short
+// neutral message. No reason, nothing to fix, no resubmit, one contact route (the existing
+// support address). Deliberately says nothing about why.
+const FinalDeclineScreen = () => (
+  <StatusCard
+    status={ACCOUNT_STATUS_REJECTED}
+    title={<FormattedMessage id="AccountStatusPage.finalDecline.title" />}
+    lede={<FormattedMessage id="AccountStatusPage.finalDecline.lede" />}
+  >
+    <div className={css.actionGroup}>
+      <a href={`mailto:${SUPPORT_EMAIL}`} className={css.ghostButtonBlock}>
+        <FormattedMessage id="AccountStatusPage.rejected.contactUs" />
+      </a>
+      <p className={css.smallPrint}>
+        <FormattedMessage
+          id="AccountStatusPage.rejected.contactEmail"
+          values={{ email: SUPPORT_EMAIL }}
+        />
+      </p>
+    </div>
+  </StatusCard>
+);
+
 const RejectedScreen = props => {
+  if (isReviewDeclineFinal(props.currentUser)) {
+    return <FinalDeclineScreen />;
+  }
   const {
     role,
     ownListing,

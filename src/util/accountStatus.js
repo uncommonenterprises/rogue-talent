@@ -23,6 +23,10 @@ export const REVIEW_DECISION_DECLINED = 'declined';
 export const REVIEW_HOLD_METADATA_KEY = 'reviewHold';
 // The sealed case record of a flag. Its presence also counts as a hold.
 export const REVIEW_CASE_METADATA_KEY = 'reviewCase';
+// Review tool stage 2b (R08, board decision B13(2)): set when a safety lead declines without an
+// email. The decline is final: no resubmit, and the account page shows a neutral message with no
+// reason. Mirrors server/api-util/reviewDecision.js.
+export const REVIEW_DECLINE_FINAL_METADATA_KEY = 'reviewDeclineFinal';
 
 /**
  * Is a safety concern open on this account (any hold value other than false/null, or any case
@@ -60,6 +64,28 @@ export const getReviewDecision = currentUser => {
     ? decision
     : null;
 };
+
+/**
+ * Is this a final, no-email decline (review tool stage 2b)? Fails closed like the server: any
+ * value other than missing, null, false or "false" counts as set.
+ *
+ * @param {Object} currentUser - a user/currentUser API entity
+ * @returns {boolean}
+ */
+export const isReviewDeclineFinal = currentUser => {
+  const value = currentUser?.attributes?.profile?.metadata?.[REVIEW_DECLINE_FINAL_METADATA_KEY];
+  return value !== undefined && value !== null && value !== false && value !== 'false';
+};
+
+/**
+ * May this account resubmit for review? Only after an ordinary decline, never after a final
+ * (no-email) one. Display only: the server refuses a final decline's resubmit itself.
+ *
+ * @param {Object} currentUser - a user/currentUser API entity
+ * @returns {boolean}
+ */
+export const canResubmitReview = currentUser =>
+  getReviewDecision(currentUser) === REVIEW_DECISION_DECLINED && !isReviewDeclineFinal(currentUser);
 
 /**
  * Was the account declined at review (and not resubmitted since)?

@@ -12,6 +12,8 @@ import {
   isAccountStatusFlowEnabled,
   getReviewDecision,
   isReviewDeclined,
+  isReviewDeclineFinal,
+  canResubmitReview,
   isReviewHeld,
   REVIEW_DECISION_METADATA_KEY,
   REVIEW_DECISION_APPROVED,
@@ -170,6 +172,22 @@ describe('getReviewDecision / isReviewDeclined', () => {
 });
 
 // ---- getAccountStatus truth table (spec §4 + amendment 30/09/2026) ------------
+
+describe('isReviewDeclineFinal / canResubmitReview (R08 stage 2b)', () => {
+  const withMeta = metadata => ({ attributes: { state: 'active', profile: { metadata } } });
+  it('a final (no-email) decline cannot resubmit; an ordinary decline can', () => {
+    expect(canResubmitReview(withMeta({ reviewDecision: 'declined' }))).toBe(true);
+    expect(
+      canResubmitReview(withMeta({ reviewDecision: 'declined', reviewDeclineFinal: true }))
+    ).toBe(false);
+    expect(canResubmitReview(withMeta({ reviewDecision: 'approved' }))).toBe(false);
+  });
+  it('fails closed like the server', () => {
+    expect(isReviewDeclineFinal(withMeta({ reviewDeclineFinal: 'yes' }))).toBe(true);
+    expect(isReviewDeclineFinal(withMeta({ reviewDeclineFinal: 'false' }))).toBe(false);
+    expect(isReviewDeclineFinal(withMeta({}))).toBe(false);
+  });
+});
 
 describe('getAccountStatus', () => {
   // Build a user for one row of the table. `verified` and `submitted` are expressed per user
