@@ -77,10 +77,19 @@ const buildReviewFlagBody = ({
   flaggedBy,
   caseId,
   openTransactions,
+  isOverdue = false,
 }) =>
   [
     'Rogue Talent safeguarding alert - a reviewer has flagged a safety concern.',
     '',
+    // R08 stage 2b (B13(3)): the reminder for a case still open after 24 hours.
+    ...(isOverdue
+      ? [
+          'REMINDER: this case has been open for more than 24 hours and still needs a decision',
+          'from a safety lead.',
+          '',
+        ]
+      : []),
     'What the flag has done: the profile is hidden from search, they cannot be approved while',
     'this is open, and no NEW booking requests or enquiries can be started with them or by them.',
     'The person has NOT been emailed and their status page still says it is under review.',
@@ -147,6 +156,8 @@ const buildBody = ({ kind, userId, userType, source }) => {
  * @param {string} [args.caseId] - review-flag only
  * @param {Object} [args.openTransactions] - review-flag only: listOpenTransactions result
  * @param {boolean} [args.isRetry] - review-flag only: re-sent by the cron (finding 9)
+ * @param {boolean} [args.isOverdue] - review-flag only: the case has been open more than 24 hours
+ *   (R08 stage 2b, B13(3)); same alert, same path, marked as a reminder
  * @returns {Promise<boolean>}
  */
 const sendSafeguardingAlert = ({
@@ -160,12 +171,13 @@ const sendSafeguardingAlert = ({
   caseId,
   openTransactions,
   isRetry = false,
+  isOverdue = false,
 } = {}) => {
   if (kind === ALERT_REVIEW_FLAG) {
     return sendMail({
       to: SAFETY_ALERT_EMAIL,
       subject: `[Safeguarding] Safety concern flagged at review (${userType || 'user'})${
-        isRetry ? ' - delayed alert' : ''
+        isOverdue ? ' - open more than 24 hours' : isRetry ? ' - delayed alert' : ''
       }`,
       textBody: buildReviewFlagBody({
         userId,
@@ -175,6 +187,7 @@ const sendSafeguardingAlert = ({
         flaggedBy,
         caseId,
         openTransactions,
+        isOverdue,
       }),
       tag: 'safeguarding-review-flag',
     })

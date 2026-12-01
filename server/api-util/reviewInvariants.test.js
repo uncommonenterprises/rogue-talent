@@ -336,3 +336,118 @@ describe('runInvariantSweep: safety alerts that never went (finding 9)', () => {
     expect(sdk.users.updateProfile).not.toHaveBeenCalled();
   });
 });
+
+describe('runInvariantSweep: 24-hour alert for an open case (R08 stage 2b, B13(3))', () => {
+  const { isCaseReminderDue, CASE_OVERDUE_MS } = require('./reviewInvariants');
+  const { buildReviewFlagBody } = require('./safeguardingAlert');
+  const ENV = { SHARETRIBE_INTEGRATION_CLIENT_SECRET: 'integration-secret-for-tests' };
+  const FLAGGED_AT = '2026-11-28T09:00:00.000Z';
+  const sealedFor = (userId, extra = {}) =>
+    sealCase(
+      {
+        ...buildOpenCaseRecord({
+          userId,
+          userType: 'client',
+          category: 'coercion',
+          note: 'Someone else answers for her.',
+          flaggedBy: 'r-1',
+          flaggedAt: FLAGGED_AT,
+          decisionBefore: null,
+          newId: () => `case-${userId}`,
+        }),
+        alertSentAt: '2026-11-28T09:00:05.000Z',
+        ...extra,
+      },
+      userId,
+      ENV
+    );
+  const heldClient = (id, extra) =>
+    person(id, { metadata: { reviewHold: true, reviewCase: sealedFor(id, extra) } });
+  const at = iso => () => new Date(iso);
+  const run = (sdk, now, overrides = {}) =>
+    runInvariantSweep({
+      integrationSdk: sdk,
+      flowEnabled: true,
+      reconcile: okReconcile(),
+      env: ENV,
+      now,
+      sendAlert: jest.fn(() => Promise.resolve(true)),
+      listOpenTx: jest.fn(() => Promise.resolve({ ok: true, items: [], truncated: false })),
+      ...overrides,
+    });
+
+  it('the rule (pure): more than 24 hours open, then again every 24 hours', () => {
+    expect(CASE_OVERDUE_MS).toBe(24 * 60 * 60 * 1000);
+    const open = { status: 'open', flaggedAt: FLAGGED_AT };
+    expect(isCaseReminderDue(open, new Date('2026-11-29T09:00:00.000Z'))).toBe(false); // exactly 24h
+    expect(isCaseReminderDue(open, new Date('2026-11-29T09:00:01.000Z'))).toBe(true);
+    const reminded = { ...open, overdueAlertSentAt: '2026-11-29T09:10:00.000Z' };
+    expect(isCaseReminderDue(reminded, new Date('2026-11-30T09:00:00.000Z'))).toBe(false);
+    expect(isCaseReminderDue(reminded, new Date('2026-11-30T09:10:00.000Z'))).toBe(true);
+    // Weekends count: Saturday 28/11 to Sunday 29/11 is overdue.
+    expect(isCaseReminderDue(open, new Date('2026-11-29T10:00:00.000Z'))).toBe(true);
+    // Fails closed: no readable flaggedAt means remind.
+    expect(isCaseReminderDue({ status: 'open' }, new Date())).toBe(true);
+    // A closed case never.
+    expect(isCaseReminderDue({ status: 'closed', flaggedAt: FLAGGED_AT }, new Date())).toBe(false);
+  });
+
+  it('under 24 hours: no alert', async () => {
+    const sdk = makeSdk({ people: [heldClient('c-1')] });
+    const sendAlert = jest.fn(() => Promise.resolve(true));
+    const summary = await run(sdk, at('2026-11-28T20:00:00.000Z'), { sendAlert });
+    expect(sendAlert).not.toHaveBeenCalled();
+    expect(summary.casesOverdue).toBe(0);
+  });
+
+  it('over 24 hours: the same safety@ alert, marked as overdue, once, then recorded', async () => {
+    const sdk = makeSdk({ people: [heldClient('c-1')] });
+    const sendAlert = jest.fn(() => Promise.resolve(true));
+    const now = at('2026-11-29T10:00:00.000Z');
+    const summary = await run(sdk, now, { sendAlert });
+    expect(sendAlert).toHaveBeenCalledTimes(1);
+    expect(sendAlert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'review-flag',
+        userId: 'c-1',
+        caseId: 'case-c-1',
+        isOverdue: true,
+        isRetry: false,
+      })
+    );
+    expect(summary).toMatchObject({ casesOverdue: 1, overdueAlertsSent: 1, alertsMissing: 0 });
+    const stored = sdk.byId.get('c-1').attributes.profile.metadata.reviewCase;
+    expect(openCase(stored, 'c-1', ENV)).toMatchObject({
+      caseId: 'case-c-1',
+      status: 'open',
+      overdueAlertSentAt: '2026-11-29T10:00:00.000Z',
+      // Everything else in the record is kept.
+      alertSentAt: '2026-11-28T09:00:05.000Z',
+      note: 'Someone else answers for her.',
+    });
+    // Ten minutes later: nothing.
+    sendAlert.mockClear();
+    await run(sdk, at('2026-11-29T10:10:00.000Z'), { sendAlert });
+    expect(sendAlert).not.toHaveBeenCalled();
+  });
+
+  it('a failed reminder is counted and not recorded, so the next run tries again', async () => {
+    const sdk = makeSdk({ people: [heldClient('c-1')] });
+    const summary = await run(sdk, at('2026-11-29T10:00:00.000Z'), {
+      sendAlert: jest.fn(() => Promise.resolve(false)),
+    });
+    expect(summary).toMatchObject({
+      casesOverdue: 1,
+      overdueAlertsSent: 0,
+      overdueAlertsFailed: 1,
+    });
+    expect(sdk.users.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it('the reminder uses the existing review-flag email, with a reminder line', () => {
+    const body = buildReviewFlagBody({ userId: 'c-1', category: 'coercion', isOverdue: true });
+    expect(body).toMatch(/^Rogue Talent safeguarding alert - a reviewer has flagged/);
+    expect(body).toMatch(/REMINDER: this case has been open for more than 24 hours/);
+    expect(buildReviewFlagBody({ userId: 'c-1' })).not.toMatch(/REMINDER/);
+  });
+});

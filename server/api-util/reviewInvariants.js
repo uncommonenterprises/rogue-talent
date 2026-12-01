@@ -16,6 +16,12 @@
  *      whose sealed case record has no alertSentAt, the alert is sent again (marked as delayed,
  *      with the bookings in progress) and alertSentAt is recorded. A record the server cannot
  *      open is counted (alertsUnreadable) and logged, never guessed at.
+ *   4. (R08 stage 2b, board decision B13(3)) No open safety case left undecided for more than
+ *      24 hours without a reminder: for an open case flagged more than 24 hours ago, the same
+ *      safety@ alert is sent again marked "open more than 24 hours", and overdueAlertSentAt is
+ *      recorded in the sealed record. It repeats every 24 hours while the case stays open.
+ *      Calendar hours: weekends count (R08: a safeguarding concern does not wait for Monday).
+ *      Same email path and template as the flag alert; no new sending service.
  *
  * Each candidate is RE-READ inside the same per-user lock the review actions use (userLock.js),
  * immediately before anything is changed, so the sweep never undoes an approval that landed
@@ -35,7 +41,7 @@ const {
 const { getIntegrationSdk, scanPages, scanModelListings, indexIncluded } = require('./reviewQueue');
 const { reconcileModelListingVisibility } = require('./modelVisibility');
 const { withUserLock } = require('./userLock');
-const { readCase, buildAlertSentUpdate, CASE_STATUS_OPEN } = require('./reviewCaseStore');
+const { readCase, buildCaseRecordUpdate, CASE_STATUS_OPEN } = require('./reviewCaseStore');
 const { sendSafeguardingAlert, ALERT_REVIEW_FLAG } = require('./safeguardingAlert');
 const { listOpenTransactions } = require('./openTransactions');
 const log = require('../log');
@@ -45,7 +51,39 @@ const CLIENT_USER_TYPE = 'client';
 const PERMISSION_ALLOW = 'permission/allow';
 const PERMISSION_DENY = 'permission/deny';
 
+// B13(3): a reminder when a case has been open longer than this, repeated at the same interval.
+const CASE_OVERDUE_MS = 24 * 60 * 60 * 1000;
+
 const getId = resource => resource?.id?.uuid || null;
+
+const timeOf = value => {
+  const t = typeof value === 'string' ? Date.parse(value) : NaN;
+  return Number.isFinite(t) ? t : null;
+};
+
+/**
+ * Is an open case owed its "open more than 24 hours" reminder now? Pure.
+ *   - flagged more than 24 hours ago, and
+ *   - no reminder yet, or the last one was 24 hours or more ago.
+ * A record with no readable flaggedAt is treated as overdue (fail closed: better a reminder
+ * than a case nobody hears about).
+ *
+ * @param {Object} record - an opened case record
+ * @param {Date} now
+ * @returns {boolean}
+ */
+const isCaseReminderDue = (record, now) => {
+  if (!record || record.status !== CASE_STATUS_OPEN) {
+    return false;
+  }
+  const nowMs = now.getTime();
+  const flaggedMs = timeOf(record.flaggedAt);
+  if (flaggedMs !== null && nowMs - flaggedMs <= CASE_OVERDUE_MS) {
+    return false;
+  }
+  const lastReminderMs = timeOf(record.overdueAlertSentAt);
+  return lastReminderMs === null || nowMs - lastReminderMs >= CASE_OVERDUE_MS;
+};
 const rightsOf = user => user?.attributes?.permissions?.initiateTransactions || null;
 
 /**
@@ -115,6 +153,9 @@ const runInvariantSweep = ({
     alertsResent: 0,
     alertsResendFailed: 0,
     alertsUnreadable: 0,
+    casesOverdue: 0,
+    overdueAlertsSent: 0,
+    overdueAlertsFailed: 0,
   };
   const heldSeen = new Map(); // id -> user, for step 3
   if (!flowEnabled || !integrationSdk) {
@@ -224,10 +265,29 @@ const runInvariantSweep = ({
           );
           return null;
         }
-        if (!record || record.status !== CASE_STATUS_OPEN || record.alertSentAt) {
+        if (!record || record.status !== CASE_STATUS_OPEN) {
           return null;
         }
-        summary.alertsMissing += 1;
+        const missing = !record.alertSentAt;
+        const overdue = isCaseReminderDue(record, now());
+        if (!missing && !overdue) {
+          return null;
+        }
+        if (missing) {
+          summary.alertsMissing += 1;
+        }
+        if (overdue) {
+          summary.casesOverdue += 1;
+        }
+        // One email covers both (a missing alert on an overdue case is sent as the reminder).
+        const countFailure = () => {
+          if (missing) {
+            summary.alertsResendFailed += 1;
+          }
+          if (overdue) {
+            summary.overdueAlertsFailed += 1;
+          }
+        };
         return listOpenTx({ integrationSdk, userId })
           .then(openTransactions =>
             sendAlert({
@@ -239,19 +299,29 @@ const runInvariantSweep = ({
               flaggedBy: record.flaggedBy,
               caseId: record.caseId,
               openTransactions,
-              isRetry: true,
+              isRetry: missing,
+              isOverdue: overdue,
             })
           )
           .then(sent => {
             if (!sent) {
-              summary.alertsResendFailed += 1;
+              countFailure();
               return null;
             }
-            summary.alertsResent += 1;
+            if (missing) {
+              summary.alertsResent += 1;
+            }
+            if (overdue) {
+              summary.overdueAlertsSent += 1;
+            }
+            const sentAt = now().toISOString();
+            const updated = {
+              ...record,
+              ...(missing ? { alertSentAt: sentAt } : {}),
+              ...(overdue ? { overdueAlertSentAt: sentAt } : {}),
+            };
             return integrationSdk.users
-              .updateProfile(
-                buildAlertSentUpdate({ userId, record, sentAt: now().toISOString(), env })
-              )
+              .updateProfile(buildCaseRecordUpdate({ userId, record: updated, env }))
               .catch(err => log.error(err, 'review-invariant-alert-stamp-failed'));
           });
       })
@@ -305,6 +375,8 @@ const runInvariantSweep = ({
 };
 
 module.exports = {
+  CASE_OVERDUE_MS,
+  isCaseReminderDue,
   clientHasRightsWithoutApproval,
   authorFailsGateA,
   runInvariantSweep,
