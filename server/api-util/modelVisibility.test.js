@@ -686,6 +686,7 @@ describe('RT-FB-03 model 18+ check (fails closed)', () => {
     individual: { dob, verification: { status } },
   });
   const approved = { userState: 'active', reviewDecision: 'approved', now };
+  const freshAdultFlags = { charges_enabled: true, payouts_enabled: true, ageStatus: 'adult' };
   const modelUser = metadata => ({
     id: { uuid: 'u1' },
     attributes: { state: 'active', profile: { publicData: { userType: 'model' }, metadata } },
@@ -856,6 +857,92 @@ describe('RT-FB-03 model 18+ check (fails closed)', () => {
       });
       expect(a.verified).toBe(false);
       expect(readFlags).not.toHaveBeenCalled();
+    });
+  });
+
+  // RT-FB-03 recheck (Fable finding 7, code half): a held model used only to be logged.
+  describe('a held model (flagged under 18) now showing an adult alerts safety@ once', () => {
+    const heldRun = ({ snapshot, readFlags = jest.fn(), metadata = {}, alert, updateProfile }) => {
+      const integrationSdk = {
+        users: { updateProfile: updateProfile || jest.fn().mockResolvedValue({}) },
+      };
+      const alertFn = alert || jest.fn().mockResolvedValue(true);
+      return assessModelForReconcile({
+        userId: 'u1',
+        user: modelUser({ age_check_failed: true, age_alert_sent_at: 'earlier', ...metadata }),
+        stripeAccountData: snapshot,
+        stripeAccountId: 'acct_1',
+        reason: 'test',
+        deps: { readFlags, integrationSdk, alert: alertFn, now },
+      }).then(a => ({ a, integrationSdk, alert: alertFn, readFlags }));
+    };
+
+    it('snapshot shows an adult: "held" alert as a model, stamped, still not Verified', async () => {
+      const { a, integrationSdk, alert, readFlags } = await heldRun({
+        snapshot: kyc({ day: 1, month: 1, year: 1990 }),
+      });
+      expect(a).toMatchObject({ verified: false, held: true, heldAlerted: true });
+      expect(readFlags).not.toHaveBeenCalled();
+      expect(alert).toHaveBeenCalledTimes(1);
+      expect(alert).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: 'held', userId: 'u1', userType: 'model' })
+      );
+      expect(integrationSdk.users.updateProfile).toHaveBeenCalledWith({
+        id: 'u1',
+        metadata: { age_held_alert_sent_at: now.toISOString() },
+      });
+      // Notification only: no age flag is changed.
+      expect(JSON.stringify(integrationSdk.users.updateProfile.mock.calls)).not.toMatch(
+        /age_verified_18plus|age_check_failed/
+      );
+    });
+
+    it('once per model: no alert when age_held_alert_sent_at is already recorded', async () => {
+      const { a, alert, readFlags } = await heldRun({
+        snapshot: kyc({ day: 1, month: 1, year: 1990 }),
+        metadata: { age_held_alert_sent_at: '2026-09-01T00:00:00.000Z' },
+      });
+      expect(a.heldAlerted).toBe(false);
+      expect(alert).not.toHaveBeenCalled();
+      expect(readFlags).not.toHaveBeenCalled();
+    });
+
+    it('no adult in the snapshot: reads the own account fresh, alerts only if it shows an adult', async () => {
+      const adult = await heldRun({
+        snapshot: { charges_enabled: true, payouts_enabled: true },
+        readFlags: jest.fn().mockResolvedValue({ ...freshAdultFlags }),
+      });
+      expect(adult.readFlags).toHaveBeenCalledWith('acct_1', { now });
+      expect(adult.alert).toHaveBeenCalledTimes(1);
+
+      const minor = await heldRun({
+        snapshot: { charges_enabled: true, payouts_enabled: true },
+        readFlags: jest.fn().mockResolvedValue({ ...freshAdultFlags, ageStatus: 'under-18' }),
+      });
+      expect(minor.alert).not.toHaveBeenCalled();
+      expect(minor.integrationSdk.users.updateProfile).not.toHaveBeenCalled();
+    });
+
+    it('a failed send is not stamped (retried on the next trigger)', async () => {
+      const { a, integrationSdk } = await heldRun({
+        snapshot: kyc({ day: 1, month: 1, year: 1990 }),
+        alert: jest.fn().mockResolvedValue(false),
+      });
+      expect(a.heldAlerted).toBe(false);
+      expect(integrationSdk.users.updateProfile).not.toHaveBeenCalled();
+    });
+
+    it('a model that is not held never gets the held alert', async () => {
+      const alert = jest.fn().mockResolvedValue(true);
+      await assessModelForReconcile({
+        userId: 'u1',
+        user: modelUser({ reviewDecision: 'approved' }),
+        stripeAccountData: { charges_enabled: false, payouts_enabled: false },
+        stripeAccountId: 'acct_1',
+        reason: 'test',
+        deps: { readFlags: jest.fn(), integrationSdk: { users: {} }, alert, now },
+      });
+      expect(alert).not.toHaveBeenCalled();
     });
   });
 

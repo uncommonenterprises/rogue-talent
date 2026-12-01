@@ -98,6 +98,7 @@ const {
   sendSafeguardingAlert,
   ALERT_UNDER_18,
   ALERT_UNDER_18_UNVERIFIED,
+  ALERT_HELD,
 } = require('./safeguardingAlert');
 const log = require('../log');
 
@@ -111,6 +112,10 @@ const AGE_CHECKED_AT_METADATA_KEY = 'age_checked_at';
 const AGE_ALERT_SENT_AT_METADATA_KEY = 'age_alert_sent_at';
 // When the "self-declared, unverified under 18" alert was sent (dedupes it; not a block).
 const AGE_UNVERIFIED_ALERT_AT_METADATA_KEY = 'age_unverified_under18_alerted_at';
+// RT-FB-03 recheck (Fable finding 7, code half): when the safety@ "held" alert was accepted for a
+// model flagged under 18 whose Stripe account now shows an adult. Sent once per model; missing =
+// the next trigger tries again.
+const AGE_HELD_ALERT_SENT_AT_METADATA_KEY = 'age_held_alert_sent_at';
 // RT-FB-03 recheck (N1): LISTING metadata (operator-only; the model cannot write or clear it)
 // stamped when the 18+ check closes a published profile (the invariant sweep or the backfill).
 // It is the only evidence that a closed listing was closed BY THE AGE CHECK rather than by the
@@ -418,6 +423,98 @@ const recordModelAgeOutcome = ({
 };
 
 /**
+ * RT-FB-03 recheck (Fable finding 7, code half): a model flagged under 18 (sticky
+ * age_check_failed) whose Stripe account now shows a VERIFIED ADULT is HELD (never Verified,
+ * never published). Until now that was only logged. Email safety@ the existing "held" alert
+ * (safeguardingAlert ALERT_HELD, as for clients in stripeIdentity.js), ONCE per model: the
+ * `age_held_alert_sent_at` stamp is written only after Postmark accepts it, so a failed send is
+ * retried on the next trigger.
+ *
+ * "Now shows an adult" comes from the snapshot the caller holds when it says so; otherwise from a
+ * fresh read of the model's OWN account (only while no alert has been recorded, so a held model
+ * costs at most one Stripe call per trigger until the alert is sent). This is a notification
+ * only: it never changes Verified or the listing. Best-effort: never throws.
+ *
+ * @param {Object} params
+ * @param {string} params.userId
+ * @param {Object} params.user
+ * @param {string} [params.snapshotAgeStatus] - the age status derived from the snapshot
+ * @param {string} [params.stripeAccountId] - the user's OWN account id
+ * @param {string} [params.reason] - log tag
+ * @param {Object} [params.deps] - { readFlags, integrationSdk, alert, now } (tests)
+ * @returns {Promise<{alerted: boolean, why?: string}>}
+ */
+const alertHeldModelOnce = ({
+  userId,
+  user,
+  snapshotAgeStatus,
+  stripeAccountId,
+  reason,
+  deps = {},
+} = {}) => {
+  const { readFlags, integrationSdk, alert = sendSafeguardingAlert, now } = deps;
+  if (!userId || !hasFailedAgeCheck(user)) {
+    return Promise.resolve({ alerted: false, why: 'not-held' });
+  }
+  if (getMetadata(user)[AGE_HELD_ALERT_SENT_AT_METADATA_KEY]) {
+    return Promise.resolve({ alerted: false, why: 'already-sent' });
+  }
+  const adultNow =
+    snapshotAgeStatus === AGE_STATUS_ADULT
+      ? Promise.resolve(true)
+      : readFreshStripeFlags({ stripeAccountId, ...(readFlags ? { readFlags } : {}), now }).then(
+          flags => flags?.ageStatus === AGE_STATUS_ADULT
+        );
+  return adultNow
+    .then(adult => {
+      if (!adult) {
+        return { alerted: false, why: 'not-adult' };
+      }
+      log.error(
+        new Error(
+          'RT-FB-03 SAFEGUARDING: a model flagged under 18 now shows a verified adult on Stripe - ' +
+            'HELD, NOT Verified. safety@ alerted. Operator review required (SAF-38).'
+        ),
+        'rtfb03-model-held-adult',
+        { userId, reason }
+      );
+      return Promise.resolve()
+        .then(() =>
+          alert({
+            kind: ALERT_HELD,
+            userId,
+            userType: MODEL_USER_TYPE,
+            source: 'Stripe Connect (model KYC)',
+          })
+        )
+        .then(r => r !== false, () => false)
+        .then(alerted => {
+          if (!alerted) {
+            return { alerted: false, why: 'send-failed' };
+          }
+          const sdk = integrationSdk || getIntegrationSdk();
+          const stamp = sdk
+            ? Promise.resolve()
+                .then(() =>
+                  sdk.users.updateProfile({
+                    id: userId,
+                    metadata: {
+                      [AGE_HELD_ALERT_SENT_AT_METADATA_KEY]: (now || new Date()).toISOString(),
+                    },
+                  })
+                )
+                .catch(err => log.error(err, 'rtfb03-model-held-alert-stamp-failed', { userId }))
+            : Promise.resolve();
+          return stamp.then(() => ({ alerted: true }));
+        });
+    })
+    .catch(err => {
+      log.error(err, 'rtfb03-model-held-alert-failed', { userId });
+      return { alerted: false, why: 'error' };
+    });
+};
+
+/**
  * RT-FB-03: the one-stop model assessment used by every reconcile trigger. Never throws.
  *
  * SNAPSHOTS MAY ONLY HIDE (Fable finding 4). The account object the caller holds (a webhook
@@ -467,7 +564,19 @@ const assessModelForReconcile = ({
 
   if (!worthReading) {
     // The snapshot can only hide.
-    return Promise.resolve(finish({ ...snapshot, verified: false, fresh: false }));
+    const hidden = finish({ ...snapshot, verified: false, fresh: false });
+    if (!snapshot.held) {
+      return Promise.resolve(hidden);
+    }
+    // Fable finding 7 (code half): a held model now showing an adult alerts safety@, once.
+    return alertHeldModelOnce({
+      userId,
+      user,
+      snapshotAgeStatus: snapshot.ageStatus,
+      stripeAccountId,
+      reason,
+      deps,
+    }).then(({ alerted }) => ({ ...hidden, heldAlerted: alerted }));
   }
   return readFreshStripeFlags({ stripeAccountId, ...(readFlags ? { readFlags } : {}), now }).then(
     flags => {
@@ -1008,6 +1117,7 @@ module.exports = {
   assessModelForReconcile,
   readFreshStripeFlags,
   recordModelAgeOutcome,
+  alertHeldModelOnce,
   logModelAgeBlock,
   hasFailedAgeCheck,
   decideTransition,
@@ -1028,5 +1138,6 @@ module.exports = {
   AGE_VERIFIED_METADATA_KEY,
   AGE_CHECK_FAILED_METADATA_KEY,
   AGE_ALERT_SENT_AT_METADATA_KEY,
+  AGE_HELD_ALERT_SENT_AT_METADATA_KEY,
   LISTING_AGE_CLOSED_AT_METADATA_KEY,
 };

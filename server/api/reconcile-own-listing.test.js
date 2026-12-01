@@ -226,6 +226,14 @@ describe('reconcile-own-listing: RT-FB-03 18+ check (flag ON)', () => {
     );
     await run();
     expect(mockReconcile).toHaveBeenCalledWith(expect.objectContaining({ verified: false }));
+    // RT-FB-03 recheck (Fable finding 7): safety@ gets the "held" alert, once, stamped.
+    expect(mockAlert).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'held', userType: 'model', userId: 'model-1' })
+    );
+    expect(mockIntegrationSdk.users.updateProfile).toHaveBeenCalledWith({
+      id: 'model-1',
+      metadata: { age_held_alert_sent_at: expect.any(String) },
+    });
   });
 
   it('does not call Stripe for a model whose Stripe account is not complete yet', async () => {
