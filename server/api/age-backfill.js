@@ -9,8 +9,8 @@
  * hand, dry run first.
  *
  * AUTH: CRON_SECRET (constant-time compare, api-util/cronAuth.js), same as the other cron
- * endpoints. Send it as the `X-Cron-Secret` header (or `Authorization: Bearer …`); headers only, never a
- * `?secret=` query param.
+ * endpoints. Send it as the `X-Cron-Secret` header (or `Authorization: Bearer …`); headers only,
+ * never a `?secret=` query param.
  *   - CRON_SECRET unset              → 200 { ok:true, configured:false, reason:'cron-secret-not-set' }
  *   - CRON_SECRET set, bad/no secret → 401 { error:'unauthorized' }
  *   - authorised                     → 200 with the counts-only summary

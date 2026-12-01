@@ -98,7 +98,8 @@ router.post('/resubmit-for-review', resubmitForReview);
 router.post('/cron/review-decision-emails', reviewDecisionEmails);
 
 // RT-FB-03 Fable finding 8: ONE-OFF backfill of the model 18+ check for already-published
-// profiles. CRON_SECRET-protected, not scheduled, dry run supported (see server/api/age-backfill.js).
+// profiles. CRON_SECRET-protected, not scheduled, a dry run unless ?confirm=true
+// (see server/api/age-backfill.js).
 router.post('/cron/age-backfill', ageBackfill);
 
 // Review tool stage 1 (READ-ONLY): reviewers' queue and review page data. Reviewers (metadata
