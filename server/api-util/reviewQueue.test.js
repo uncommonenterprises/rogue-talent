@@ -17,6 +17,7 @@ const {
   getQueue,
   resetQueueCache,
   CACHE_TTL_MS,
+  getStripeAccountIdFor,
 } = require('./reviewQueue');
 
 const NOW = new Date('2026-11-04T15:00:00Z'); // Wednesday
@@ -137,7 +138,7 @@ describe('selectPendingModels', () => {
     expect(result[0].listing.id.uuid).toBe('l2');
   });
 
-  it('finds the Stripe account id from the included stripeAccount, else the listing stamp', () => {
+  it('finds the Stripe account id from the included stripeAccount only, never the listing stamp', () => {
     const m1 = user('m1');
     m1.relationships = { stripeAccount: { data: { id: { uuid: 'sa1' }, type: 'stripeAccount' } } };
     const l2 = listing('l2', 'm2', 'pendingApproval');
@@ -156,7 +157,13 @@ describe('selectPendingModels', () => {
         ]
       )
     );
-    expect(result.map(r => r.stripeAccountId)).toEqual(['acct_rel', 'acct_stamped']);
+    // RT-FB-03 recheck (finding 1 residual): m2 has no Stripe account of their own, only a
+    // (copied) stamp on their listing, so the chip must show them as not verified.
+    expect(result.map(r => r.stripeAccountId)).toEqual(['acct_rel', null]);
+  });
+
+  it('RT-FB-03 recheck: getStripeAccountIdFor ignores a listing stamp', () => {
+    expect(getStripeAccountIdFor(user('m9'), new Map())).toBeNull();
   });
 });
 

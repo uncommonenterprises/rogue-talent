@@ -311,27 +311,24 @@ const indexIncluded = included => {
 const relatedId = (resource, name) => resource?.relationships?.[name]?.data?.id?.uuid || null;
 
 /**
- * The model's connected Stripe account id: the user's stripeAccount relationship when included,
- * else the id the reconcile stamps on the listing (modelVisibility.js).
+ * The model's connected Stripe account id, from the user's OWN stripeAccount relationship only.
  *
- * DISPLAY ONLY (queue chip, review panel). The listing fallback is author-writable, so this must
- * never feed an age or publish decision: those use modelVisibility.getOwnStripeAccountId
- * (RT-FB-03 Fable finding 1).
+ * RT-FB-03 recheck (Fable finding 1 residual): there is deliberately NO fallback to the id the
+ * reconcile stamps on the listing (publicData.stripeAccountId). That stamp is author-writable and
+ * publicly readable, so an applicant could copy another model's id onto their own listing and
+ * have the queue chip and the review page show that model's "Stripe verified, 18+" status. No own
+ * relationship = no account = shown as not verified. Age and publish decisions use
+ * modelVisibility.getOwnStripeAccountId, which follows the same rule.
  * @param {Object} user
  * @param {Map} includedMap
- * @param {Object} [listing]
  * @returns {string|null}
  */
-const getStripeAccountIdFor = (user, includedMap, listing) => {
+const getStripeAccountIdFor = (user, includedMap) => {
   const stripeAccountRelId = relatedId(user, 'stripeAccount');
   const stripeAccount = stripeAccountRelId
     ? includedMap.get(`stripeAccount/${stripeAccountRelId}`)
     : null;
-  return (
-    stripeAccount?.attributes?.stripeAccountId ||
-    listing?.attributes?.publicData?.stripeAccountId ||
-    null
-  );
+  return stripeAccount?.attributes?.stripeAccountId || null;
 };
 
 /**
@@ -365,7 +362,7 @@ const selectPendingModels = scan => {
       byAuthor.set(authorId, {
         listing,
         user,
-        stripeAccountId: getStripeAccountIdFor(user, includedMap, listing),
+        stripeAccountId: getStripeAccountIdFor(user, includedMap),
       });
     }
   });

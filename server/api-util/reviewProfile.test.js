@@ -453,6 +453,51 @@ describe('loadReviewProfile', () => {
     ).rejects.toMatchObject({ code: 'profile-photo-not-read' });
   });
 
+  it("RT-FB-03 recheck: a copied listing stamp is never read as the applicant's Stripe account", async () => {
+    // No stripeAccount relationship of their own; the listing carries someone else's acct id.
+    const stripeSpy = jest.fn(stripe);
+    const sdk = makeSdk({
+      userRes: { data: { data: fullUser(MODEL_ID, { publicData: { userType: 'model' } }) } },
+      listings: [modelListing('pendingApproval')],
+      included: [image],
+    });
+    const payload = await loadReviewProfile({
+      integrationSdk: sdk,
+      userId: MODEL_ID,
+      getStripeStatus: stripeSpy,
+      now: () => NOW,
+    });
+    expect(payload.kind).toBe('model');
+    expect(stripeSpy).toHaveBeenCalledWith(null);
+    expect(stripeSpy).not.toHaveBeenCalledWith(SECRETS.acct);
+  });
+
+  it("RT-FB-03 recheck: the review page reads the applicant's own Stripe account", async () => {
+    const stripeSpy = jest.fn(stripe);
+    const model = fullUser(MODEL_ID, { publicData: { userType: 'model' } });
+    model.relationships = {
+      ...model.relationships,
+      stripeAccount: { data: { id: { uuid: 'sa-own' }, type: 'stripeAccount' } },
+    };
+    const own = {
+      id: { uuid: 'sa-own' },
+      type: 'stripeAccount',
+      attributes: { stripeAccountId: 'acct_own' },
+    };
+    const sdk = makeSdk({
+      userRes: { data: { data: model, included: [own] } },
+      listings: [modelListing('pendingApproval')],
+      included: [image],
+    });
+    await loadReviewProfile({
+      integrationSdk: sdk,
+      userId: MODEL_ID,
+      getStripeStatus: stripeSpy,
+      now: () => NOW,
+    });
+    expect(stripeSpy).toHaveBeenCalledWith('acct_own');
+  });
+
   it('a model with only a draft is not waiting', async () => {
     const sdk = makeSdk({
       userRes: { data: { data: fullUser(MODEL_ID, { publicData: { userType: 'model' } }) } },

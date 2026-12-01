@@ -603,7 +603,7 @@ const loadReviewProfile = ({
             const images = (listing.relationships?.images?.data || [])
               .map(ref => listingIncluded.get(`image/${ref?.id?.uuid}`))
               .filter(Boolean);
-            const stripeAccountId = getStripeAccountIdFor(user, userIncluded, listing);
+            const stripeAccountId = getStripeAccountIdFor(user, userIncluded);
             return getStripeStatus(stripeAccountId).then(stripeStatus =>
               enrichPayload({
                 integrationSdk,
